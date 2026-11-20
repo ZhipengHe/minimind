@@ -1,0 +1,6 @@
+node_modules/
+dist/
+shots/
+.taste-skill/chrome-*/
+*.local
+.taste-skill/

@@ -1,0 +1,124 @@
+import { StrictMode, useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import 'katex/dist/katex.min.css';
+import './styles.css';
+import { lessons } from './lessons';
+
+const slugFromHash = () => window.location.hash.replace(/^#\/?/, '').split('#')[0] || lessons[0].slug;
+
+function readDone(): Set<string> {
+  const done = new Set<string>();
+  try {
+    for (const l of lessons) if (localStorage.getItem(`done:${l.slug}`) === 'true') done.add(l.slug);
+  } catch {
+    /* storage unavailable: nothing is marked */
+  }
+  return done;
+}
+
+function App() {
+  const [slug, setSlug] = useState(slugFromHash);
+  const [done, setDone] = useState(readDone);
+  const [menu, setMenu] = useState(false);
+  const [headings, setHeadings] = useState<{ id: string; text: string }[]>([]);
+  const [active, setActive] = useState('');
+
+  useEffect(() => {
+    const onHash = () => { setSlug(slugFromHash()); setMenu(false); window.scrollTo(0, 0); };
+    const onProgress = () => setDone(readDone());
+    window.addEventListener('hashchange', onHash);
+    window.addEventListener('workbook-progress', onProgress);
+    return () => { window.removeEventListener('hashchange', onHash); window.removeEventListener('workbook-progress', onProgress); };
+  }, []);
+
+  const index = Math.max(0, lessons.findIndex(l => l.slug === slug));
+  const lesson = lessons[index];
+  const Page = lesson.page;
+
+  // The rail on the right lists the lesson's own h2 headings and marks the one in view.
+  useEffect(() => {
+    document.title = `${index + 1}. ${lesson.title}: MiniMind Workbook`;
+    const found = [...document.querySelectorAll<HTMLElement>('.article h2[id]')];
+    setHeadings(found.map(h => ({ id: h.id, text: h.textContent ?? '' })));
+    const observer = new IntersectionObserver(
+      entries => { for (const e of entries) if (e.isIntersecting) setActive(e.target.id); },
+      { rootMargin: '-80px 0px -70% 0px' },
+    );
+    found.forEach(h => observer.observe(h));
+    return () => observer.disconnect();
+  }, [slug]);
+
+  const groups = [...new Set(lessons.map(l => l.group))];
+  return (
+    <>
+      <header className="bar">
+        <a className="bar__logo" href="/">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="2" y="2.5" width="20" height="5.5" rx="2.75" /><rect x="2" y="9.25" width="14" height="5.5" rx="2.75" /><rect x="2" y="16" width="8" height="5.5" rx="2.75" /></svg>
+          MiniMind Workbook
+        </a>
+        <span className="bar__crumb">Lesson {index + 1} of {lessons.length}: {lesson.title}</span>
+        <span className="bar__spacer" />
+        <span className="bar__progress">{done.size} of {lessons.length} lessons done</span>
+        <button className="bar__menu" type="button" aria-expanded={menu} aria-controls="lesson-list" onClick={() => setMenu(!menu)}>
+          Lessons
+        </button>
+      </header>
+      <div className="shell">
+        <nav className="side" id="lesson-list" aria-label="Lessons" data-open={menu}>
+          {groups.map(group => (
+            <div key={group}>
+              <div className="side__group">{group}</div>
+              {lessons.filter(l => l.group === group).map(l => {
+                const n = lessons.indexOf(l) + 1;
+                const inner = (
+                  <>
+                    <span className="side__num">{String(n).padStart(2, '0')}</span>
+                    <span>{l.title}</span>
+                    <span className={`side__state${done.has(l.slug) ? ' side__state--done' : ''}`}>
+                      {done.has(l.slug) ? 'Done' : l.page ? '' : 'Not written'}
+                    </span>
+                  </>
+                );
+                return l.page ? (
+                  <a className="side__item" key={l.slug} href={`#/${l.slug}`} aria-current={l.slug === slug ? 'page' : undefined}>{inner}</a>
+                ) : (
+                  <div className="side__item side__item--soon" key={l.slug}>{inner}</div>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+        <main className="main">
+          <article className="article">
+            {Page ? <Page /> : (
+              <>
+                <div className="head"><h1>{lesson.title}</h1></div>
+                <p className="lede">This lesson is not written yet. It will read <code>{lesson.reads}</code>.</p>
+                <p><a className="btn" href={`#/${lessons[0].slug}`}>Open lesson 1</a></p>
+              </>
+            )}
+          </article>
+          <aside className="toc" aria-label="On this page">
+            {headings.length > 0 && <div className="toc__title">On this page</div>}
+            {headings.map(h => (
+              <a
+                key={h.id}
+                href={`#/${slug}#${h.id}`}
+                aria-current={active === h.id ? 'true' : undefined}
+                onClick={e => { e.preventDefault(); document.getElementById(h.id)?.scrollIntoView(); }}
+              >
+                {h.text}
+              </a>
+            ))}
+          </aside>
+        </main>
+      </div>
+    </>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);

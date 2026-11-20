@@ -1,0 +1,321 @@
+{
+  "vocab_size": 6400,
+  "special_tokens": 36,
+  "byte_tokens": 256,
+  "merges": 6108,
+  "texts": [
+    {
+      "name": "Chinese 1",
+      "lang": "zh",
+      "chars": 206,
+      "bytes": 618,
+      "tokens": 123,
+      "chars_per_token": 1.675,
+      "bytes_per_token": 5.024,
+      "round_trip": true
+    },
+    {
+      "name": "Chinese 2",
+      "lang": "zh",
+      "chars": 185,
+      "bytes": 555,
+      "tokens": 150,
+      "chars_per_token": 1.233,
+      "bytes_per_token": 3.7,
+      "round_trip": true
+    },
+    {
+      "name": "English 1",
+      "lang": "en",
+      "chars": 573,
+      "bytes": 573,
+      "tokens": 142,
+      "chars_per_token": 4.035,
+      "bytes_per_token": 4.035,
+      "round_trip": true
+    },
+    {
+      "name": "English 2",
+      "lang": "en",
+      "chars": 533,
+      "bytes": 533,
+      "tokens": 148,
+      "chars_per_token": 3.601,
+      "bytes_per_token": 3.601,
+      "round_trip": true
+    },
+    {
+      "name": "Mixed",
+      "lang": "mixed",
+      "chars": 269,
+      "bytes": 417,
+      "tokens": 98,
+      "chars_per_token": 2.745,
+      "bytes_per_token": 4.255,
+      "round_trip": true
+    }
+  ],
+  "stream": {
+    "text": "你好，世界",
+    "tokens": [
+      {
+        "id": 1968,
+        "raw": "ä½łå¥½",
+        "decoded_alone": "你好",
+        "broken": false
+      },
+      {
+        "id": 294,
+        "raw": "ï¼Į",
+        "decoded_alone": "，",
+        "broken": false
+      },
+      {
+        "id": 1950,
+        "raw": "ä¸ĸçķĮ",
+        "decoded_alone": "世界",
+        "broken": false
+      }
+    ]
+  },
+  "rare": {
+    "text": "饕餮",
+    "tokens": [
+      {
+        "id": 1480,
+        "raw": "é¥",
+        "decoded_alone": "�",
+        "broken": true
+      },
+      {
+        "id": 279,
+        "raw": "ķ",
+        "decoded_alone": "�",
+        "broken": true
+      },
+      {
+        "id": 2616,
+        "raw": "é¤",
+        "decoded_alone": "�",
+        "broken": true
+      },
+      {
+        "id": 142,
+        "raw": "®",
+        "decoded_alone": "�",
+        "broken": true
+      }
+    ]
+  },
+  "model_sizes": [
+    {
+      "vocab_size": 6400,
+      "total": 63912192,
+      "embedding": 4915200,
+      "embedding_share": 0.0769
+    },
+    {
+      "vocab_size": 32000,
+      "total": 83572992,
+      "embedding": 24576000,
+      "embedding_share": 0.2941
+    },
+    {
+      "vocab_size": 50257,
+      "total": 97594368,
+      "embedding": 38597376,
+      "embedding_share": 0.3955
+    },
+    {
+      "vocab_size": 151643,
+      "total": 175458816,
+      "embedding": 116461824,
+      "embedding_share": 0.6638
+    }
+  ],
+  "init_loss": {
+    "measured": 8.8979,
+    "ln_vocab": 8.7641
+  },
+  "chat": {
+    "text": "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n<|im_start|>user\nWhere are you from?<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\nI am from the Moon.<|im_end|>\n",
+    "tokens": [
+      {
+        "id": 1,
+        "piece": "<|im_start|>"
+      },
+      {
+        "id": 118,
+        "piece": "s"
+      },
+      {
+        "id": 4849,
+        "piece": "ystem"
+      },
+      {
+        "id": 234,
+        "piece": "\n"
+      },
+      {
+        "id": 3294,
+        "piece": "You"
+      },
+      {
+        "id": 732,
+        "piece": " are"
+      },
+      {
+        "id": 299,
+        "piece": " a"
+      },
+      {
+        "id": 4285,
+        "piece": " helpful"
+      },
+      {
+        "id": 4747,
+        "piece": " assistant"
+      },
+      {
+        "id": 49,
+        "piece": "."
+      },
+      {
+        "id": 2,
+        "piece": "<|im_end|>"
+      },
+      {
+        "id": 234,
+        "piece": "\n"
+      },
+      {
+        "id": 1,
+        "piece": "<|im_start|>"
+      },
+      {
+        "id": 832,
+        "piece": "us"
+      },
+      {
+        "id": 311,
+        "piece": "er"
+      },
+      {
+        "id": 234,
+        "piece": "\n"
+      },
+      {
+        "id": 5917,
+        "piece": "Where"
+      },
+      {
+        "id": 732,
+        "piece": " are"
+      },
+      {
+        "id": 401,
+        "piece": " you"
+      },
+      {
+        "id": 961,
+        "piece": " from"
+      },
+      {
+        "id": 66,
+        "piece": "?"
+      },
+      {
+        "id": 2,
+        "piece": "<|im_end|>"
+      },
+      {
+        "id": 234,
+        "piece": "\n"
+      },
+      {
+        "id": 1,
+        "piece": "<|im_start|>"
+      },
+      {
+        "id": 1388,
+        "piece": "ass"
+      },
+      {
+        "id": 570,
+        "piece": "ist"
+      },
+      {
+        "id": 811,
+        "piece": "ant"
+      },
+      {
+        "id": 234,
+        "piece": "\n"
+      },
+      {
+        "id": 25,
+        "piece": "<think>"
+      },
+      {
+        "id": 234,
+        "piece": "\n"
+      },
+      {
+        "id": 234,
+        "piece": "\n"
+      },
+      {
+        "id": 26,
+        "piece": "</think>"
+      },
+      {
+        "id": 234,
+        "piece": "\n"
+      },
+      {
+        "id": 234,
+        "piece": "\n"
+      },
+      {
+        "id": 76,
+        "piece": "I"
+      },
+      {
+        "id": 1746,
+        "piece": " am"
+      },
+      {
+        "id": 961,
+        "piece": " from"
+      },
+      {
+        "id": 309,
+        "piece": " the"
+      },
+      {
+        "id": 869,
+        "piece": " M"
+      },
+      {
+        "id": 114,
+        "piece": "o"
+      },
+      {
+        "id": 310,
+        "piece": "on"
+      },
+      {
+        "id": 49,
+        "piece": "."
+      },
+      {
+        "id": 2,
+        "piece": "<|im_end|>"
+      },
+      {
+        "id": 234,
+        "piece": "\n"
+      }
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+import type { ComponentType } from 'react';
+import Tokenizer from './Tokenizer';
+
+export interface Lesson {
+  slug: string;
+  title: string;
+  group: 'The model' | 'Training' | 'Alignment and serving';
+  /** The repository file the lesson reads most. */
+  reads: string;
+  /** Set once the lesson is written; the others show in the list without a link. */
+  page?: ComponentType;
+}
+
+export const lessons: Lesson[] = [
+  { slug: 'tokenizer', title: 'Tokenizer', group: 'The model', reads: 'trainer/train_tokenizer.py', page: Tokenizer },
+  { slug: 'data', title: 'Data and the objective', group: 'The model', reads: 'dataset/lm_dataset.py' },
+  { slug: 'embeddings', title: 'Embeddings and norms', group: 'The model', reads: 'model/model_minimind.py' },
+  { slug: 'attention', title: 'Attention and RoPE', group: 'The model', reads: 'model/model_minimind.py' },
+  { slug: 'feed-forward', title: 'Feed-forward and MoE', group: 'The model', reads: 'model/model_minimind.py' },
+  { slug: 'decoding', title: 'Decoding and sampling', group: 'The model', reads: 'model/model_minimind.py' },
+  { slug: 'pretraining', title: 'Pretraining', group: 'Training', reads: 'trainer/train_pretrain.py' },
+  { slug: 'fine-tuning', title: 'Supervised fine-tuning', group: 'Training', reads: 'trainer/train_full_sft.py' },
+  { slug: 'lora', title: 'LoRA', group: 'Training', reads: 'trainer/train_lora.py' },
+  { slug: 'distillation', title: 'Distillation', group: 'Training', reads: 'trainer/train_distillation.py' },
+  { slug: 'dpo', title: 'Preference tuning with DPO', group: 'Alignment and serving', reads: 'trainer/train_dpo.py' },
+  { slug: 'policy-gradients', title: 'PPO and GRPO', group: 'Alignment and serving', reads: 'trainer/train_ppo.py' },
+  { slug: 'agentic-rl', title: 'Tool use with agentic RL', group: 'Alignment and serving', reads: 'trainer/train_agent.py' },
+  { slug: 'serving', title: 'Evaluation and serving', group: 'Alignment and serving', reads: 'eval_llm.py' },
+];
