@@ -28,7 +28,7 @@ interface PretrainingResult {
   };
   tokens: { texts: number; mean_real_tokens: number; padding_share: number; texts_at_the_window: number };
   late_texts: { from_step: number; to_step: number; texts: number };
-  context_test: { texts: number; targets: number; cuts: number[]; shortest_text: number };
+  context_test: { texts: number; targets: number; cuts: number[]; shortest_text: number; resamples_of_the_texts?: number; interval?: number };
   baselines: { uniform: number; unigram: number; bigram: number; counted_texts: number; counted_tokens: number; bigram_weight: number };
   snapshots: Snapshot[];
   first_update: {
@@ -405,7 +405,18 @@ export default function Pretraining() {
           const cuts = d.context_test.cuts;
           const k1 = String(cuts[0]), kLast = String(cuts[cuts.length - 1]);
           const last = d.snapshots[d.snapshots.length - 1];
-          const flat = d.snapshots.filter(s => Math.abs(s.context.with_start_marker[k1] - s.context.whole) < 0.05 && Math.abs(s.context.earlier_tokens_from_another_text[k1] - s.context.whole) < 0.05);
+          type Entry = 'with_start_marker' | 'earlier_tokens_from_another_text' | 'earlier_tokens_shuffled';
+          // A difference from the whole context has an interval from resampling the texts. Where the file holds
+          // it, a difference counts as above or within a mark only when its whole interval is.
+          const intervalOf = (s: Snapshot, which: Entry, k: number | string) => s.context.interval_of_the_difference_from_the_whole_context?.[which][String(k)];
+          const differenceOf = (s: Snapshot, which: Entry, k: number | string) => s.context[which][String(k)] - s.context.whole;
+          const above = (s: Snapshot, which: Entry, k: number | string, mark: number) => (intervalOf(s, which, k)?.[0] ?? differenceOf(s, which, k)) > mark;
+          const within = (s: Snapshot, which: Entry, k: number | string, mark: number) => {
+            const i = intervalOf(s, which, k);
+            return i ? i[0] > -mark && i[1] < mark : Math.abs(differenceOf(s, which, k)) < mark;
+          };
+          const withIntervals = d.snapshots.every(s => s.context.interval_of_the_difference_from_the_whole_context);
+          const flat = d.snapshots.filter(s => within(s, 'with_start_marker', k1, 0.05) && within(s, 'earlier_tokens_from_another_text', k1, 0.05));
           const lastFlat = flat[flat.length - 1];
           type Shown = 'with_start_marker' | 'earlier_tokens_from_another_text' | 'earlier_tokens_shuffled';
           const spread = (s: Snapshot) => Math.max(...(['with_start_marker', 'earlier_tokens_from_another_text', 'earlier_tokens_shuffled'] as Shown[]).flatMap(w => cuts.map(k => Math.abs(s.context[w][String(k)] - s.context.whole))));
@@ -416,9 +427,14 @@ export default function Pretraining() {
           const cost = (s: Snapshot, which: Way, k: number | string) => s.context[which][String(k)] - s.context.whole;
           const far = (s: Snapshot, which: Way) => cost(s, which, kLast);
           // steps where the tokens before the last one matter by their presence and not by their order
-          const unordered = d.snapshots.filter(s => cost(s, 'with_start_marker', k1) > 0.1 && cost(s, 'earlier_tokens_from_another_text', k1) > 0.1 && Math.abs(cost(s, 'earlier_tokens_shuffled', k1)) < 0.01);
+          const unordered = d.snapshots.filter(s => above(s, 'with_start_marker', k1, 0.1) && above(s, 'earlier_tokens_from_another_text', k1, 0.1)
+            && Math.abs(cost(s, 'earlier_tokens_shuffled', k1)) < 0.01 && !((intervalOf(s, 'earlier_tokens_shuffled', k1)?.[0] ?? 0) > 0));
           const range = (values: number[]) => `${f2(Math.min(...values))} and ${f2(Math.max(...values))}`;
-          const orderFirstCosts = (k: number) => d.snapshots.find(s => cost(s, 'earlier_tokens_shuffled', k) > 0.05);
+          const orderFirstCosts = (k: number) => d.snapshots.find(s => above(s, 'earlier_tokens_shuffled', k, 0.05));
+          // the entry of a row that lies furthest from the whole context, and the widest interval in the three tables
+          const entries = (['with_start_marker', 'earlier_tokens_from_another_text', 'earlier_tokens_shuffled'] as Entry[]).flatMap(w => cuts.map(k => [w, k] as [Entry, number]));
+          const furthest = (s: Snapshot) => entries.reduce((a, b) => (Math.abs(differenceOf(s, ...b)) > Math.abs(differenceOf(s, ...a)) ? b : a));
+          const halfWidths = d.snapshots.flatMap(s => entries.map(e => intervalOf(s, ...e)).filter((i): i is [number, number] => !!i).map(i => (i[1] - i[0]) / 2));
           const z2 = (v: number) => (Math.abs(v) < 0.005 ? '0.00' : f2(v));
           // the save from which the loss without a start marker rises at every later save
           const bare = (s: Snapshot) => s.context.without_start_marker[k1];
@@ -448,11 +464,20 @@ export default function Pretraining() {
               {table('earlier_tokens_shuffled', 'Earlier tokens shuffled')}
               <p>
                 Read each table along its rows. The numbers are means over {n(d.context_test.targets)} targets
-                in {n(d.context_test.texts)} texts, with one fixed shuffle and one fixed other text for each, and
-                they come without standard errors. The untrained model’s row gives a sense of the noise: its
+                in {n(d.context_test.texts)} texts, with one fixed shuffle and one fixed other text for
+                each{withIntervals && halfWidths.length > 0
+                  ? <>. What the prose below reads is the difference between an entry and the last column of its row, on the same
+                    targets. The targets of one text are not independent, so the texts are resampled, {n(d.context_test.resamples_of_the_texts ?? 0)} times,
+                    which gives each difference a {Math.round((d.context_test.interval ?? 0.95) * 100)}% interval. The widest
+                    in the three tables reaches {f3(Math.max(...halfWidths))} to either side, and a difference is called larger or
+                    smaller than a mark below only when its whole interval is. The intervals say nothing about a second training run</>
+                  : <>, and they come without standard errors</>}. The untrained model’s row gives a sense of the noise: its
                 columns should all be equal, and they differ from the last column by up to {f2(noise)}. Up to
                 step {n(lastFlat.step)} the columns of a row agree to within {(0.05).toFixed(2)}: no amount of
-                the text’s own tokens changes the prediction.{afterFlat && <> At the next save, step {n(afterFlat.step)}, the largest difference is {f3(spread(afterFlat))}, so where exactly the flat stretch ends is not settled to the step.</>} At step {n(lastFlat.step)}{' '}
+                the text’s own tokens changes the prediction.{afterFlat && (() => {
+                  const i = intervalOf(afterFlat, ...furthest(afterFlat));
+                  return <> At the next save, step {n(afterFlat.step)}, the largest difference is {f3(spread(afterFlat))}{i && <>, with an interval from {f3(i[0])} to {f3(i[1])}</>}, so where exactly the flat stretch ends is not settled to the step.</>;
+                })()} At step {n(lastFlat.step)}{' '}
                 the loss on these targets is {f2(lastFlat.context.whole)}, and a table of how often each
                 token occurs scores {f2(d.baselines.unigram)}. After {n(lastFlat.updates_so_far)} updates
                 the model has learned which tokens are common and nothing about what follows what, and
@@ -467,14 +492,14 @@ export default function Pretraining() {
                   The second number is the one that isolates what this text’s own tokens say. A replaced
                   context keeps its length and its place in a text, and a dropped one also loses those, so
                   part of the cost of dropping is paid for a text that starts in its middle.
-                  Shuffling them costs at most {f3(Math.max(...unordered.map(s => Math.abs(cost(s, 'earlier_tokens_shuffled', k1)))))}.
+                  Shuffling them costs at most {f3(Math.max(...unordered.map(s => Math.abs(cost(s, 'earlier_tokens_shuffled', k1)))))}{withIntervals && <>, and at none of those steps does the interval lie above zero</>}.
                   Over those steps the model uses which tokens the text contains and not the order they came in.
                   The one position that counts is the last: at step {n(unordered[unordered.length - 1].step)}, shuffling
                   it in with the rest costs {f2(cost(unordered[unordered.length - 1], 'earlier_tokens_shuffled', 0))}.
                 </p>
               )}
               <p>
-                Order comes later, and from the near end outward. Shuffling first costs more than {(0.05).toFixed(2)} nats
+                Order comes later, and from the near end outward. Shuffling first costs more than {(0.05).toFixed(2)} nats{withIntervals && <>, by its whole interval,</>}
                 {' '}{cuts.map((k, i) => <span key={k}>{i > 0 && (i === cuts.length - 1 ? ' and ' : ', ')}at step {orderFirstCosts(k) ? n(orderFirstCosts(k)!.step) : 'none'} before the last {k === 1 ? 'token' : k}</span>)}.
                 The far end of the other two tables agrees. What lies more than {kLast} tokens back is
                 worth {three(early)} nats at step {n(early.step)}, by dropping, replacing and shuffling

@@ -47,6 +47,7 @@ LATE_FROM = 36000            # texts used after this step: unseen by every snaps
 LATE_BATCHES = 32            # 1,024 texts for the loss of each snapshot
 CUTS = [1, 4, 16, 64]        # how many previous tokens a cut context keeps
 CUT_TEXTS, CUT_TARGETS = 256, 8
+RESAMPLES = 2000             # resamples of the texts behind each interval of the context tables
 COUNT_STEPS = 2000           # the texts of the first 2,000 steps supply the unigram and bigram counts
 BIGRAM_WEIGHT = 0.95         # bigram estimate mixed with the unigram one, so that no pair has probability zero
 MEMORY_SNAPSHOTS = [8000, 16000, 32000]
@@ -216,16 +217,33 @@ def main():
             out.append(logits[torch.arange(len(part)), torch.tensor([len(s) - 1 for s in part], device=DEVICE)].cpu())
         return torch.cat(out)
 
+    # The targets come in groups of one text, so the uncertainty of a table entry is found by
+    # resampling texts, not targets. Every entry is compared with the whole context on the same
+    # targets, and the interval is that of the mean paired difference.
+    number_of = {}
+    text_of = torch.tensor([number_of.setdefault(id(ids), len(number_of)) for ids, _ in cut_cases])
+    assert all(count == CUT_TARGETS for count in torch.bincount(text_of).tolist())
+    resampled = torch.randint(len(number_of), (RESAMPLES, len(number_of)), generator=torch.Generator().manual_seed(2))
+
     def context_losses(model):
-        whole = F.cross_entropy(last_scores(model, [ids[:t] for ids, t in cut_cases], chunk=128), targets).item()
-        with_marker = {k: F.cross_entropy(last_scores(model, [[tok.bos_token_id] + ids[t - k:t] for ids, t in cut_cases]), targets).item() for k in CUTS}
-        without = {k: F.cross_entropy(last_scores(model, [ids[t - k:t] for ids, t in cut_cases]), targets).item() for k in CUTS}
-        replaced = {k: F.cross_entropy(last_scores(model, [donor[:t - k] + ids[t - k:t] for (ids, t), donor in zip(cut_cases, donor_of)], chunk=128), targets).item()
-                    for k in CUTS}
-        shuffled = {k: F.cross_entropy(last_scores(model, [shuffled_context(ids, t, k, order) for (ids, t), order in zip(cut_cases, shuffle_of)], chunk=128), targets).item()
-                    for k in [0] + CUTS}
-        return {"whole": whole, "with_start_marker": with_marker, "without_start_marker": without, "earlier_tokens_from_another_text": replaced,
-                "earlier_tokens_shuffled": shuffled}
+        def each(sequences, chunk=512):
+            return F.cross_entropy(last_scores(model, sequences, chunk=chunk), targets, reduction="none")
+
+        whole = each([ids[:t] for ids, t in cut_cases], chunk=128)
+        tables = {
+            "with_start_marker": {k: each([[tok.bos_token_id] + ids[t - k:t] for ids, t in cut_cases]) for k in CUTS},
+            "without_start_marker": {k: each([ids[t - k:t] for ids, t in cut_cases]) for k in CUTS},
+            "earlier_tokens_from_another_text": {k: each([donor[:t - k] + ids[t - k:t] for (ids, t), donor in zip(cut_cases, donor_of)], chunk=128) for k in CUTS},
+            "earlier_tokens_shuffled": {k: each([shuffled_context(ids, t, k, order) for (ids, t), order in zip(cut_cases, shuffle_of)], chunk=128) for k in [0] + CUTS},
+        }
+
+        def interval(per_target):
+            by_text = torch.zeros(len(number_of)).index_add_(0, text_of, per_target - whole) / CUT_TARGETS
+            means = by_text[resampled].mean(dim=1)
+            return [means.quantile(0.025).item(), means.quantile(0.975).item()]
+
+        return {"whole": whole.mean().item(), **{name: {k: v.mean().item() for k, v in table.items()} for name, table in tables.items()},
+                "interval_of_the_difference_from_the_whole_context": {name: {k: interval(v) for k, v in table.items()} for name, table in tables.items()}}
 
     # ---- unigram and bigram tables, counted on other texts -------------------------------
     vocab = len(tok)
@@ -403,7 +421,8 @@ def main():
         "first_steps": first_steps,
         "tokens": {"texts": len(late), "mean_real_tokens": mean(lengths), "padding_share": 1 - mean(lengths) / max_len, "texts_at_the_window": sum(v == max_len for v in lengths) / len(lengths)},
         "late_texts": {"from_step": LATE_FROM + 1, "to_step": LATE_FROM + LATE_BATCHES, "texts": len(late)},
-        "context_test": {"texts": len({id(ids) for ids, _ in cut_cases}), "targets": len(cut_cases), "cuts": CUTS, "shortest_text": max(CUTS) + 16},
+        "context_test": {"texts": len({id(ids) for ids, _ in cut_cases}), "targets": len(cut_cases), "cuts": CUTS, "shortest_text": max(CUTS) + 16,
+                         "resamples_of_the_texts": RESAMPLES, "interval": 0.95},
         "baselines": baselines,
         "snapshots": snapshots,
         "first_update": first_update,

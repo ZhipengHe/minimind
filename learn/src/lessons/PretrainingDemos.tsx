@@ -68,7 +68,9 @@ export function ScheduleFigure({ steps, lr, accumulation }: { steps: number; lr:
 export interface Snapshot {
   step: number; updates_so_far: number; learning_rate: number; logged_loss: number | null; from_the_second_run: boolean;
   loss_on_late_texts: number; loss_on_late_texts_standard_error: number; has_seen_the_late_texts: boolean;
-  context: { whole: number; with_start_marker: Record<string, number>; without_start_marker: Record<string, number>; earlier_tokens_from_another_text: Record<string, number>; earlier_tokens_shuffled: Record<string, number> };
+  context: { whole: number; with_start_marker: Record<string, number>; without_start_marker: Record<string, number>; earlier_tokens_from_another_text: Record<string, number>; earlier_tokens_shuffled: Record<string, number>;
+    interval_of_the_difference_from_the_whole_context?: Record<'with_start_marker' | 'without_start_marker' | 'earlier_tokens_from_another_text' | 'earlier_tokens_shuffled', Record<string, [number, number]>>;
+  };
   completions: { text: string; ended: boolean }[];
   update_gradient_sizes?: number[]; updates_above_the_clip?: number;
 }
