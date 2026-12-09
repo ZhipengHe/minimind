@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import Data from './Data';
+import Embeddings from './Embeddings';
 import Tokenizer from './Tokenizer';
 
 export interface Lesson {
@@ -15,7 +16,7 @@ export interface Lesson {
 export const lessons: Lesson[] = [
   { slug: 'tokenizer', title: 'Tokenizer', group: 'The model', reads: 'trainer/train_tokenizer.py', page: Tokenizer },
   { slug: 'data', title: 'Data and the objective', group: 'The model', reads: 'dataset/lm_dataset.py', page: Data },
-  { slug: 'embeddings', title: 'Embeddings and norms', group: 'The model', reads: 'model/model_minimind.py' },
+  { slug: 'embeddings', title: 'Embeddings and norms', group: 'The model', reads: 'model/model_minimind.py', page: Embeddings },
   { slug: 'attention', title: 'Attention and RoPE', group: 'The model', reads: 'model/model_minimind.py' },
   { slug: 'feed-forward', title: 'Feed-forward and MoE', group: 'The model', reads: 'model/model_minimind.py' },
   { slug: 'decoding', title: 'Decoding and sampling', group: 'The model', reads: 'model/model_minimind.py' },

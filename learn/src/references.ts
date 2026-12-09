@@ -18,6 +18,15 @@ const REGISTRY = {
 
   radford2018: { authors: 'Alec Radford, Karthik Narasimhan, Tim Salimans and Ilya Sutskever', year: 2018, title: 'Improving Language Understanding by Generative Pre-Training', venue: 'OpenAI technical report (the GPT-1 paper)', url: 'https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf' },
 
+  mikolov2013: { authors: 'Tomas Mikolov, Kai Chen, Greg Corrado and Jeffrey Dean', year: 2013, title: 'Efficient Estimation of Word Representations in Vector Space', venue: 'arXiv preprint 1301.3781', url: 'https://arxiv.org/abs/1301.3781' },
+
+  // residual connections and normalisation
+  he2016: { authors: 'Kaiming He, Xiangyu Zhang, Shaoqing Ren and Jian Sun', year: 2016, title: 'Deep Residual Learning for Image Recognition', venue: 'CVPR 2016', url: 'https://arxiv.org/abs/1512.03385' },
+  he2016identity: { authors: 'Kaiming He, Xiangyu Zhang, Shaoqing Ren and Jian Sun', year: 2016, title: 'Identity Mappings in Deep Residual Networks', venue: 'ECCV 2016', url: 'https://arxiv.org/abs/1603.05027' },
+  ba2016: { authors: 'Jimmy Lei Ba, Jamie Ryan Kiros and Geoffrey E. Hinton', year: 2016, title: 'Layer Normalization', venue: 'arXiv preprint 1607.06450', url: 'https://arxiv.org/abs/1607.06450' },
+  zhang2019: { authors: 'Biao Zhang and Rico Sennrich', year: 2019, title: 'Root Mean Square Layer Normalization', venue: 'NeurIPS 2019', url: 'https://arxiv.org/abs/1910.07467' },
+  xiong2020: { authors: 'Ruibin Xiong, Yunchang Yang, Di He, Kai Zheng, Shuxin Zheng, Chen Xing, Huishuai Zhang, Yanyan Lan, Liwei Wang and Tie-Yan Liu', year: 2020, title: 'On Layer Normalization in the Transformer Architecture', venue: 'ICML 2020', url: 'https://arxiv.org/abs/2002.04745' },
+
   // training on sequences
   williams1989: { authors: 'Ronald J. Williams and David Zipser', year: 1989, title: 'A Learning Algorithm for Continually Running Fully Recurrent Neural Networks', venue: 'Neural Computation 1(2), 270–280', url: 'https://doi.org/10.1162/neco.1989.1.2.270' },
   bengio2015: { authors: 'Samy Bengio, Oriol Vinyals, Navdeep Jaitly and Noam Shazeer', year: 2015, title: 'Scheduled Sampling for Sequence Prediction with Recurrent Neural Networks', venue: 'NeurIPS 2015', url: 'https://arxiv.org/abs/1506.03099' },

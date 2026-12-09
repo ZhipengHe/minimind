@@ -1,0 +1,1559 @@
+{
+  "parameters": {
+    "total": 63912192,
+    "groups": [
+      {
+        "name": "Feed-forward layers",
+        "count": 44826624,
+        "share": 0.7013782910152729
+      },
+      {
+        "name": "Attention projections (q, k, v, o)",
+        "count": 14155776,
+        "share": 0.2214878813732441
+      },
+      {
+        "name": "Token embedding (shared with the output layer)",
+        "count": 4915200,
+        "share": 0.07690551436570975
+      },
+      {
+        "name": "Block and final norms",
+        "count": 13056,
+        "share": 0.00020428027253391654
+      },
+      {
+        "name": "Attention query and key norms",
+        "count": 1536,
+        "share": 2.4032973239284298e-05
+      }
+    ],
+    "tied": true,
+    "hidden_size": 768,
+    "layers": 8
+  },
+  "residual": {
+    "texts": 32,
+    "tokens_each": 128,
+    "layers": [
+      {
+        "layer": 1,
+        "stream_rms": 0.0445919877383858,
+        "attention_update_rms": 0.16245620884001255,
+        "feed_forward_update_rms": 0.18948494317010045,
+        "mean_share": 0.0010797002432809677
+      },
+      {
+        "layer": 2,
+        "stream_rms": 0.26166301080957055,
+        "attention_update_rms": 0.14573029661551118,
+        "feed_forward_update_rms": 0.21478211786597967,
+        "mean_share": 0.001006081685773097
+      },
+      {
+        "layer": 3,
+        "stream_rms": 0.35233045369386673,
+        "attention_update_rms": 0.14407384395599365,
+        "feed_forward_update_rms": 0.2779199341312051,
+        "mean_share": 0.0014469506822933909
+      },
+      {
+        "layer": 4,
+        "stream_rms": 0.5048011168837547,
+        "attention_update_rms": 0.18510245392099023,
+        "feed_forward_update_rms": 0.3174937153235078,
+        "mean_share": 0.0017545802438689861
+      },
+      {
+        "layer": 5,
+        "stream_rms": 0.6545955240726471,
+        "attention_update_rms": 0.21741399029269814,
+        "feed_forward_update_rms": 0.3405104074627161,
+        "mean_share": 0.00244453896448249
+      },
+      {
+        "layer": 6,
+        "stream_rms": 0.7471631318330765,
+        "attention_update_rms": 0.218329937197268,
+        "feed_forward_update_rms": 0.41694376710802317,
+        "mean_share": 0.002030447831202764
+      },
+      {
+        "layer": 7,
+        "stream_rms": 0.8327201902866364,
+        "attention_update_rms": 0.3089976985938847,
+        "feed_forward_update_rms": 0.5894281305372715,
+        "mean_share": 0.0017092865418817382
+      },
+      {
+        "layer": 8,
+        "stream_rms": 1.0049176812171936,
+        "attention_update_rms": 0.3341291453689337,
+        "feed_forward_update_rms": 1.0382003504782915,
+        "mean_share": 0.0013893976429244503
+      }
+    ],
+    "final_stream_rms": 1.4249599799513817
+  },
+  "lens": [
+    {
+      "label": "France",
+      "text": "The capital of France is",
+      "gloss": null,
+      "last_token": " is",
+      "answer": " Par",
+      "rows": [
+        {
+          "after_block": 0,
+          "top": [
+            {
+              "piece": " is",
+              "p": 1.0
+            },
+            {
+              "piece": " was",
+              "p": 0.0
+            },
+            {
+              "piece": " has",
+              "p": 0.0
+            },
+            {
+              "piece": " are",
+              "p": 0.0
+            },
+            {
+              "piece": " does",
+              "p": 0.0
+            }
+          ],
+          "answer_p": 0.0,
+          "answer_rank": 2301,
+          "entropy_bits": 0.0
+        },
+        {
+          "after_block": 1,
+          "top": [
+            {
+              "piece": " correct",
+              "p": 0.0889
+            },
+            {
+              "piece": " not",
+              "p": 0.0517
+            },
+            {
+              "piece": " the",
+              "p": 0.0433
+            },
+            {
+              "piece": "就是",
+              "p": 0.0316
+            },
+            {
+              "piece": "就",
+              "p": 0.0129
+            }
+          ],
+          "answer_p": 0.0,
+          "answer_rank": 3761,
+          "entropy_bits": 9.068
+        },
+        {
+          "after_block": 2,
+          "top": [
+            {
+              "piece": " a",
+              "p": 0.2358
+            },
+            {
+              "piece": " the",
+              "p": 0.1348
+            },
+            {
+              "piece": " not",
+              "p": 0.0709
+            },
+            {
+              "piece": " t",
+              "p": 0.0276
+            },
+            {
+              "piece": " incre",
+              "p": 0.0266
+            }
+          ],
+          "answer_p": 0.0,
+          "answer_rank": 2462,
+          "entropy_bits": 6.596
+        },
+        {
+          "after_block": 3,
+          "top": [
+            {
+              "piece": " a",
+              "p": 0.1161
+            },
+            {
+              "piece": " not",
+              "p": 0.103
+            },
+            {
+              "piece": " the",
+              "p": 0.0428
+            },
+            {
+              "piece": " correct",
+              "p": 0.0382
+            },
+            {
+              "piece": " in",
+              "p": 0.0301
+            }
+          ],
+          "answer_p": 0.0,
+          "answer_rank": 3428,
+          "entropy_bits": 7.533
+        },
+        {
+          "after_block": 4,
+          "top": [
+            {
+              "piece": " not",
+              "p": 0.1323
+            },
+            {
+              "piece": " a",
+              "p": 0.1029
+            },
+            {
+              "piece": " more",
+              "p": 0.0324
+            },
+            {
+              "piece": " to",
+              "p": 0.0303
+            },
+            {
+              "piece": " ",
+              "p": 0.0282
+            }
+          ],
+          "answer_p": 0.0,
+          "answer_rank": 3094,
+          "entropy_bits": 7.569
+        },
+        {
+          "after_block": 5,
+          "top": [
+            {
+              "piece": " not",
+              "p": 0.1096
+            },
+            {
+              "piece": " equal",
+              "p": 0.102
+            },
+            {
+              "piece": " a",
+              "p": 0.0943
+            },
+            {
+              "piece": " the",
+              "p": 0.0942
+            },
+            {
+              "piece": " very",
+              "p": 0.0352
+            }
+          ],
+          "answer_p": 0.0001,
+          "answer_rank": 872,
+          "entropy_bits": 6.95
+        },
+        {
+          "after_block": 6,
+          "top": [
+            {
+              "piece": " the",
+              "p": 0.3821
+            },
+            {
+              "piece": " not",
+              "p": 0.1117
+            },
+            {
+              "piece": " ",
+              "p": 0.0555
+            },
+            {
+              "piece": " a",
+              "p": 0.0377
+            },
+            {
+              "piece": " equal",
+              "p": 0.0234
+            }
+          ],
+          "answer_p": 0.0001,
+          "answer_rank": 408,
+          "entropy_bits": 5.332
+        },
+        {
+          "after_block": 7,
+          "top": [
+            {
+              "piece": " the",
+              "p": 0.2065
+            },
+            {
+              "piece": " ",
+              "p": 0.1207
+            },
+            {
+              "piece": " H",
+              "p": 0.1159
+            },
+            {
+              "piece": " B",
+              "p": 0.0346
+            },
+            {
+              "piece": " M",
+              "p": 0.0333
+            }
+          ],
+          "answer_p": 0.0012,
+          "answer_rank": 69,
+          "entropy_bits": 5.521
+        },
+        {
+          "after_block": 8,
+          "top": [
+            {
+              "piece": " Par",
+              "p": 0.4544
+            },
+            {
+              "piece": " Can",
+              "p": 0.0365
+            },
+            {
+              "piece": " ",
+              "p": 0.0294
+            },
+            {
+              "piece": " L",
+              "p": 0.0265
+            },
+            {
+              "piece": " J",
+              "p": 0.0245
+            }
+          ],
+          "answer_p": 0.4544,
+          "answer_rank": 1,
+          "entropy_bits": 4.518
+        }
+      ]
+    },
+    {
+      "label": "Sunset",
+      "text": "太阳从东方升起，从西方",
+      "gloss": "The sun rises in the east and, in the west, it",
+      "last_token": "方",
+      "answer": "落",
+      "rows": [
+        {
+          "after_block": 0,
+          "top": [
+            {
+              "piece": "方",
+              "p": 1.0
+            },
+            {
+              "piece": "面的",
+              "p": 0.0
+            },
+            {
+              "piece": "面",
+              "p": 0.0
+            },
+            {
+              "piece": "边",
+              "p": 0.0
+            },
+            {
+              "piece": "者",
+              "p": 0.0
+            }
+          ],
+          "answer_p": 0.0,
+          "answer_rank": 996,
+          "entropy_bits": 0.0
+        },
+        {
+          "after_block": 1,
+          "top": [
+            {
+              "piece": "方",
+              "p": 0.3562
+            },
+            {
+              "piece": "底",
+              "p": 0.1147
+            },
+            {
+              "piece": "素",
+              "p": 0.0385
+            },
+            {
+              "piece": "方面",
+              "p": 0.0185
+            },
+            {
+              "piece": "还是",
+              "p": 0.0111
+            }
+          ],
+          "answer_p": 0.0001,
+          "answer_rank": 920,
+          "entropy_bits": 6.129
+        },
+        {
+          "after_block": 2,
+          "top": [
+            {
+              "piece": "几",
+              "p": 0.0948
+            },
+            {
+              "piece": "的",
+              "p": 0.0938
+            },
+            {
+              "piece": "地",
+              "p": 0.0463
+            },
+            {
+              "piece": "的地",
+              "p": 0.0401
+            },
+            {
+              "piece": "基础",
+              "p": 0.0226
+            }
+          ],
+          "answer_p": 0.0021,
+          "answer_rank": 65,
+          "entropy_bits": 7.569
+        },
+        {
+          "after_block": 3,
+          "top": [
+            {
+              "piece": "的",
+              "p": 0.6695
+            },
+            {
+              "piece": "大",
+              "p": 0.1216
+            },
+            {
+              "piece": "，",
+              "p": 0.054
+            },
+            {
+              "piece": "在",
+              "p": 0.0137
+            },
+            {
+              "piece": "重",
+              "p": 0.0118
+            }
+          ],
+          "answer_p": 0.0003,
+          "answer_rank": 87,
+          "entropy_bits": 2.532
+        },
+        {
+          "after_block": 4,
+          "top": [
+            {
+              "piece": "的",
+              "p": 0.4532
+            },
+            {
+              "piece": "大",
+              "p": 0.0676
+            },
+            {
+              "piece": "不",
+              "p": 0.0306
+            },
+            {
+              "piece": "有",
+              "p": 0.0246
+            },
+            {
+              "piece": "传",
+              "p": 0.0245
+            }
+          ],
+          "answer_p": 0.0006,
+          "answer_rank": 122,
+          "entropy_bits": 5.036
+        },
+        {
+          "after_block": 5,
+          "top": [
+            {
+              "piece": "的",
+              "p": 0.3415
+            },
+            {
+              "piece": "大",
+              "p": 0.0532
+            },
+            {
+              "piece": "流",
+              "p": 0.0471
+            },
+            {
+              "piece": "不",
+              "p": 0.0376
+            },
+            {
+              "piece": "中",
+              "p": 0.0315
+            }
+          ],
+          "answer_p": 0.0073,
+          "answer_rank": 24,
+          "entropy_bits": 5.305
+        },
+        {
+          "after_block": 6,
+          "top": [
+            {
+              "piece": "落",
+              "p": 0.2016
+            },
+            {
+              "piece": "，",
+              "p": 0.1572
+            },
+            {
+              "piece": "的",
+              "p": 0.1458
+            },
+            {
+              "piece": "流",
+              "p": 0.0365
+            },
+            {
+              "piece": "中",
+              "p": 0.0302
+            }
+          ],
+          "answer_p": 0.2016,
+          "answer_rank": 1,
+          "entropy_bits": 5.177
+        },
+        {
+          "after_block": 7,
+          "top": [
+            {
+              "piece": "落",
+              "p": 0.4563
+            },
+            {
+              "piece": "升",
+              "p": 0.3211
+            },
+            {
+              "piece": "开始",
+              "p": 0.0565
+            },
+            {
+              "piece": "降",
+              "p": 0.0205
+            },
+            {
+              "piece": "的",
+              "p": 0.019
+            }
+          ],
+          "answer_p": 0.4563,
+          "answer_rank": 1,
+          "entropy_bits": 2.74
+        },
+        {
+          "after_block": 8,
+          "top": [
+            {
+              "piece": "落",
+              "p": 0.9271
+            },
+            {
+              "piece": "升",
+              "p": 0.0424
+            },
+            {
+              "piece": "降",
+              "p": 0.007
+            },
+            {
+              "piece": "�",
+              "p": 0.0029
+            },
+            {
+              "piece": "变",
+              "p": 0.0026
+            }
+          ],
+          "answer_p": 0.9271,
+          "answer_rank": 1,
+          "entropy_bits": 0.617
+        }
+      ]
+    },
+    {
+      "label": "Beijing",
+      "text": "中国的首都是",
+      "gloss": "The capital of China is",
+      "last_token": "都是",
+      "answer": "北京",
+      "rows": [
+        {
+          "after_block": 0,
+          "top": [
+            {
+              "piece": "都是",
+              "p": 1.0
+            },
+            {
+              "piece": "都",
+              "p": 0.0
+            },
+            {
+              "piece": "都有",
+              "p": 0.0
+            },
+            {
+              "piece": "都能",
+              "p": 0.0
+            },
+            {
+              "piece": "都会",
+              "p": 0.0
+            }
+          ],
+          "answer_p": 0.0,
+          "answer_rank": 744,
+          "entropy_bits": 0.0
+        },
+        {
+          "after_block": 1,
+          "top": [
+            {
+              "piece": "都是",
+              "p": 0.1404
+            },
+            {
+              "piece": "由",
+              "p": 0.1117
+            },
+            {
+              "piece": "就是",
+              "p": 0.0443
+            },
+            {
+              "piece": "使得",
+              "p": 0.0304
+            },
+            {
+              "piece": "包括",
+              "p": 0.0237
+            }
+          ],
+          "answer_p": 0.0,
+          "answer_rank": 1391,
+          "entropy_bits": 6.782
+        },
+        {
+          "after_block": 2,
+          "top": [
+            {
+              "piece": "由",
+              "p": 0.2697
+            },
+            {
+              "piece": "我们",
+              "p": 0.0994
+            },
+            {
+              "piece": "可以",
+              "p": 0.0219
+            },
+            {
+              "piece": "我们可以",
+              "p": 0.0211
+            },
+            {
+              "piece": "最",
+              "p": 0.0171
+            }
+          ],
+          "answer_p": 0.0005,
+          "answer_rank": 191,
+          "entropy_bits": 6.455
+        },
+        {
+          "after_block": 3,
+          "top": [
+            {
+              "piece": "最",
+              "p": 0.3823
+            },
+            {
+              "piece": "由",
+              "p": 0.1098
+            },
+            {
+              "piece": "新",
+              "p": 0.0243
+            },
+            {
+              "piece": "日",
+              "p": 0.0209
+            },
+            {
+              "piece": "极",
+              "p": 0.0196
+            }
+          ],
+          "answer_p": 0.0007,
+          "answer_rank": 121,
+          "entropy_bits": 5.316
+        },
+        {
+          "after_block": 4,
+          "top": [
+            {
+              "piece": "最",
+              "p": 0.1081
+            },
+            {
+              "piece": "与",
+              "p": 0.0602
+            },
+            {
+              "piece": "关于",
+              "p": 0.0602
+            },
+            {
+              "piece": "大",
+              "p": 0.0359
+            },
+            {
+              "piece": "�",
+              "p": 0.0321
+            }
+          ],
+          "answer_p": 0.003,
+          "answer_rank": 56,
+          "entropy_bits": 7.284
+        },
+        {
+          "after_block": 5,
+          "top": [
+            {
+              "piece": "“",
+              "p": 0.1742
+            },
+            {
+              "piece": "哪",
+              "p": 0.0674
+            },
+            {
+              "piece": "第",
+              "p": 0.0459
+            },
+            {
+              "piece": "王",
+              "p": 0.0452
+            },
+            {
+              "piece": "最",
+              "p": 0.0372
+            }
+          ],
+          "answer_p": 0.0113,
+          "answer_rank": 10,
+          "entropy_bits": 6.93
+        },
+        {
+          "after_block": 6,
+          "top": [
+            {
+              "piece": "哪",
+              "p": 0.5102
+            },
+            {
+              "piece": "哪个",
+              "p": 0.2192
+            },
+            {
+              "piece": "“",
+              "p": 0.0929
+            },
+            {
+              "piece": "什么",
+              "p": 0.0301
+            },
+            {
+              "piece": "吗",
+              "p": 0.0088
+            }
+          ],
+          "answer_p": 0.0054,
+          "answer_rank": 9,
+          "entropy_bits": 2.997
+        },
+        {
+          "after_block": 7,
+          "top": [
+            {
+              "piece": "哪",
+              "p": 0.3568
+            },
+            {
+              "piece": "哪个",
+              "p": 0.339
+            },
+            {
+              "piece": "北京",
+              "p": 0.1815
+            },
+            {
+              "piece": "什么",
+              "p": 0.0179
+            },
+            {
+              "piece": "中国",
+              "p": 0.0169
+            }
+          ],
+          "answer_p": 0.1815,
+          "answer_rank": 3,
+          "entropy_bits": 2.539
+        },
+        {
+          "after_block": 8,
+          "top": [
+            {
+              "piece": "北京",
+              "p": 0.3766
+            },
+            {
+              "piece": "哪",
+              "p": 0.2859
+            },
+            {
+              "piece": "什么",
+              "p": 0.0984
+            },
+            {
+              "piece": "哪个",
+              "p": 0.0889
+            },
+            {
+              "piece": "上",
+              "p": 0.0251
+            }
+          ],
+          "answer_p": 0.3766,
+          "answer_rank": 1,
+          "entropy_bits": 2.952
+        }
+      ]
+    },
+    {
+      "label": "1 + 1",
+      "text": "1 + 1 =",
+      "gloss": null,
+      "last_token": " =",
+      "answer": " ",
+      "rows": [
+        {
+          "after_block": 0,
+          "top": [
+            {
+              "piece": " =",
+              "p": 1.0
+            },
+            {
+              "piece": "=",
+              "p": 0.0
+            },
+            {
+              "piece": " +=",
+              "p": 0.0
+            },
+            {
+              "piece": " +",
+              "p": 0.0
+            },
+            {
+              "piece": " >",
+              "p": 0.0
+            }
+          ],
+          "answer_p": 0.0,
+          "answer_rank": 51,
+          "entropy_bits": 0.0
+        },
+        {
+          "after_block": 1,
+          "top": [
+            {
+              "piece": " [",
+              "p": 0.0691
+            },
+            {
+              "piece": " <",
+              "p": 0.0476
+            },
+            {
+              "piece": " 4",
+              "p": 0.033
+            },
+            {
+              "piece": " \"",
+              "p": 0.0263
+            },
+            {
+              "piece": " =",
+              "p": 0.0214
+            }
+          ],
+          "answer_p": 0.0037,
+          "answer_rank": 33,
+          "entropy_bits": 9.162
+        },
+        {
+          "after_block": 2,
+          "top": [
+            {
+              "piece": " [",
+              "p": 0.0743
+            },
+            {
+              "piece": " 5",
+              "p": 0.0643
+            },
+            {
+              "piece": " 4",
+              "p": 0.0497
+            },
+            {
+              "piece": " 20",
+              "p": 0.0431
+            },
+            {
+              "piece": " 12",
+              "p": 0.0245
+            }
+          ],
+          "answer_p": 0.0075,
+          "answer_rank": 20,
+          "entropy_bits": 8.238
+        },
+        {
+          "after_block": 3,
+          "top": [
+            {
+              "piece": " ",
+              "p": 0.0839
+            },
+            {
+              "piece": " 4",
+              "p": 0.0739
+            },
+            {
+              "piece": " 6",
+              "p": 0.0251
+            },
+            {
+              "piece": " 12",
+              "p": 0.0215
+            },
+            {
+              "piece": " 2",
+              "p": 0.0211
+            }
+          ],
+          "answer_p": 0.0839,
+          "answer_rank": 1,
+          "entropy_bits": 8.372
+        },
+        {
+          "after_block": 4,
+          "top": [
+            {
+              "piece": " 4",
+              "p": 0.126
+            },
+            {
+              "piece": "4",
+              "p": 0.0684
+            },
+            {
+              "piece": " 2",
+              "p": 0.0454
+            },
+            {
+              "piece": " ",
+              "p": 0.0263
+            },
+            {
+              "piece": " 6",
+              "p": 0.0235
+            }
+          ],
+          "answer_p": 0.0263,
+          "answer_rank": 4,
+          "entropy_bits": 8.023
+        },
+        {
+          "after_block": 5,
+          "top": [
+            {
+              "piece": " 2",
+              "p": 0.3398
+            },
+            {
+              "piece": "2",
+              "p": 0.2286
+            },
+            {
+              "piece": " 4",
+              "p": 0.0943
+            },
+            {
+              "piece": "4",
+              "p": 0.0849
+            },
+            {
+              "piece": " 3",
+              "p": 0.0175
+            }
+          ],
+          "answer_p": 0.0136,
+          "answer_rank": 7,
+          "entropy_bits": 3.987
+        },
+        {
+          "after_block": 6,
+          "top": [
+            {
+              "piece": " 2",
+              "p": 0.2527
+            },
+            {
+              "piece": " ",
+              "p": 0.1538
+            },
+            {
+              "piece": " 4",
+              "p": 0.057
+            },
+            {
+              "piece": " 3",
+              "p": 0.0454
+            },
+            {
+              "piece": "回",
+              "p": 0.034
+            }
+          ],
+          "answer_p": 0.1538,
+          "answer_rank": 2,
+          "entropy_bits": 5.602
+        },
+        {
+          "after_block": 7,
+          "top": [
+            {
+              "piece": " ",
+              "p": 0.6602
+            },
+            {
+              "piece": " 2",
+              "p": 0.0735
+            },
+            {
+              "piece": " 1",
+              "p": 0.0392
+            },
+            {
+              "piece": " (",
+              "p": 0.0268
+            },
+            {
+              "piece": " 3",
+              "p": 0.0256
+            }
+          ],
+          "answer_p": 0.6602,
+          "answer_rank": 1,
+          "entropy_bits": 2.74
+        },
+        {
+          "after_block": 8,
+          "top": [
+            {
+              "piece": " ",
+              "p": 0.2351
+            },
+            {
+              "piece": " 2",
+              "p": 0.2253
+            },
+            {
+              "piece": " 3",
+              "p": 0.1204
+            },
+            {
+              "piece": " 1",
+              "p": 0.0802
+            },
+            {
+              "piece": " 10",
+              "p": 0.0312
+            }
+          ],
+          "answer_p": 0.2351,
+          "answer_rank": 1,
+          "entropy_bits": 4.319
+        }
+      ]
+    }
+  ],
+  "norms": {
+    "scale_change": 0.000186920166015625,
+    "tiny_scale_change": 1.1308462619781494,
+    "shift_change": 3.609205961227417,
+    "layer_norm_shift_change": 4.76837158203125e-07,
+    "unit_gain_output_rms": 0.9999948740005493,
+    "eps": 1e-06,
+    "gains": [
+      {
+        "name": "layers.0.input_layernorm",
+        "mean": 0.9437224268913269,
+        "min": 0.91015625,
+        "max": 1.0107421875
+      },
+      {
+        "name": "layers.0.post_attention_layernorm",
+        "mean": 0.9871527552604675,
+        "min": 0.95751953125,
+        "max": 1.0361328125
+      },
+      {
+        "name": "layers.1.input_layernorm",
+        "mean": 0.9499766230583191,
+        "min": 0.92041015625,
+        "max": 0.97216796875
+      },
+      {
+        "name": "layers.1.post_attention_layernorm",
+        "mean": 1.0085830688476562,
+        "min": 0.96142578125,
+        "max": 1.0546875
+      },
+      {
+        "name": "layers.2.input_layernorm",
+        "mean": 0.9570954442024231,
+        "min": 0.927734375,
+        "max": 0.9775390625
+      },
+      {
+        "name": "layers.2.post_attention_layernorm",
+        "mean": 1.0160986185073853,
+        "min": 0.97021484375,
+        "max": 1.06640625
+      },
+      {
+        "name": "layers.3.input_layernorm",
+        "mean": 0.9658005833625793,
+        "min": 0.93896484375,
+        "max": 1.0029296875
+      },
+      {
+        "name": "layers.3.post_attention_layernorm",
+        "mean": 1.0089384317398071,
+        "min": 0.9658203125,
+        "max": 1.0615234375
+      },
+      {
+        "name": "layers.4.input_layernorm",
+        "mean": 0.9979559779167175,
+        "min": 0.9736328125,
+        "max": 1.048828125
+      },
+      {
+        "name": "layers.4.post_attention_layernorm",
+        "mean": 1.0366255044937134,
+        "min": 0.98193359375,
+        "max": 1.087890625
+      },
+      {
+        "name": "layers.5.input_layernorm",
+        "mean": 1.0081125497817993,
+        "min": 0.97021484375,
+        "max": 1.0615234375
+      },
+      {
+        "name": "layers.5.post_attention_layernorm",
+        "mean": 1.0603803396224976,
+        "min": 1.00390625,
+        "max": 1.1220703125
+      },
+      {
+        "name": "layers.6.input_layernorm",
+        "mean": 1.0285078287124634,
+        "min": 0.9814453125,
+        "max": 1.0947265625
+      },
+      {
+        "name": "layers.6.post_attention_layernorm",
+        "mean": 1.100939393043518,
+        "min": 1.025390625,
+        "max": 1.158203125
+      },
+      {
+        "name": "layers.7.input_layernorm",
+        "mean": 1.0521742105484009,
+        "min": 0.98828125,
+        "max": 1.1298828125
+      },
+      {
+        "name": "layers.7.post_attention_layernorm",
+        "mean": 1.151201844215393,
+        "min": 1.0595703125,
+        "max": 1.2255859375
+      },
+      {
+        "name": "norm",
+        "mean": 1.5274900197982788,
+        "min": 1.30078125,
+        "max": 1.603515625
+      }
+    ]
+  },
+  "embedding": {
+    "rows": 6400,
+    "width": 768,
+    "lines_counted": 5000,
+    "tokens_counted": 1028343,
+    "never_seen": 633,
+    "mean_norm": 1.2161093950271606,
+    "norm_frequency_spearman": 0.43268975615501404,
+    "bands": [
+      {
+        "ranks": [
+          1,
+          64
+        ],
+        "tokens": 64,
+        "mean_norm": 1.2216720581054688,
+        "occurrences_min": 1466,
+        "occurrences_max": 48397
+      },
+      {
+        "ranks": [
+          65,
+          640
+        ],
+        "tokens": 576,
+        "mean_norm": 1.2666906118392944,
+        "occurrences_min": 347,
+        "occurrences_max": 1464
+      },
+      {
+        "ranks": [
+          641,
+          3200
+        ],
+        "tokens": 2560,
+        "mean_norm": 1.278571367263794,
+        "occurrences_min": 37,
+        "occurrences_max": 347
+      },
+      {
+        "ranks": [
+          3201,
+          5760
+        ],
+        "tokens": 2560,
+        "mean_norm": 1.1824493408203125,
+        "occurrences_min": 1,
+        "occurrences_max": 37
+      },
+      {
+        "ranks": [
+          5761,
+          6400
+        ],
+        "tokens": 640,
+        "mean_norm": 1.0548231601715088,
+        "occurrences_min": 0,
+        "occurrences_max": 1
+      }
+    ],
+    "neighbours": [
+      {
+        "token": " cat",
+        "id": 3706,
+        "nearest": [
+          {
+            "piece": " sn",
+            "cosine": 0.391
+          },
+          {
+            "piece": " quick",
+            "cosine": 0.368
+          },
+          {
+            "piece": " car",
+            "cosine": 0.363
+          },
+          {
+            "piece": " do",
+            "cosine": 0.352
+          },
+          {
+            "piece": " app",
+            "cosine": 0.339
+          },
+          {
+            "piece": " bro",
+            "cosine": 0.338
+          }
+        ]
+      },
+      {
+        "token": "猫",
+        "id": 3583,
+        "nearest": [
+          {
+            "piece": "狗",
+            "cosine": 0.513
+          },
+          {
+            "piece": "鸟",
+            "cosine": 0.331
+          },
+          {
+            "piece": "动物",
+            "cosine": 0.297
+          },
+          {
+            "piece": "鱼",
+            "cosine": 0.287
+          },
+          {
+            "piece": "�",
+            "cosine": 0.28
+          },
+          {
+            "piece": "�",
+            "cosine": 0.272
+          }
+        ]
+      },
+      {
+        "token": " China",
+        "id": 2176,
+        "nearest": [
+          {
+            "piece": " Chinese",
+            "cosine": 0.525
+          },
+          {
+            "piece": " France",
+            "cosine": 0.498
+          },
+          {
+            "piece": " Hangzhou",
+            "cosine": 0.494
+          },
+          {
+            "piece": " Shang",
+            "cosine": 0.479
+          },
+          {
+            "piece": " Chin",
+            "cosine": 0.46
+          },
+          {
+            "piece": " Ind",
+            "cosine": 0.426
+          }
+        ]
+      },
+      {
+        "token": "北京",
+        "id": 5412,
+        "nearest": [
+          {
+            "piece": "京",
+            "cosine": 0.405
+          },
+          {
+            "piece": "中国",
+            "cosine": 0.405
+          },
+          {
+            "piece": "阿里巴巴",
+            "cosine": 0.347
+          },
+          {
+            "piece": "江",
+            "cosine": 0.312
+          },
+          {
+            "piece": "伦",
+            "cosine": 0.309
+          },
+          {
+            "piece": "城市",
+            "cosine": 0.303
+          }
+        ]
+      },
+      {
+        "token": " two",
+        "id": 2102,
+        "nearest": [
+          {
+            "piece": " three",
+            "cosine": 0.672
+          },
+          {
+            "piece": " four",
+            "cosine": 0.518
+          },
+          {
+            "piece": " several",
+            "cosine": 0.442
+          },
+          {
+            "piece": " one",
+            "cosine": 0.387
+          },
+          {
+            "piece": " multiple",
+            "cosine": 0.341
+          },
+          {
+            "piece": " both",
+            "cosine": 0.34
+          }
+        ]
+      },
+      {
+        "token": "3",
+        "id": 54,
+        "nearest": [
+          {
+            "piece": "4",
+            "cosine": 0.559
+          },
+          {
+            "piece": "2",
+            "cosine": 0.549
+          },
+          {
+            "piece": " 3",
+            "cosine": 0.549
+          },
+          {
+            "piece": "5",
+            "cosine": 0.529
+          },
+          {
+            "piece": "6",
+            "cosine": 0.457
+          },
+          {
+            "piece": "33",
+            "cosine": 0.427
+          }
+        ]
+      },
+      {
+        "token": " good",
+        "id": 3286,
+        "nearest": [
+          {
+            "piece": " great",
+            "cosine": 0.449
+          },
+          {
+            "piece": " happy",
+            "cosine": 0.378
+          },
+          {
+            "piece": " very",
+            "cosine": 0.367
+          },
+          {
+            "piece": " friendly",
+            "cosine": 0.36
+          },
+          {
+            "piece": " popular",
+            "cosine": 0.33
+          },
+          {
+            "piece": " well",
+            "cosine": 0.321
+          }
+        ]
+      },
+      {
+        "token": "苹果",
+        "id": 5504,
+        "nearest": [
+          {
+            "piece": "水果",
+            "cosine": 0.335
+          },
+          {
+            "piece": "阿里巴巴",
+            "cosine": 0.276
+          },
+          {
+            "piece": "牛奶",
+            "cosine": 0.258
+          },
+          {
+            "piece": "�",
+            "cosine": 0.25
+          },
+          {
+            "piece": "谷",
+            "cosine": 0.249
+          },
+          {
+            "piece": "阿里巴巴集团",
+            "cosine": 0.241
+          }
+        ]
+      }
+    ]
+  }
+}
