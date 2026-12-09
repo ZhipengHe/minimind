@@ -30,7 +30,7 @@ This file is the working record for building the 14 lessons. Read it first when 
 | 1 | Tokenizer | `trainer/train_tokenizer.py` | done: written, reviewed, findings applied (`reviews/01-tokenizer.md`) |
 | 2 | Data and the objective | `dataset/lm_dataset.py` | done: written, reviewed, findings applied (`reviews/02-data.md`) |
 | 3 | Embeddings, norms and the residual stream | `model/model_minimind.py` | done: written, reviewed, findings applied (`reviews/03-embeddings.md`) |
-| 4 | Attention and RoPE | `model/model_minimind.py` | not started |
+| 4 | Attention and RoPE | `model/model_minimind.py` | written, committed; independent review in progress |
 | 5 | Feed-forward and MoE | `model/model_minimind.py` | not started |
 | 6 | Decoding and sampling | `model/model_minimind.py` | not started |
 | 7 | Pretraining | `trainer/train_pretrain.py` | not started |
@@ -108,3 +108,4 @@ Lessons 2 to 6:
 - 2026-12-09: Lesson 3 written (`lab/residual.py`: parameter ledger, stream sizes per block, logit lens on the released weights; three demos). Lesson 1 review saved to `reviews/01-tokenizer.md`.
 - 2026-12-09: reviews of lessons 1 and 2 applied. Lessons learned for later ones: a quantity quoted per byte or per token must use the same tokens in numerator and denominator; explain a measured number only with a mechanism that a control measurement supports; a demo that shows an excerpt must say so; a prediction must not sit below the code or demo that answers it (`Predict` takes an `after` prop for that).
 - 2026-12-09: review of lesson 3 applied. Lessons learned: with tied weights every embedding row is updated at every position, so row length says nothing about how often a token was seen; pool positions only when they behave alike (the start-marker position has a stream several times larger than the rest); when a few showcase prompts carry a claim, measure it over all positions as well; a lens-style readout shows only what is expressed in the output layer's coordinates; do not read a parameter share as "where the knowledge is", or "does not use X" as "does not need X".
+- 2026-12-09: Lesson 4 written (`lab/attention.py`: rotation checks, query and key norms with and without, per-head patterns and one-at-a-time removal, cache equality, the window edge, YaRN on repeated passages; five demos). Found while measuring: the released weights predict an end marker with certainty near position 349, which points to a training window of about 351 rather than today's default of 340. When `out/runs/local_pretrain/run.json` exists, rerun `learn/lab/attention.py`: it then adds this machine's model to the window-edge table (expected peak near position 338), and the lesson text switches to the tested form by itself.

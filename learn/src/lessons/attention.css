@@ -1,0 +1,86 @@
+/* Lesson 4: rotation dials, the attention map, the head table, the cache stepper and two charts */
+.dials { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 6px; }
+.dial svg { display: block; inline-size: min(100%, 132px); margin-inline: auto; }
+.dial p { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; text-align: center; color: var(--soft); }
+.dial p b { color: var(--paper); font-weight: 500; font-variant-numeric: tabular-nums; }
+.dial__face { fill: var(--tile); stroke: var(--rule); stroke-width: 1; }
+.dial__key, .dial__query { stroke-width: 3.5; stroke-linecap: round; }
+.dial__key { stroke: var(--hot); }
+.dial__query { stroke: var(--blue); }
+.dial__hub { fill: var(--paper); }
+.dials__key { display: flex; flex-wrap: wrap; gap: 6px 20px; min-block-size: 0; margin-bottom: 22px; }
+.dials__swatch, .cache__swatch, .curves__swatch, .stretch__swatch { display: inline-block; inline-size: 12px; block-size: 8px; margin-inline-end: 7px; border-radius: 4px; vertical-align: middle; }
+.dials__swatch--key { background: var(--hot); }
+.dials__swatch--query { background: var(--blue); }
+.kernel { display: block; inline-size: 100%; block-size: 120px; border-bottom: 1px solid var(--rule); }
+.kernel__line { fill: none; stroke: var(--blue); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.kernel__zero { stroke: var(--rule); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.kernel__at { stroke: rgb(255 255 255 / 0.5); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.kernel__dot { fill: var(--paper); }
+.axis-ends { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; font-size: 12px; color: var(--soft); }
+
+.amap__picks { display: flex; flex-wrap: wrap; gap: 10px 22px; padding-block-end: 4px; }
+.amap__pick { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; max-inline-size: 100%; font-size: 13px; color: var(--soft); }
+.amap__pick .lab__choice { max-inline-size: 100%; overflow-x: auto; }
+.amap__spot { padding-block-start: 20px; }
+.lab ol.amap__strip { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 4px; margin: 0; padding: 0; }
+.lab .amap__tok { margin: 0; display: grid; justify-items: center; gap: 4px; }
+.amap__piece {
+  display: grid; place-items: center; min-inline-size: 34px; block-size: 36px; padding: 0 8px; border-radius: 6px;
+  background: color-mix(in oklab, var(--blue) calc(var(--w) * 100%), var(--tile)); color: var(--paper);
+  font: 500 15px/1 var(--font-mono); white-space: pre; transition: background-color 0.25s;
+}
+.amap__tok--query .amap__piece { outline: 2px solid var(--hot); outline-offset: 2px; }
+.amap__tok--later .amap__piece { background: transparent; box-shadow: inset 0 0 0 1px var(--rule); color: var(--soft); opacity: 0.6; }
+.amap__w { min-block-size: 1.2em; font: 400 11.5px/1.2 var(--font-mono); color: var(--soft); font-variant-numeric: tabular-nums; }
+.amap__under { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 28px; align-items: start; }
+.amap__grid { display: block; inline-size: 100%; max-inline-size: 15rem; border-radius: 6px; background: var(--tile); }
+.amap__grid rect { fill: var(--blue); cursor: pointer; }
+.amap__grid .amap__row { fill: none; stroke: var(--hot); stroke-width: 0.8; pointer-events: none; }
+.amap__facts { display: grid; gap: 0; margin: 0; }
+.amap__facts div { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--rule); font-size: 13.5px; }
+.amap__facts dt { color: var(--soft); }
+.amap__facts dd { margin: 0; color: var(--paper); font: 500 13.5px/1.4 var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.hgrid__pick { margin-bottom: 16px; overflow-x: auto; }
+.hgrid__wrap { overflow-x: auto; }
+.hgrid { inline-size: 100%; min-inline-size: 34rem; border-collapse: separate; border-spacing: 2px; font: 400 12.5px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
+.hgrid th { padding: 6px 4px; font: 500 12px/1.2 var(--font-text); color: var(--soft); text-align: center; white-space: nowrap; }
+.hgrid tbody th { text-align: start; padding-inline-end: 10px; }
+.hgrid tbody td { padding: 9px 4px; border-radius: 4px; text-align: center; color: var(--paper); background: color-mix(in oklab, var(--blue) calc(var(--w) * 85%), var(--tile)); }
+.hgrid .hgrid__first { border-inline-start: 6px solid transparent; background-clip: padding-box; }
+
+.cache h4 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+.cache h4 b { margin-inline-start: 0; }
+.lab ol.cache__lane { list-style: none; display: flex; flex-wrap: wrap; gap: 5px 4px; margin: 0 0 22px; padding: 0; min-block-size: 36px; }
+.lab .cache__tok { margin: 0; display: grid; place-items: center; min-inline-size: 32px; block-size: 34px; padding: 0 8px; border-radius: 6px; font: 500 14px/1 var(--font-mono); white-space: pre; }
+.cache__tok--run, .cache__swatch--run { background: var(--blue); color: #fff; }
+.cache__tok--kept, .cache__swatch--kept { background: var(--tile); color: var(--soft); box-shadow: inset 0 0 0 1px var(--rule); }
+.cache__tok--next { background: var(--hot); color: var(--stage); }
+.cache__key { display: flex; flex-wrap: wrap; gap: 6px 20px; min-block-size: 0; margin-top: 0; }
+.cache__sum { border-top: 1px solid var(--rule); }
+.cache__sum .norm__verdict { margin-top: 4px; min-block-size: 0; }
+.cache__sum b, .cache .norm__verdict b { color: var(--paper); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+.curves { display: block; inline-size: 100%; block-size: auto; }
+.curves__rule { stroke: var(--rule); stroke-width: 1; }
+.curves__tick { fill: var(--soft); font: 400 11px/1 var(--font-mono); }
+.curves__mark { stroke: rgb(255 255 255 / 0.55); stroke-width: 1; stroke-dasharray: 4 4; }
+.curves__s path { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.curves__s--blue path { stroke: var(--blue); }
+.curves__s--blue circle, .curves__swatch--blue { fill: var(--blue); background: var(--blue); }
+.curves__s--hot path { stroke: var(--hot); }
+.curves__s--hot circle, .curves__swatch--hot { fill: var(--hot); background: var(--hot); }
+.curves__s--plain path { stroke: #c9ced4; stroke-dasharray: 5 4; }
+.curves__s--plain circle, .curves__swatch--plain { fill: #c9ced4; background: #c9ced4; }
+
+.stretch { display: flex; align-items: flex-end; gap: 2px; block-size: 120px; border-bottom: 1px solid var(--rule); }
+.stretch__bar { flex: 1 1 0; border-radius: 3px 3px 0 0; }
+.stretch__bar--same, .stretch__swatch--same { background: #c9ced4; }
+.stretch__bar--ramp, .stretch__swatch--ramp { background: var(--blue); }
+.stretch__bar--full, .stretch__swatch--full { background: var(--hot); }
+
+@media (max-width: 899px) {
+  .dials { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .amap__under { grid-template-columns: minmax(0, 1fr); }
+}

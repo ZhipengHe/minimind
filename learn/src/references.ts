@@ -33,6 +33,19 @@ const REGISTRY = {
   nostalgebraist2020: { authors: 'nostalgebraist', year: 2020, title: 'interpreting GPT: the logit lens', venue: 'LessWrong (online article)', url: 'https://www.lesswrong.com/posts/AcKRB8wDpdaN6v6ru/interpreting-gpt-the-logit-lens' },
   belrose2023: { authors: 'Nora Belrose, Igor Ostrovsky, Lev McKinney, Zach Furman, Logan Smith, Danny Halawi, Stella Biderman and Jacob Steinhardt', year: 2023, title: 'Eliciting Latent Predictions from Transformers with the Tuned Lens', venue: 'arXiv preprint 2303.08112', url: 'https://arxiv.org/abs/2303.08112' },
 
+  // attention and position
+  bahdanau2014: { authors: 'Dzmitry Bahdanau, Kyunghyun Cho and Yoshua Bengio', year: 2014, title: 'Neural Machine Translation by Jointly Learning to Align and Translate', venue: 'arXiv preprint 1409.0473 (ICLR 2015)', url: 'https://arxiv.org/abs/1409.0473' },
+  shaw2018: { authors: 'Peter Shaw, Jakob Uszkoreit and Ashish Vaswani', year: 2018, title: 'Self-Attention with Relative Position Representations', venue: 'NAACL-HLT 2018', url: 'https://doi.org/10.18653/v1/n18-2074' },
+  su2021: { authors: 'Jianlin Su, Yu Lu, Shengfeng Pan, Ahmed Murtadha, Bo Wen and Yunfeng Liu', year: 2021, title: 'RoFormer: Enhanced Transformer with Rotary Position Embedding', venue: 'arXiv preprint 2104.09864 (later in Neurocomputing, 2024)', url: 'https://arxiv.org/abs/2104.09864' },
+  haviv2022: { authors: 'Adi Haviv, Ori Ram, Ofir Press, Peter Izsak and Omer Levy', year: 2022, title: 'Transformer Language Models without Positional Encodings Still Learn Positional Information', venue: 'Findings of EMNLP 2022', url: 'https://doi.org/10.18653/v1/2022.findings-emnlp.99' },
+  peng2024: { authors: 'Bowen Peng, Jeffrey Quesnelle, Honglu Fan and Enrico Shippole', year: 2024, title: 'YaRN: Efficient Context Window Extension of Large Language Models', venue: 'ICLR 2024', url: 'https://arxiv.org/abs/2309.00071' },
+  shazeer2019: { authors: 'Noam Shazeer', year: 2019, title: 'Fast Transformer Decoding: One Write-Head is All You Need', venue: 'arXiv preprint 1911.02150', url: 'https://arxiv.org/abs/1911.02150' },
+  ainslie2023: { authors: 'Joshua Ainslie, James Lee-Thorp, Michiel de Jong, Yury Zemlyanskiy, Federico Lebrón and Sumit Sanghai', year: 2023, title: 'GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints', venue: 'EMNLP 2023', url: 'https://doi.org/10.18653/v1/2023.emnlp-main.298' },
+  henry2020: { authors: 'Alex Henry, Prudhvi Raj Dachapally, Shubham Pawar and Yuxuan Chen', year: 2020, title: 'Query-Key Normalization for Transformers', venue: 'Findings of EMNLP 2020', url: 'https://doi.org/10.18653/v1/2020.findings-emnlp.379' },
+  clark2019: { authors: 'Kevin Clark, Urvashi Khandelwal, Omer Levy and Christopher D. Manning', year: 2019, title: 'What Does BERT Look At? An Analysis of BERT’s Attention', venue: 'BlackboxNLP Workshop at ACL 2019', url: 'https://doi.org/10.18653/v1/w19-4828' },
+  michel2019: { authors: 'Paul Michel, Omer Levy and Graham Neubig', year: 2019, title: 'Are Sixteen Heads Really Better than One?', venue: 'NeurIPS 2019', url: 'https://arxiv.org/abs/1905.10650' },
+  jain2019: { authors: 'Sarthak Jain and Byron C. Wallace', year: 2019, title: 'Attention is not Explanation', venue: 'NAACL-HLT 2019', url: 'https://doi.org/10.18653/v1/n19-1357' },
+
   // training on sequences
   williams1989: { authors: 'Ronald J. Williams and David Zipser', year: 1989, title: 'A Learning Algorithm for Continually Running Fully Recurrent Neural Networks', venue: 'Neural Computation 1(2), 270–280', url: 'https://doi.org/10.1162/neco.1989.1.2.270' },
   bengio2015: { authors: 'Samy Bengio, Oriol Vinyals, Navdeep Jaitly and Noam Shazeer', year: 2015, title: 'Scheduled Sampling for Sequence Prediction with Recurrent Neural Networks', venue: 'NeurIPS 2015', url: 'https://arxiv.org/abs/1506.03099' },
