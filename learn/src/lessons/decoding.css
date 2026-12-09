@@ -43,5 +43,6 @@
 .replies__group h4 { margin: 0 0 8px; font: 500 13px/1.3 var(--font-text); color: var(--muted); }
 .replies__group p { margin: 0; font: 400 14px/1.55 var(--font-mono); overflow-wrap: anywhere; }
 .replies__group p + p { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
-.replies__cut { color: var(--muted); font-family: var(--font-text); font-size: 12.5px; white-space: nowrap; }
+/* a note or a label inside a reply; labels can be a sentence long, so they wrap */
+.replies__cut { color: var(--muted); font-family: var(--font-text); font-size: 12.5px; }
 .replies__english { color: var(--muted); font-family: var(--font-text); font-size: 12.5px; }
