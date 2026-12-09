@@ -4,9 +4,12 @@ Run from the repository root, after the run named local_pretrain has ended:
 
     uv run --python .venv python learn/lab/pretraining.py
 
-Needs out/runs/local_pretrain/ (written by learn/lab/run_trainer.py), the full-precision resume file
-checkpoints/local_pretrain_768_resume.pth, dataset/pretrain_t2t_mini.jsonl and the released pretrained
-weights out/pretrain_768.pth. Writes learn/public/results/pretraining.json.
+Needs out/runs/local_pretrain/ and out/runs/local_pretrain_first_steps/ (both written by
+learn/lab/run_trainer.py; the second is the same command with --save_interval 32 --log_interval 1,
+kept at steps 32, 64, 96, 128, 192, 256 and 384 and stopped by hand), the final weights
+out/local_pretrain_768.pth, the full-precision resume file checkpoints/local_pretrain_768_resume.pth,
+dataset/pretrain_t2t_mini.jsonl and the released pretrained weights out/pretrain_768.pth and
+out/pretrain_zero_768.pth. Writes learn/public/results/pretraining.json.
 
 The trainer shuffles its texts with torch.randperm under a fixed seed, so this script can rebuild
 which texts every step used. It first proves that by recomputing one logged loss.

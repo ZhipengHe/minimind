@@ -16,8 +16,13 @@ export function ScheduleFigure({ steps, lr, accumulation }: { steps: number; lr:
   const y = (v: number) => PAD + (1 - v / lr) * (H - 2 * PAD);
   const path = Array.from({ length: 201 }, (_, i) => (i / 200) * total).map((s, i) => `${i ? 'L' : 'M'}${x(s).toFixed(1)} ${y(cosine(s, total, lr)).toFixed(1)}`).join(' ');
   const now = cosine(at, total, lr);
-  const inUpdate = ((at - 1) % accumulation) + 1;
-  const updates = Math.floor(at / accumulation);
+  // The trainer counts steps from 1 in every epoch and also updates at an epoch's last step, so the
+  // last group of an epoch can be shorter than the others.
+  const inEpoch = ((at - 1) % steps) + 1;
+  const tail = steps % accumulation;
+  const size = tail > 0 && inEpoch > steps - tail ? tail : accumulation;
+  const inUpdate = ((inEpoch - 1) % accumulation) + 1;
+  const updates = Math.floor((at - 1) / steps) * Math.ceil(steps / accumulation) + Math.floor(inEpoch / accumulation) + (tail > 0 && inEpoch === steps ? 1 : 0);
   return (
     <Stage
       title="The learning rate over a run"
@@ -44,11 +49,11 @@ export function ScheduleFigure({ steps, lr, accumulation }: { steps: number; lr:
           <span>updates so far<b>{updates.toLocaleString('en')}</b></span>
         </div>
         <div className="accum" aria-hidden="true">
-          {Array.from({ length: accumulation }, (_, i) => <i key={i} className={i < inUpdate ? 'accum__on' : ''} />)}
+          {Array.from({ length: size }, (_, i) => <i key={i} className={i < inUpdate ? 'accum__on' : ''} />)}
         </div>
         <p className="lab__caption norm__verdict">
-          Step {at.toLocaleString('en')} is batch {inUpdate} of {accumulation} in its update.{' '}
-          {inUpdate === accumulation
+          Step {at.toLocaleString('en')} is batch {inUpdate} of {size} in its update{size < accumulation ? ', the short one that ends an epoch' : ''}.{' '}
+          {inUpdate === size
             ? 'Its gradient completes the sum, the sum is clipped, and the optimizer moves the weights with the learning rate of this step.'
             : 'Its gradient is added to the sum and the weights stay where they are. The learning rate set at this step is never used.'}
           {epochs === 2 && ' With two epochs the curve is stretched over both, so the first epoch ends at 55% of the starting rate and not at 10%.'}
@@ -169,7 +174,7 @@ export function TrainingRun({ run }: { run: RunView }) {
             <p className="lab__hint">
               {Math.abs(gain) < 0.05
                 ? 'Reading further back changes nothing yet.'
-                : `Reading everything, not just one token back, is worth ${gain.toFixed(2)} nats per token at this point.`}
+                : `Cutting off everything before the last token costs ${gain.toFixed(2)} nats per token at this point.`}
             </p>
           </div>
           <div>

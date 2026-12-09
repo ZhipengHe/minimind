@@ -102,7 +102,6 @@ export default function Pretraining() {
               <tr><td>Texts per batch</td><td>{run.batch_size}</td></tr>
               <tr><td>Batches (steps)</td><td>{n(run.steps)}</td></tr>
               <tr><td>Batches per update</td><td>{run.accumulation_steps}</td></tr>
-              <tr><td>Updates of the weights</td><td>{n(run.updates)}</td></tr>
               <tr><td>Starting learning rate</td><td>{run.learning_rate}</td></tr>
               <tr><td>Share of a batch that is padding (measured on {n(data.tokens.texts)} texts)</td><td>{pct(data.tokens.padding_share)}</td></tr>
               <tr><td>Weights saved at steps</td><td>{run.snapshots.map(n).join(', ')}</td></tr>
@@ -134,7 +133,7 @@ export default function Pretraining() {
           { at: 'scaler.step(optimizer)', text: 'The update itself, by AdamW. The scaler is a pass-through here: it only does something for the float16 setting.' },
           { at: 'optimizer.zero_grad(set_to_none=True)', text: 'The store is emptied for the next group of eight.' },
           { at: 'current_loss = loss.item() * args.accumulation_steps', text: 'The number in the log is the loss of this one batch, multiplied back by 8. It is not an average over the 100 steps since the last line, which is why the curve below is jagged.' },
-          { at: 'torch.save({k: v.half().cpu() for k, v in state_dict.items()}, ckp)', text: 'The weights are written in 16-bit floats, half the size of what was trained. The next line writes a second file for resuming, with full precision and the optimizer’s state.' },
+          { at: 'torch.save({k: v.half().cpu() for k, v in state_dict.items()}, ckp)', text: 'The weights are written in 16-bit floats, half the size of what was trained. The next line writes a second 16-bit copy and a file for resuming, with full precision and the optimizer’s state.' },
         ]}
       />
       <p>
@@ -177,7 +176,7 @@ export default function Pretraining() {
         batch”<Cite id="loshchilov2017" />. The version here has no restarts and a floor at one tenth of
         the starting rate. It also has no warm-up. The original Transformer began with a small rate,
         “increasing the learning rate linearly for the first warmup_steps training steps”, with
-        “warmup_steps=4000”<Cite id="vaswani2017" />. This trainer takes its first update at the full
+        “warmup_steps = 4000”<Cite id="vaswani2017" />. This trainer takes its first update at the full
         rate.
       </p>
       {run ? <ScheduleFigure steps={run.steps} lr={run.learning_rate} accumulation={run.accumulation_steps} /> : <NeedsResult command={RUN} />}
@@ -207,15 +206,16 @@ export default function Pretraining() {
       </p>
       <Tex block>{'m_t = \\beta_1 m_{t-1} + (1-\\beta_1)\\,g_t, \\qquad v_t = \\beta_2 v_{t-1} + (1-\\beta_2)\\,g_t^2, \\qquad \\theta_t = \\theta_{t-1} - \\eta_t\\,\\frac{\\hat m_t}{\\sqrt{\\hat v_t} + \\epsilon}'}</Tex>
       <p>
-        The hats are corrections for the averages starting at zero. The consequence to hold on to is in the
-        paper’s abstract: the method “is invariant to diagonal rescaling of the gradients”. Multiply a
+        The hats are corrections for the averages starting at zero. The installed library’s defaults
+        are <Tex>{'\\beta_1 = 0.9'}</Tex>, <Tex>{'\\beta_2 = 0.999'}</Tex> and <Tex>{'\\epsilon = 10^{-8}'}</Tex>.
+        The consequence to hold on to is in the paper’s abstract: the method “is invariant to diagonal rescaling of the gradients”. Multiply a
         weight’s gradient by ten at every step and both averages grow so that the ratio is unchanged. A
         weight moves by about the learning rate per update when its gradients keep agreeing in sign, and by
         less when they do not. The size of the gradient drops out. One case can be worked out by hand: at the
         very first update both averages are built from a single gradient, the ratio is that gradient divided
         by its own absolute value, and every weight should move by the learning rate, up or down, however
-        small its gradient. With no warm-up, that is {run ? run.learning_rate : '0.0005'} for every weight
-        at once.
+        small its gradient, as long as the gradient is large beside <Tex>{'\\epsilon'}</Tex>. With no
+        warm-up, that is {run ? run.learning_rate : '0.0005'} for nearly every weight at once.
       </p>
       <Experiment<PretrainingResult>
         command={RUN}
@@ -223,6 +223,7 @@ export default function Pretraining() {
         what={<>The trainer’s first update, repeated: the untrained model, the first {run?.accumulation_steps ?? 8} batches of the run, the clip, one step of AdamW. Each weight’s move is divided by the learning rate.</>}
       >
         {d => (
+          <>
           <div className="table-wrap">
             <table className="data data--text">
               <thead><tr><th>The first update, over {n(d.first_update.weights)} weights</th><th>Value</th></tr></thead>
@@ -231,11 +232,20 @@ export default function Pretraining() {
                 <tr><td>Median size of one weight’s gradient after the clip</td><td>{d.first_update.median_gradient_after_the_clip.toExponential(1)}</td></tr>
                 <tr><td>Median move, in learning rates</td><td>{f3(d.first_update.median_move_in_learning_rates)}</td></tr>
                 <tr><td>Weights that moved by the learning rate, within 5%</td><td>{pct(d.first_update.share_within_5_percent_of_the_learning_rate, 1)}</td></tr>
-                <tr><td>Weights that moved by less than half of it</td><td>{pct(d.first_update.share_moved_less_than_half, 1)}</td></tr>
+                <tr><td>Weights that moved by less than half of it</td><td>{pct(d.first_update.share_moved_less_than_half, 2)}</td></tr>
                 <tr><td>Weights that did not move</td><td>{pct(d.first_update.share_not_moved, 2)}</td></tr>
               </tbody>
             </table>
           </div>
+          <p>
+            The {pct(1 - d.first_update.share_within_5_percent_of_the_learning_rate, 1)} that are not within 5% of the
+            rate are what <Tex>{'\\epsilon'}</Tex> leaves out. At the first update the move
+            is <Tex>{'\\eta\\,|g| / (|g| + \\epsilon)'}</Tex>, which is below 95% of the rate when the gradient
+            is smaller than <Tex>{'19\\epsilon'}</Tex>, about {(19 * d.first_update.epsilon).toExponential(1)}. That
+            is {pct(19 * d.first_update.epsilon / d.first_update.median_gradient_after_the_clip)} of the median
+            gradient in the table, and a small share of the weights have gradients below it.
+          </p>
+          </>
         )}
       </Experiment>
       <p>
@@ -244,7 +254,9 @@ export default function Pretraining() {
         weights with large gradients are “regularized less”. The fix is
         “decoupling the weight decay from the optimization steps taken w.r.t. the loss
         function”<Cite id="loshchilov2019" />: at each update every weight is also multiplied
-        by <Tex>{'1 - \\eta_t \\lambda'}</Tex>.
+        by <Tex>{'1 - \\eta_t \\lambda'}</Tex>, where <Tex>{'\\eta_t'}</Tex> is the learning rate, as
+        in the installed library. In the paper’s own algorithm the same symbol is a multiplier of the
+        schedule, so its <Tex>{'\\lambda'}</Tex> is not on the library’s scale.
         {data && run && <> With the installed default <Tex>{`\\lambda = ${data.schedule.weight_decay}`}</Tex> and this run’s {n(run.updates)} updates, those factors multiply out to {data.schedule.weights_shrink_to.toFixed(4)}. Decay alone would shrink a weight by {pct(1 - data.schedule.weights_shrink_to, 1)} over the whole run, a mild pull.</>}
       </p>
 
@@ -254,23 +266,41 @@ export default function Pretraining() {
         that gives every one of the {run ? n(run.vocabulary) : '6,400'} tokens the same probability has a
         loss of <Tex>{`\\ln ${run?.vocabulary ?? 6400}`}</Tex>. A table of how often each token occurs does
         better. A table of which token follows which does better still. The second and third were counted
-        for this lesson on texts from the start of the run, and all three are scored on the same positions
-        of texts from near its end.
+        for this lesson on texts from the start of the run, and they are scored on the target tokens of the
+        section on context below, which lie in texts from near the end of the run and at
+        least {data ? data.context_test.cuts[data.context_test.cuts.length - 1] + 1 : 65} tokens into them. The curve and the dots
+        of the figure are averages over every position of a text, so the levels are a guide and not an exact
+        yardstick{data && <>: on the snapshots, the loss over the targets and the loss over all positions differ by up to {f2(Math.max(...data.snapshots.map(s => Math.abs(s.context.whole - s.loss_on_late_texts))))} nats</>}.
       </p>
       <p>
-        The run saved its weights for the first time at step 500, and the curve below shows that most of
-        the fall had happened by then. So the same command was started a second time, with a line of log
-        at every step and a save every 32 steps, and stopped after
-        step {dense ? n(dense.last_logged_step) : '536'}. A second run of the same command on a GPU does not
-        have to repeat the first to the last digit.
+        The run saved its weights for the first time at step 500 and logged one line in a hundred
+        steps{data && <>, and by that first save the loss on the later texts had gone from {f2(at(data, 0).loss_on_late_texts)} to {f2(at(data, 500).loss_on_late_texts)}</>}.
+        Its own files say little about how training begins. So the same command was started a second time,
+        with a line of log at every step and a save every 32 steps, and stopped by hand after
+        step {dense ? n(dense.last_logged_step) : '541'}:
+      </p>
+      {dense && <pre className="command"><code>{`uv run --python .venv python learn/lab/run_trainer.py local_pretrain_first_steps --keep ${dense.snapshots.join(',')} -- ${dense.command.join(' ')}`}</code></pre>}
+      <p>
+        A second run of the same command on a GPU does not have to repeat the first to the last digit.
         {dense && <> At the steps both logs contain ({dense.compared_with_the_first_run.steps.map(n).join(', ')}) the two logged losses differ by at most {dense.compared_with_the_first_run.largest_difference.toFixed(4)}.</>} The
-        lesson uses the second run as a close view of how the first one began, and says so wherever a
-        number comes from it.
+        lesson uses the second run as a close view of how the first one began. In every table below, the
+        rows for steps {dense ? `${dense.snapshots[0]} to ${dense.snapshots[dense.snapshots.length - 1]}` : '32 to 384'} are
+        saves of the second run, and in the figure the curve up to
+        step {dense ? n(dense.last_logged_step) : '541'} is the second run’s log.
       </p>
       {dense && run ? (
         <Predict
           id="pretrain-first-update"
-          question={<>The untrained model’s loss is about {f2(dense.step_one.logged)}. The first update then moves every weight by {run.learning_rate}, up or down. By how much does that one update lower the loss?</>}
+          after={data ? (
+            <TrainingRun run={{
+              log: {
+                steps: [...dense.log.steps, ...data.log.steps.filter(s => s > dense.last_logged_step)],
+                loss: [...dense.log.loss, ...data.log.loss.filter((_, i) => data.log.steps[i] > dense.last_logged_step)],
+              },
+              snapshots: data.snapshots, baselines: data.baselines, prompts: data.prompts, cuts: data.context_test.cuts, steps: run.steps,
+            }} />
+          ) : undefined}
+          question={<>The untrained model’s loss is about {f2(dense.step_one.logged)}. The first update then moves nearly every weight by {run.learning_rate}, up or down. By how much does that one update lower the loss?</>}
           answer={{
             kind: 'choice',
             options: ['By less than 0.05 nats', 'By 0.05 to 0.25 nats', 'By more than 0.25 nats'],
@@ -280,8 +310,8 @@ export default function Pretraining() {
           <p>
             By {f2(dense.first_update.untrained_weights - dense.first_update.logged_after_it)}. On the batches of
             steps {dense.first_update.steps[0]} to {dense.first_update.steps[dense.first_update.steps.length - 1]} the
-            untrained weights give {f3(dense.first_update.untrained_weights)} on average, and the trainer, which
-            reached those batches after its first update, logged {f3(dense.first_update.logged_after_it)}. The
+            untrained weights give {f3(dense.first_update.untrained_weights)} on average, and the trainer of the
+            second run, which reached those batches after its first update, logged {f3(dense.first_update.logged_after_it)}. The
             log of the first steps is a staircase, {run.accumulation_steps} steps to a tread, because the weights
             only change on every {run.accumulation_steps}th step:
           </p>
@@ -299,15 +329,6 @@ export default function Pretraining() {
             </table>
           </div>
         </Predict>
-      ) : <NeedsResult command={RUN} />}
-      {data && run && dense ? (
-        <TrainingRun run={{
-          log: {
-            steps: [...dense.log.steps, ...data.log.steps.filter(s => s > dense.last_logged_step)],
-            loss: [...dense.log.loss, ...data.log.loss.filter((_, i) => data.log.steps[i] > dense.last_logged_step)],
-          },
-          snapshots: data.snapshots, baselines: data.baselines, prompts: data.prompts, cuts: data.context_test.cuts, steps: run.steps,
-        }} />
       ) : <NeedsResult command={RUN} />}
       <Experiment<PretrainingResult>
         command={RUN}
@@ -368,7 +389,7 @@ export default function Pretraining() {
         context away and watch the loss. The method is an established one: a study of recurrent language
         models measured “the increase in perplexity when prior context words are shuffled, replaced, or
         dropped” and concluded that its model “is capable of using about 200 tokens of context on
-        average”<Cite id="khandelwal2018" />. All three are used here, on the same target tokens
+        average”<Cite id="khandelwal2018" />. Perplexity is the exponential of the loss per token. All three are used here, on the same target tokens
         for every snapshot. Dropping: the model reads the start marker and then only the last 1, 4, 16 or
         64 tokens before the target. Replacing: the target stays where it is in a text of full length,
         and every token before the last 1, 4, 16 or 64 is taken from another text. Shuffling: every
@@ -378,7 +399,7 @@ export default function Pretraining() {
       <Experiment<PretrainingResult>
         command={RUN}
         result="pretraining.json"
-        what={<>{data ? n(data.context_test.targets) : ''} target tokens in {data ? n(data.context_test.texts) : ''} of the later texts, each at least {data?.context_test.shortest_text ?? ''} tokens long and each target at least {data ? data.context_test.cuts[data.context_test.cuts.length - 1] + 1 : ''} tokens into its text. The same targets for every row and all three tables. The last row is the table of which token follows which from the previous section, scored on these targets. It was counted on {data ? n(data.baselines.counted_tokens) : ''} tokens from the first texts of the run and mixed with the frequency table at {data ? pct(1 - data.baselines.bigram_weight) : ''}, so that no pair is impossible. It is one such table and not the best that can be built.</>}
+        what={<>{data ? n(data.context_test.targets) : ''} target tokens in {data ? n(data.context_test.texts) : ''} of the later texts, each at least {data?.context_test.shortest_text ?? ''} tokens long and each target at least {data ? data.context_test.cuts[data.context_test.cuts.length - 1] + 1 : ''} tokens into its text. The same targets for every row and all three tables. The last row is the table of which token follows which from the previous section, scored on these targets. It was counted on {data ? n(data.baselines.counted_tokens) : ''} tokens from the first texts of the run and mixed with the frequency table at {data ? pct(1 - data.baselines.bigram_weight) : ''}, so that no pair is impossible. It is one such table and not the best that can be built. Rows for steps {dense ? `${dense.snapshots[0]} to ${dense.snapshots[dense.snapshots.length - 1]}` : '32 to 384'} are saves of the second run.</>}
       >
         {d => {
           const cuts = d.context_test.cuts;
@@ -386,6 +407,10 @@ export default function Pretraining() {
           const last = d.snapshots[d.snapshots.length - 1];
           const flat = d.snapshots.filter(s => Math.abs(s.context.with_start_marker[k1] - s.context.whole) < 0.05 && Math.abs(s.context.earlier_tokens_from_another_text[k1] - s.context.whole) < 0.05);
           const lastFlat = flat[flat.length - 1];
+          type Shown = 'with_start_marker' | 'earlier_tokens_from_another_text' | 'earlier_tokens_shuffled';
+          const spread = (s: Snapshot) => Math.max(...(['with_start_marker', 'earlier_tokens_from_another_text', 'earlier_tokens_shuffled'] as Shown[]).flatMap(w => cuts.map(k => Math.abs(s.context[w][String(k)] - s.context.whole))));
+          const noise = spread(at(d, 0));
+          const afterFlat = d.snapshots[d.snapshots.indexOf(lastFlat) + 1] as Snapshot | undefined;
           const early = at(d, 500), middle = at(d, 2000);
           type Way = 'with_start_marker' | 'earlier_tokens_from_another_text' | 'earlier_tokens_shuffled';
           const cost = (s: Snapshot, which: Way, k: number | string) => s.context[which][String(k)] - s.context.whole;
@@ -395,6 +420,9 @@ export default function Pretraining() {
           const range = (values: number[]) => `${f2(Math.min(...values))} and ${f2(Math.max(...values))}`;
           const orderFirstCosts = (k: number) => d.snapshots.find(s => cost(s, 'earlier_tokens_shuffled', k) > 0.05);
           const z2 = (v: number) => (Math.abs(v) < 0.005 ? '0.00' : f2(v));
+          // the save from which the loss without a start marker rises at every later save
+          const bare = (s: Snapshot) => s.context.without_start_marker[k1];
+          const worseFrom = d.snapshots.find((_, i) => i < d.snapshots.length - 1 && d.snapshots.slice(i + 1).every((later, j) => bare(later) > bare(d.snapshots[i + j])));
           const three = (s: Snapshot) => <>{z2(far(s, 'with_start_marker'))}, {z2(far(s, 'earlier_tokens_from_another_text'))} and {z2(far(s, 'earlier_tokens_shuffled'))}</>;
           const table = (which: 'with_start_marker' | 'earlier_tokens_from_another_text' | 'earlier_tokens_shuffled', head: string) => {
             // the shuffled test has one more column: nothing kept in place but the start marker
@@ -419,8 +447,12 @@ export default function Pretraining() {
               {table('earlier_tokens_from_another_text', 'Earlier tokens replaced')}
               {table('earlier_tokens_shuffled', 'Earlier tokens shuffled')}
               <p>
-                Read each table along its rows. Up to step {n(lastFlat.step)} the columns of a row agree
-                to within {(0.05).toFixed(2)}: no amount of context changes the prediction. At that step
+                Read each table along its rows. The numbers are means over {n(d.context_test.targets)} targets
+                in {n(d.context_test.texts)} texts, with one fixed shuffle and one fixed other text for each, and
+                they come without standard errors. The untrained model’s row gives a sense of the noise: its
+                columns should all be equal, and they differ from the last column by up to {f2(noise)}. Up to
+                step {n(lastFlat.step)} the columns of a row agree to within {(0.05).toFixed(2)}: no amount of
+                the text’s own tokens changes the prediction.{afterFlat && <> At the next save, step {n(afterFlat.step)}, the largest difference is {f3(spread(afterFlat))}, so where exactly the flat stretch ends is not settled to the step.</>} At step {n(lastFlat.step)}{' '}
                 the loss on these targets is {f2(lastFlat.context.whole)}, and a table of how often each
                 token occurs scores {f2(d.baselines.unigram)}. After {n(lastFlat.updates_so_far)} updates
                 the model has learned which tokens are common and nothing about what follows what, and
@@ -432,6 +464,9 @@ export default function Pretraining() {
                   step {n(unordered[0].step)} to step {n(unordered[unordered.length - 1].step)}, taking away the tokens
                   before the last one costs between {range(unordered.map(s => cost(s, 'with_start_marker', k1)))} nats,
                   and replacing them between {range(unordered.map(s => cost(s, 'earlier_tokens_from_another_text', k1)))}.
+                  The second number is the one that isolates what this text’s own tokens say. A replaced
+                  context keeps its length and its place in a text, and a dropped one also loses those, so
+                  part of the cost of dropping is paid for a text that starts in its middle.
                   Shuffling them costs at most {f3(Math.max(...unordered.map(s => Math.abs(cost(s, 'earlier_tokens_shuffled', k1)))))}.
                   Over those steps the model uses which tokens the text contains and not the order they came in.
                   The one position that counts is the last: at step {n(unordered[unordered.length - 1].step)}, shuffling
@@ -445,6 +480,7 @@ export default function Pretraining() {
                 worth {three(early)} nats at step {n(early.step)}, by dropping, replacing and shuffling
                 it, {three(middle)} at step {n(middle.step)}, and {three(last)} at the end of the run. The use of
                 distant text, in its order, is the last thing to arrive.
+                {far(last, 'earlier_tokens_shuffled') > 0.5 * far(last, 'with_start_marker') && <> Here this model differs from the recurrent model of the study cited above, which “ignores word order in the long-range context (beyond 50 tokens)”<Cite id="khandelwal2018" />: at the end of this run, shuffling what lies more than {kLast} tokens back costs most of what dropping it costs.</>}
               </p>
               <p>
                 The columns must not be read as what a smaller model could do. The last row shows it. A
@@ -461,8 +497,9 @@ export default function Pretraining() {
                 in the early steps while the other two costs grow. The result file holds a third
                 variant, the dropped context without its start marker. There the final model
                 scores {f2(last.context.without_start_marker[k1])} from one token, against {f2(d.baselines.uniform)} for an even guess over
-                the vocabulary, and the number gets worse as training goes on: the better a model fits
-                its training inputs, the more confidently wrong it can be on an input unlike all of them.
+                the vocabulary{worseFrom && <>, and from step {n(worseFrom.step)} on the number gets worse at every save</>}. A
+                likely reason, which this lesson does not test: the better a model fits its training inputs,
+                the more confidently wrong it can be on an input unlike all of them.
               </p>
             </>
           );
@@ -523,6 +560,10 @@ export default function Pretraining() {
           const deepest = snaps.map(s => s.rows.filter(r => r.from_steps_before !== null).reduce((a, b) => (trace(s, a) < trace(s, b) ? a : b)));
           const oldest = snaps.map(s => s.rows.filter(r => r.from_steps_before !== null).slice(-1)[0]);
           const row = (s: typeof snaps[number], label: string) => s.rows.find(r => r.texts_used === label)!;
+          const span = (values: number[]) => `${f2(Math.min(...values))} to ${f2(Math.max(...values))}`;
+          // the group of the last snapshot that is as old as the later texts are for the final weights
+          const age = d.run.steps - d.late_texts.to_step;
+          const aged = snaps[snaps.length - 1].rows.find(r => r.from_steps_before !== null && r.from_steps_before <= age && age < r.to_steps_before!);
           return (
             <>
               <MemoryTrace snapshots={snaps} />
@@ -548,22 +589,29 @@ export default function Pretraining() {
                 One use leaves a trace, and not a small one. At the snapshot of step {n(snaps[0].step)} the
                 loss on texts used {deepest[0].texts_used.replace(' steps before', '')} steps earlier
                 is {Math.abs(trace(snaps[0], deepest[0])).toFixed(2)} nats lower than on texts the run had
-                not reached. The trace grows for the first hundred or so steps after a text is used, as
-                the second column says it should, and then fades as later updates overwrite it:
+                not reached. The trace keeps growing for a while after a text is used, as the second
+                column says it should, and then fades as later updates overwrite it:
                 by {oldest[0].texts_used.replace(' steps before', '')} steps it
                 is {signed(trace(snaps[0], oldest[0]), 2)}.
-                {' '}The later snapshots show the same shape at a smaller size. Their learning rate is lower
+                {' '}The later snapshots show a smaller trace. Their learning rate is lower
                 ({snaps.map(s => s.learning_rate.toExponential(1)).join(', ')}), every update writes
                 less, and the deepest trace goes
-                from {deepest.map((r, i) => Math.abs(trace(snaps[i], r)).toFixed(2)).join(' to ')}.
+                from {deepest.map((r, i) => Math.abs(trace(snaps[i], r)).toFixed(2)).join(' to ')}. A lower rate
+                also overwrites less, so the smaller trace fades more slowly: in the oldest group, the share of
+                the deepest trace that is left
+                is {snaps.map((s, i) => pct(trace(s, oldest[i]) / trace(s, deepest[i]))).join(', ')} at the three
+                snapshots.
               </p>
               <p>
                 Two things follow. The loss this trainer logs is a loss on new text only in the first
                 epoch. In a second epoch every batch has been seen before, and the logged loss is lower
-                than the model’s loss on new text by whatever is left of this trace, so a drop in the
-                curve where the second epoch begins is partly memory. And the last row of the snapshot
-                tables above, the final weights on texts they trained on a few thousand steps before the
-                end, is too low by an amount of the size shown here for old texts.
+                than the model’s loss on new text by whatever is left of this trace. No second epoch was
+                run for this lesson, so this is a prediction: the curve should step down where a second
+                epoch begins, by about the trace of the oldest texts in the table,
+                {' '}{span(oldest.map((r, i) => Math.abs(trace(snaps[i], r))))} nats. And the last row of the
+                snapshot tables above, the final weights on texts they trained
+                on {n(d.run.steps - d.late_texts.to_step)} steps before the end, is too low by about the trace
+                of texts that old{aged && <>: at step {n(snaps[snaps.length - 1].step)}, texts used {aged.texts_used.replace(' steps before', '')} steps earlier show {signed(trace(snaps[snaps.length - 1], aged), 2)} ± {f2(Math.hypot(aged.relative_standard_error, unusedRow(snaps[snaps.length - 1]).relative_standard_error))}</>}.
               </p>
             </>
           );
@@ -572,7 +620,7 @@ export default function Pretraining() {
 
       <h2 id="clip">Is the clip doing anything?</h2>
       <p>
-        Gradient clipping was proposed for recurrent networks, whose loss surface can have “a valley with a
+        Gradient clipping comes from work on recurrent networks, whose loss surface can have “a valley with a
         single steep wall”: one step from the wall throws the weights far away. The remedy was to leave
         gradients alone unless they are too long, and to “rescale them whenever they go over a
         threshold”<Cite id="pascanu2013" />. Here the threshold is {run?.gradient_clip ?? 1.0} and it is
@@ -582,7 +630,7 @@ export default function Pretraining() {
       <Experiment<PretrainingResult>
         command={RUN}
         result="pretraining.json"
-        what={<>For each snapshot, the length of the accumulated gradient of the next six updates, computed on the batches the run really used next, with the weights held at the snapshot. Like the trainer, in bfloat16.</>}
+        what={<>For each snapshot, the length of the accumulated gradient of the next six updates, computed on the batches the run really used next, with the weights held at the snapshot, so only the first of each six is a gradient the run itself had. Like the trainer, in bfloat16. Rows for steps {dense ? `${dense.snapshots[0]} to ${dense.snapshots[dense.snapshots.length - 1]}` : '32 to 384'} are saves of the second run.</>}
       >
         {d => {
           const rows = d.snapshots.filter(s => s.update_gradient_sizes);
@@ -606,18 +654,21 @@ export default function Pretraining() {
                 </table>
               </div>
               <p>
-                {above} of the {all.length} measured updates are longer than the threshold, and all of them
+                {above} of the {all.length} measured gradients are longer than the threshold, and all of them
                 are at {over.length === 1 ? 'step' : 'steps'} {over.map(s => n(s.step)).join(' and ')}.
-                {calm && <> From step {n(calm.step)} on, no measured gradient reaches {d.run.gradient_clip}: the longest is {f2(Math.max(...rows.filter(s => s.step >= calm.step).flatMap(s => s.update_gradient_sizes!)))}.</>} So
-                in this run the clip acts during the first few dozen steps and is idle afterwards. Even
+                {calm && <> From step {n(calm.step)} on, none of the {rows.filter(s => s.step >= calm.step).flatMap(s => s.update_gradient_sizes!).length} measured gradients reaches {d.run.gradient_clip}: the longest is {f2(Math.max(...rows.filter(s => s.step >= calm.step).flatMap(s => s.update_gradient_sizes!)))}.</>} As
+                far as this sample goes, the clip acts at the very start of the run and not after it. The
+                sample is a few gradients at each of {rows.length} saves out of {n(d.run.updates)} updates, and
+                the trainer does not log the length, so a rare long gradient between the saves cannot be
+                ruled out. Even
                 where it acts it changes less than it seems to. At the very first update it changes
-                nothing: the table of the first update above shows every weight moving by the learning
-                rate, and scaling the gradient by any factor leaves that ratio as it was. In the updates
+                almost nothing: the table of the first update above shows nearly every weight moving by the
+                learning rate, and scaling the gradient by any factor leaves that ratio as it was. In the updates
                 that follow, a clipped gradient enters Adam’s two averages at a reduced size. That
                 changes how much the update counts against its neighbours in those averages. It does not
                 scale the step, which stays a ratio of the two. What a clip is for is the exception, an update many times
                 longer than the ones around it, which would otherwise pass into the averages at full
-                size. Nothing of that kind was measured here.
+                size. Nothing of that kind is in this sample.
               </p>
             </>
           );
@@ -627,8 +678,9 @@ export default function Pretraining() {
       <h2 id="disk">What is written to disk</h2>
       <p>
         At every {run?.default_save_interval ? n(run.default_save_interval) : '1,000'}th step by default
-        (every 500th in this run) the trainer writes two files. One holds the weights as 16-bit floats and
-        is what every later stage loads. The other holds the weights in full precision together with the
+        (every 500th in this run) the trainer writes three files. One, in <code>out/</code>, holds the
+        weights as 16-bit floats and is what every later stage loads, and a second copy of it goes
+        to <code>checkpoints/</code>. The third holds the weights in full precision together with the
         optimizer’s two running averages and the position in the epoch, and exists so that an interrupted
         run can go on. Resuming replays the same shuffle and skips the batches already used. Training in
         16-bit arithmetic while keeping a full-precision copy of the weights for the updates is the
@@ -699,8 +751,8 @@ export default function Pretraining() {
       <Deeper title="Several GPUs, and what resuming really restores">
         <p>
           The same script runs on several GPUs. Each process gets its own slice of the data from a
-          distributed sampler and its own seed, the gradients are averaged across processes, and only the
-          first process logs and saves. A step then covers as many batches as there are GPUs, which is why
+          distributed sampler, the gradients are averaged across processes, and only the first process
+          logs and saves. A step then covers as many batches as there are GPUs, which is why
           the resume file records how many there were and rescales the step count if that number changes.
         </p>
         <p>
@@ -740,7 +792,8 @@ export default function Pretraining() {
         <p>
           By the learning rate, 0.0005, in the direction that lowers the loss. Both running averages are
           built from the one gradient seen so far, and after the corrections for starting at zero their
-          ratio is the gradient divided by its absolute value: plus or minus one.
+          ratio is the gradient divided by its absolute value: plus or minus one. The exception is a
+          gradient so small that ε in the denominator matters, and such a weight moves by less.
         </p>
       </Check>
       <Check question="The saved weights are 16-bit, the training was in bfloat16, and the optimizer kept 32-bit weights. Which of the three could be changed to 32 bits without changing the trained model?">
@@ -763,7 +816,7 @@ export default function Pretraining() {
           {
             title: 'The optimizer and its schedule',
             items: [
-              { id: 'kingma2015', why: 'Adam. Algorithm 1 is a dozen lines and section 2 explains why the step size is bounded by the learning rate.' },
+              { id: 'kingma2015', why: 'Adam. Algorithm 1 is a dozen lines and section 2.1 explains why the step size is approximately bounded by the learning rate.' },
               { id: 'loshchilov2019', why: 'Why weight decay should not pass through Adam’s division, and the two-line change that makes AdamW.' },
               { id: 'loshchilov2017', why: 'The source of the cosine curve. The paper is about restarts, which this trainer does not use.' },
               { id: 'vaswani2017', why: 'Section 5.3 gives the original Transformer’s schedule with its warm-up, for contrast with a trainer that has none.' },
@@ -772,7 +825,7 @@ export default function Pretraining() {
           {
             title: 'Keeping the run stable and cheap',
             items: [
-              { id: 'pascanu2013', why: 'Introduces clipping the gradient’s norm, with the geometric picture of a wall in the loss surface.' },
+              { id: 'pascanu2013', why: 'Analyses and motivates clipping the gradient’s norm, with the geometric picture of a wall in the loss surface.' },
               { id: 'micikevicius2018', why: 'Training in 16-bit arithmetic with a full-precision copy of the weights, and the loss scaling that the float16 setting of this trainer relies on.' },
             ],
           },
