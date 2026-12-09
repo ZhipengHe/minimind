@@ -48,6 +48,7 @@ const REGISTRY = {
 
   // the feed-forward layer and mixtures of experts
   dauphin2017: { authors: 'Yann N. Dauphin, Angela Fan, Michael Auli and David Grangier', year: 2017, title: 'Language Modeling with Gated Convolutional Networks', venue: 'ICML 2017', url: 'https://arxiv.org/abs/1612.08083' },
+  hendrycks2016: { authors: 'Dan Hendrycks and Kevin Gimpel', year: 2016, title: 'Gaussian Error Linear Units (GELUs)', venue: 'arXiv preprint 1606.08415', url: 'https://arxiv.org/abs/1606.08415' },
   elfwing2018: { authors: 'Stefan Elfwing, Eiji Uchibe and Kenji Doya', year: 2018, title: 'Sigmoid-Weighted Linear Units for Neural Network Function Approximation in Reinforcement Learning', venue: 'Neural Networks 107, 3–11', url: 'https://doi.org/10.1016/j.neunet.2017.12.012' },
   ramachandran2017: { authors: 'Prajit Ramachandran, Barret Zoph and Quoc V. Le', year: 2017, title: 'Searching for Activation Functions', venue: 'arXiv preprint 1710.05941', url: 'https://arxiv.org/abs/1710.05941' },
   shazeer2020: { authors: 'Noam Shazeer', year: 2020, title: 'GLU Variants Improve Transformer', venue: 'arXiv preprint 2002.05202', url: 'https://arxiv.org/abs/2002.05202' },

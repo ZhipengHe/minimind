@@ -8,13 +8,22 @@ import './feedforward.css';
 interface GateRow {
   layer: number; gate_below_zero: number; gate_activation_mean: number; negative_share: number;
   top_tenth_share: number; hidden_rms: number; gate_up_correlation: number;
+  second_reading_below_zero: number; energy_at_positive_first_reading: number; median_share_on_a_unit_s_weaker_sign: number;
 }
 interface MemoryRow {
   layer: number; next_is_top_promoted: number; next_in_promoted: number;
   shuffled_next_is_top_promoted: number; shuffled_next_in_promoted: number;
+  either_sign_next_is_top_promoted: number; either_sign_next_in_promoted: number;
+  either_sign_shuffled_next_is_top_promoted: number; either_sign_shuffled_next_in_promoted: number;
+  largest_activations_that_are_negative: number;
+}
+interface Tracked { group: string; piece: string; expert: number; share: number }
+interface PaddedRow {
+  layer: number; load_real_tokens: number[]; load_padding: number[]; load_all_positions: number[];
+  balance_term_real_tokens: number; balance_term_all_positions: number;
 }
 interface RouteRow {
-  layer: number; most_routed_tokens: { piece: string; times: number; share_of_that_token: number }[][];
+  layer: number; most_routed_tokens: { piece: string; times: number; share_of_that_token: number }[][]; tracked_tokens: Tracked[];
   load: number[]; mean_probability: number[]; top_probability_mean: number; entropy_bits: number; balance_term: number;
   same_token_same_expert: number; same_token_same_expert_if_shuffled: number; largest_load_among_those_tokens: number;
 }
@@ -27,7 +36,7 @@ interface FeedForwardResult {
   dense: {
     texts: number; tokens_each: number; positions: number; recomputation_max_error: number; gate: GateRow[];
     memory: { strongest_positions_per_unit: number; promoted_tokens_per_unit: number; shuffles: number; layers: MemoryRow[] };
-    units: { layer: number; best_considered: number; best_promoting_a_partial_character: number; list: Unit[] };
+    units: { layer: number; best_considered: number; best_promoting_a_partial_character: number; best_promoting_and_firing_on_a_partial_character: number; list: Unit[] };
   };
   moe: {
     conversations: number; tokens_each: number; real_tokens: number; graded_tokens: number;
@@ -38,9 +47,15 @@ interface FeedForwardResult {
     dense_loss: number; loss: number; unweighted_output_max_error: number;
     paired: { conversations: number; mean_difference: number; standard_error: number; conversations_where_mixture_is_lower: number };
     routing: RouteRow[];
-    overrides: { as_routed: number; second_choice_everywhere: number; random_expert_everywhere: number; second_choice_in_one_block: number[] };
+    same_token_test: { minimum_occurrences: number; tokens: number; distinct_tokens: number; share_of_positions: number; shuffles: number };
+    overrides: {
+      as_routed: number; second_choice_everywhere: number; random_expert_everywhere: number; second_choice_in_one_block: number[];
+      output_removed_everywhere: number; output_averaged_everywhere: number; output_removed_in_one_block: number[]; output_averaged_in_one_block: number[];
+      loss_from_token_frequencies_alone: number; loss_of_a_uniform_guess: number;
+    };
+    padding: { conversations: number; tokens_each: number; padding_share: number; layers: PaddedRow[] };
     training: {
-      balance_loss: number; task_loss: number; balance_loss_if_even: number; balance_loss_if_one_expert: number;
+      conversations: number; tokens_each: number; balance_loss: number; task_loss: number; balance_loss_if_even: number; balance_loss_if_one_expert: number;
       router_gradient_from_task_loss: number; router_gradient_from_balance_loss: number;
     };
     example: RouteExample;
@@ -49,18 +64,21 @@ interface FeedForwardResult {
 
 const RUN = 'uv run --python .venv python learn/lab/feedforward.py';
 const { Cite, Sources } = makeReferences(pickReferences([
-  'vaswani2017', 'dauphin2017', 'shazeer2020', 'elfwing2018', 'ramachandran2017', 'geva2021',
+  'vaswani2017', 'dauphin2017', 'shazeer2020', 'hendrycks2016', 'elfwing2018', 'ramachandran2017', 'geva2021',
   'jacobs1991', 'shazeer2017', 'fedus2022', 'bengio2013',
 ]));
 
 const n = (v: number) => v.toLocaleString('en');
 const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`;
 const range = (values: number[], show: (v: number) => string) => `${show(Math.min(...values))} to ${show(Math.max(...values))}`;
-const times = (v: number) => `${v.toLocaleString('en', { maximumSignificantDigits: 2 })} times`;
+const times = (v: number, digits = 2) => `${v.toLocaleString('en', { maximumSignificantDigits: digits })} times`;
+/** Which of three options a share falls in: below the first bound, below the second, or above. */
+const bucket = (v: number, low: number, high: number) => (v < low ? 0 : v < high ? 1 : 2);
 
 export default function FeedForward() {
   const data = useResult<FeedForwardResult>('feedforward.json');
   const shape = data?.shape;
+  const lastMemory = data?.dense.memory.layers[data.dense.memory.layers.length - 1];
   return (
     <>
       <header className="head">
@@ -96,7 +114,7 @@ export default function FeedForward() {
       <p>
         It helps to read the formula one inner unit at a time. Unit <Tex>{'i'}</Tex> owns one row
         of <Tex>{'W_1'}</Tex>, call it <Tex>{'k_i'}</Tex>, and one column of <Tex>{'W_2'}</Tex>, call
-        it <Tex>{'v_i'}</Tex>. Then
+        it <Tex>{'v_i'}</Tex>. Leaving the two biases aside,
       </p>
       <Tex block>{'\\mathrm{FFN}(x) \\;=\\; \\sum_i a_i\\, v_i, \\qquad a_i = \\max(0,\\; k_i \\cdot x)'}</Tex>
       <p>
@@ -117,20 +135,42 @@ export default function FeedForward() {
         A short note of 2020 put the same product into the Transformer’s feed-forward layer and tried
         several functions on the gated side<Cite id="shazeer2020" />. With the sigmoid replaced by{' '}
         <Tex>{'z\\,\\sigma(z)'}</Tex> the variant is called SwiGLU, after Swish, the name an automated search
-        for activation functions gave that function<Cite id="ramachandran2017" />. The same function had been
-        proposed shortly before as the sigmoid-weighted linear unit, SiLU<Cite id="elfwing2018" />, which is
-        the name PyTorch and this code use.
+        for activation functions gave that function<Cite id="ramachandran2017" />. The function has two
+        earlier sources. The paper that introduced the GELU names it too, as “what we call the Sigmoid
+        Linear Unit (SiLU)”<Cite id="hendrycks2016" />, and work on reinforcement learning proposed it as the
+        sigmoid-weighted linear unit<Cite id="elfwing2018" />. PyTorch and this code call it SiLU.
       </p>
       <Predict
         id="ffn-width"
         question="A two-matrix layer on a stream of 768 numbers has an inner width of 4 × 768 = 3,072. A gated layer has three matrices. What inner width gives it the same number of parameters?"
         answer={{ kind: 'number', value: 2048, tolerance: 0 }}
+        after={shape ? (
+          <>
+            <div className="table-wrap">
+              <table className="data">
+                <thead><tr><th>Feed-forward layer on a stream of {n(shape.hidden_size)}</th><th>Matrices</th><th>Inner width</th><th>Parameters</th></tr></thead>
+                <tbody>
+                  <tr><td>Classic, two matrices</td><td>2</td><td>{n(shape.classic_width)}</td><td>{n(shape.classic_parameters)}</td></tr>
+                  <tr><td>Gated, matched to it</td><td>3</td><td>{n(shape.matched_width)}</td><td>{n(shape.matched_parameters)}</td></tr>
+                  <tr><td>Gated, as built here</td><td>3</td><td>{n(shape.intermediate_size)}</td><td>{n(shape.parameters)}</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              The last row is this repository’s layer, read in the code below. It
+              is {pct(shape.parameters / shape.classic_parameters - 1)} larger than the classic one it replaces.
+              Over {shape.layers} blocks that
+              is {n(shape.layers * shape.parameters)} of the model’s {n(shape.model_parameters)} parameters. That
+              share says where the numbers are. It does not say where any particular piece of knowledge is.
+            </p>
+          </>
+        ) : <NeedsResult command={RUN} />}
       >
         <p>
           2,048. Two matrices of <Tex>{'d \\times 4d'}</Tex> hold <Tex>{'8d^2'}</Tex> numbers. Three matrices of
           width <Tex>{'w'}</Tex> hold <Tex>{'3dw'}</Tex>, and the two are equal
           at <Tex>{'w = 8d/3'}</Tex>. This is the rule the note itself used: “we reduce the number of hidden
-          units by a factor of 2/3 when comparing these layers to the original two-matrix
+          units … by a factor of 2/3 when comparing these layers to the original two-matrix
           version”<Cite id="shazeer2020" />, from 3,072 to 2,048 in its experiments. On that equal footing the
           gated variants reached slightly better perplexity than ReLU, and the note is frank about why: “We
           offer no explanation as to why these architectures seem to work; we attribute their success, as all
@@ -145,36 +185,18 @@ export default function FeedForward() {
           { from: 'class FeedForward(nn.Module):', to: 'return self.down_proj(self.act_fn(self.gate_proj(x)) * self.up_proj(x))' },
         ]}
         notes={[
-          { at: 'self.intermediate_size = kwargs.get(', text: 'The inner width: 768 × π, rounded up to a multiple of 64, which is 2,432. The code gives no reason for π. It is wider than the 2,048 that would match a classic layer.' },
+          { at: 'self.intermediate_size = kwargs.get(', text: 'The inner width: 768 × π, rounded up to a multiple of 64, which is 2,432. The code gives no reason for π. It is wider than a gated layer matched to the classic one, as the table above shows.' },
           { at: 'self.gate_proj = nn.Linear(', text: 'The first reading. Its result goes through SiLU. No bias, like every linear layer of this model.' },
           { at: 'self.down_proj = nn.Linear(', text: 'The matrix that writes back to the stream. Each of its 2,432 columns is what one unit adds.' },
           { at: 'self.up_proj = nn.Linear(', text: 'The second reading, used as it is. The three names match those of the same layer in the Hugging Face Llama code; “up” and “gate” both go from 768 to 2,432.' },
           { at: 'return self.down_proj(', text: 'The whole layer in one line: activate one reading, multiply by the other, write the product back.' },
         ]}
       />
-      {shape ? (
-        <>
-          <div className="table-wrap">
-            <table className="data">
-              <thead><tr><th>Feed-forward layer on a stream of {n(shape.hidden_size)}</th><th>Matrices</th><th>Inner width</th><th>Parameters</th></tr></thead>
-              <tbody>
-                <tr><td>Classic, two matrices</td><td>2</td><td>{n(shape.classic_width)}</td><td>{n(shape.classic_parameters)}</td></tr>
-                <tr><td>Gated, matched to it</td><td>3</td><td>{n(shape.matched_width)}</td><td>{n(shape.matched_parameters)}</td></tr>
-                <tr><td>Gated, as built here</td><td>3</td><td>{n(shape.intermediate_size)}</td><td>{n(shape.parameters)}</td></tr>
-              </tbody>
-            </table>
-          </div>
-          <p>
-            The layer here is {pct(shape.parameters / shape.classic_parameters - 1)} larger than the classic one
-            it replaces. Over {shape.layers} blocks that
-            is {n(shape.layers * shape.parameters)} of the model’s {n(shape.model_parameters)} parameters.
-            Remember from lesson 3 what that share does and does not mean: it says where the numbers are, not
-            where any particular piece of knowledge is.
-          </p>
-        </>
-      ) : <NeedsResult command={RUN} />}
       <p>
-        What changes in a single unit is easiest to see by moving its two readings by hand.
+        What changes in a single unit is easiest to see by moving its two readings by hand. The figure draws
+        three activation functions: ReLU, SiLU and, for comparison, the
+        GELU, <Tex>{'z\\,\\Phi(z)'}</Tex> with <Tex>{'\\Phi'}</Tex> the standard Gaussian cumulative distribution
+        function<Cite id="hendrycks2016" />.
       </p>
       <GatedUnit />
       <p>
@@ -187,14 +209,21 @@ export default function FeedForward() {
         <Predict
           id="ffn-negative"
           question="In the trained model, what share of the squared activation inside a feed-forward layer is carried by units whose activation is negative at that moment?"
-          answer={{ kind: 'choice', options: ['Almost none: SiLU is close to zero for negative inputs', 'About half', 'Nearly all of it'], correct: 1 }}
+          answer={{ kind: 'choice', options: ['Almost none: SiLU is close to zero for negative inputs', 'About half', 'Nearly all of it'], correct: bucket(data.dense.gate[data.dense.gate.length - 1].negative_share, 0.2, 0.8) }}
         >
           <p>
-            About half: {range(data.dense.gate.map(g => g.negative_share), v => pct(v))} depending on the
-            block. The first option describes the gated side only. Most of a large activation comes from a
-            positive first reading, and the sign is then set by the second reading, which is negative about as
-            often as it is positive. So these units write in both directions, and an analysis that looks only at
-            where a unit is most positive, like the one in the next section, sees half of what it does.
+            {range(data.dense.gate.map(g => g.negative_share), v => pct(v, 1))} depending on the block. The first
+            option describes the gated side only, and the script checks both halves of the explanation.
+            From {range(data.dense.gate.map(g => g.energy_at_positive_first_reading), v => pct(v, 1))} of the squared
+            activation, depending on the block, sits where the first reading is positive. The second reading,
+            which then sets the sign, is below zero
+            at {range(data.dense.gate.map(g => g.second_reading_below_zero), v => pct(v, 1))} of all pairs of unit and
+            position. That is the layer as a whole. A single unit is less even: for the
+            median unit, the sign it uses less
+            carries {range(data.dense.gate.map(g => g.median_share_on_a_unit_s_weaker_sign), v => pct(v))} of its squared
+            activation, depending on the block. So the typical unit writes in both directions, unequally, and
+            an analysis that looks only at where a unit is most positive, like the first one in the next
+            section, misses part of what it does.
           </p>
         </Predict>
       ) : <NeedsResult command={RUN} />}
@@ -219,11 +248,13 @@ export default function FeedForward() {
             </div>
             <p>
               Measured on {n(d.dense.positions)} positions
-              ({d.dense.texts} texts of {d.dense.tokens_each} tokens); the recomputed output differs from the
-              layer’s own by at most {d.dense.recomputation_max_error.toExponential(0)}. Three things are worth
-              reading off. The layer is not sparse in the way a ReLU layer is, since no activation is exactly
-              zero, yet at any one position a tenth of the units
-              carry {range(d.dense.gate.map(g => g.top_tenth_share), v => pct(v))} of the squared activation.
+              ({d.dense.texts} texts of {d.dense.tokens_each} tokens, leaving out the first and last position of
+              each); {d.dense.recomputation_max_error === 0
+                ? 'the recomputed output is identical to the layer’s own'
+                : `the recomputed output differs from the layer’s own by at most ${d.dense.recomputation_max_error.toExponential(0)}`}. Three
+              things are worth reading off. The layer is not sparse in the way a ReLU layer is, since no
+              activation is exactly zero, yet the strongest tenth of the units at a position carry, on
+              average, {range(d.dense.gate.map(g => g.top_tenth_share), v => pct(v))} of the squared activation.
               The first reading is below zero for {pct(d.dense.gate[0].gate_below_zero)} of the units in the
               first block and for {pct(d.dense.gate[d.dense.gate.length - 1].gate_below_zero)} in the last. And the
               activations grow with depth, by a factor
@@ -236,7 +267,7 @@ export default function FeedForward() {
               same thing, a unit would compute roughly a square of one reading. They have not: across units,
               the correlation between the two readings has an average size
               of {range(d.dense.gate.map(g => g.gate_up_correlation), v => v.toFixed(2))}. The two readings of a
-              unit are close to unrelated, so the product really does combine two different features.
+              unit are nearly uncorrelated, so the product combines two different features.
             </p>
           </>
         )}
@@ -267,13 +298,13 @@ export default function FeedForward() {
       </p>
       <Predict
         id="ffn-agreement"
-        question="Take the units of the last block. At the five positions where a unit fires hardest, how often is the real next token the single token that unit raises most?"
-        answer={{ kind: 'choice', options: ['Less than 1% of the time', 'About 10% of the time', 'About half the time'], correct: 0 }}
+        question="Take the units of the last block. At the positions where a unit fires hardest, how often is the real next token the single token that unit raises most?"
+        answer={{ kind: 'choice', options: ['Less than 1% of the time', 'Between 1% and 20% of the time', 'More than 20% of the time'], correct: lastMemory ? bucket(lastMemory.next_is_top_promoted, 0.01, 0.2) : 0 }}
       >
         <p>
-          {data
-            ? <>Less than 1%: {pct(data.dense.memory.layers[data.dense.memory.layers.length - 1].next_is_top_promoted, 2)}. That is small, and it is still {times(data.dense.memory.layers[data.dense.memory.layers.length - 1].next_is_top_promoted / data.dense.memory.layers[data.dense.memory.layers.length - 1].shuffled_next_is_top_promoted)} the rate of the shuffled control.</>
-            : <>Less than 1%.</>}{' '}
+          {lastMemory
+            ? <>{pct(lastMemory.next_is_top_promoted, 2)} of the time. That is small, and it is still about {times(lastMemory.next_is_top_promoted / lastMemory.shuffled_next_is_top_promoted, 1)} the rate of the shuffled control.</>
+            : <>Rarely.</>}{' '}
           No single unit predicts the next token. A position has hundreds of units active at once and eight
           blocks of them, with attention in between, and the prediction is what all of those writes add up to.
           The memory picture is a statement about a tendency across thousands of units, not about what any one
@@ -283,7 +314,7 @@ export default function FeedForward() {
       <Experiment<FeedForwardResult>
         command={RUN}
         result="feedforward.json"
-        what={<>For each block, the share of (unit, position) pairs at which the real next token is the unit’s most raised token, and the share at which it is among the unit’s ten most raised. “Shuffled” pairs each unit’s positions with another unit’s raised tokens, averaged over ten shuffles.</>}
+        what={<>For each block, the share of (unit, position) pairs at which the real next token is the unit’s most raised token, and the share at which it is among the unit’s ten most raised. “Shuffled” pairs each unit’s positions with another unit’s raised tokens, averaged over {data?.dense.memory.shuffles ?? 'several'} shuffles.</>}
       >
         {d => {
           const rows = d.dense.memory.layers;
@@ -294,7 +325,7 @@ export default function FeedForward() {
               <div className="table-wrap">
                 <table className="data">
                   <thead>
-                    <tr><th>Block</th><th>Next token is the most raised</th><th>Shuffled</th><th>Next token is among the ten most raised</th><th>Shuffled</th></tr>
+                    <tr><th>Block</th><th>Next token is the most raised</th><th>Shuffled</th><th>Next token is among the {d.dense.memory.promoted_tokens_per_unit} most raised</th><th>Shuffled</th></tr>
                   </thead>
                   <tbody>
                     {rows.map(m => (
@@ -305,20 +336,29 @@ export default function FeedForward() {
               </div>
               <p>
                 The shape matches the study: almost nothing in the lower blocks, then a rise that is steepest
-                at the end. In block {last.layer} the next token is among a unit’s ten most raised
+                at the end. In block {last.layer} the next token is among a unit’s {d.dense.memory.promoted_tokens_per_unit} most raised
                 at {pct(last.next_in_promoted, 1)} of its strongest positions,
                 against {pct(last.shuffled_next_in_promoted, 2)} for the control. The rates themselves should
                 not be compared with the 3.5% above, because that test used one position per unit, a ReLU
-                layer and a vocabulary of about 270,000 words.
+                layer and a different vocabulary.
               </p>
               <p>
                 In blocks 1 to {early.length} the two top-ten columns differ by a factor of
                 about {(early.reduce((s, m) => s + m.next_in_promoted / m.shuffled_next_in_promoted, 0) / early.length).toFixed(0)},
-                and the most-raised columns are too close to zero to compare. That does not mean those units do nothing. It means
-                that what they write is not yet expressed in the coordinates of the output, which is the same
-                caveat lesson 3 attached to reading the stream early. And every row leaves out half the
-                picture: the test looks only at where a unit is most positive, while about half of the
-                activation, as measured above, has the opposite sign and lowers the same tokens.
+                and the most-raised columns are too close to zero to compare. That does not mean those units do nothing. One
+                reading is that what they write is not yet expressed in the coordinates of the output, which is
+                the same caveat lesson 3 attached to reading the stream early.
+              </p>
+              <p>
+                Every row so far looks only at where a unit is most positive. The script repeats the test on
+                each unit’s largest activations of either sign, of
+                which {pct(last.largest_activations_that_are_negative)} are negative in block {last.layer}. A negative
+                activation pushes the unit’s output direction backwards, so there the tokens it raises are the
+                ones the direction lowers most. Counted this way, the next token is the most raised one
+                at {pct(last.either_sign_next_is_top_promoted, 2)} of positions in block {last.layer} (control {pct(last.either_sign_shuffled_next_is_top_promoted, 2)})
+                and among the {d.dense.memory.promoted_tokens_per_unit} most raised
+                at {pct(last.either_sign_next_in_promoted, 1)} (control {pct(last.either_sign_shuffled_next_in_promoted, 2)}).
+                The negative side of a unit is as much a part of the memory picture as the positive one.
               </p>
             </>
           );
@@ -327,17 +367,20 @@ export default function FeedForward() {
       {data ? (
         <>
           <p>
-            Here are twelve units of block {data.dense.units.layer} to look at. They are an excerpt, and a
-            chosen one: eight are the units for which the picture fits best among those whose tokens can be
-            printed, and four were drawn at random as a comparison. The restriction to printable tokens
-            matters. Of the {data.dense.units.best_considered} best-fitting units of the
+            Here are {data.dense.units.list.length} units of block {data.dense.units.layer} to look at. They are an
+            excerpt, and a chosen one: {data.dense.units.list.filter(u => u.chosen === 'fits best').length} are the units for
+            which the picture fits best among those whose tokens can be printed,
+            and {data.dense.units.list.filter(u => u.chosen !== 'fits best').length} were drawn at random from the rest of
+            those as a comparison. The restriction to printable tokens matters. Of
+            the {data.dense.units.best_considered} best-fitting units of the
             block, {data.dense.units.best_promoting_a_partial_character} raise a fragment of a multi-byte
-            character first: a large part of what this layer visibly does at the output is finish the
-            characters that lesson 1’s tokenizer split.
+            character first, and {data.dense.units.best_promoting_and_firing_on_a_partial_character} of those also fire
+            on such a fragment at most of their strongest positions. Completing the characters that lesson
+            1’s tokenizer split is a visible part of what this layer does at the output.
           </p>
           <UnitExplorer units={data.dense.units.list} layer={data.dense.units.layer} />
           <p>
-            The descriptions under each unit are a reading of five examples, not a finding. What the random
+            The descriptions under each unit are a reading of a handful of examples, not a finding. What the random
             units show is the more instructive part: some of them fire on a pattern that is just as easy to
             name, and still raise tokens unrelated to what follows. A unit that detects something is common. A
             unit whose write lines up with the next token is the exception, even in the last block.
@@ -359,7 +402,8 @@ export default function FeedForward() {
         simplified strategy where we route to only a <em>single</em> expert”<Cite id="fedus2022" />.
       </p>
       <p>
-        That last form is what <code>use_moe=True</code> builds here. Each block’s feed-forward layer is
+        That last form is the model for what <code>use_moe=True</code> builds here, with one departure
+        that a later section takes apart. Each block’s feed-forward layer is
         replaced by four copies of it, the experts, plus a router: one linear map from the stream to four
         scores. Each token goes to the expert with the highest score, and only that expert runs. This lesson
         calls the map the router, although the code names it <code>gate</code>, to keep it apart from
@@ -409,11 +453,14 @@ export default function FeedForward() {
       <Experiment<FeedForwardResult>
         command={RUN}
         result="feedforward.json"
-        what={<>The released fine-tuned MoE model reads a sample of fine-tuning conversations. For every block the script records which expert each token went to and how sure the router was. The token test takes every token that occurs at least five times and counts how many of its occurrences go to the expert that token most often goes to; “shuffled” repeats the count with the choices dealt out at random among the positions.</>}
+        what={<>The released fine-tuned MoE model reads a sample of fine-tuning conversations. For every block the script records which expert each token went to and how sure the router was. The token test takes every token that occurs at least {data?.moe.same_token_test.minimum_occurrences ?? 'a few'} times and counts how many of its occurrences go to the expert that token most often goes to; “shuffled” repeats the count with the choices dealt out at random among the positions.</>}
       >
         {d => {
           const rows = d.moe.routing;
           const shown = [rows[0], rows[rows.length - 1]];
+          const test = d.moe.same_token_test;
+          const groups = [...new Set(shown[0].tracked_tokens.map(t => t.group))];
+          const experts = (r: RouteRow, group: string) => new Set(r.tracked_tokens.filter(t => t.group === group).map(t => t.expert)).size;
           return (
             <>
               <div className="table-wrap">
@@ -429,13 +476,17 @@ export default function FeedForward() {
                 </table>
               </div>
               <p>
-                Measured on {n(d.moe.real_tokens)} tokens of {d.moe.conversations} conversations. In every
+                Measured on the first {d.moe.tokens_each} tokens of each of {d.moe.conversations} conversations,{' '}
+                {n(d.moe.real_tokens)} tokens in all. The token test covers the {n(test.tokens)} tokens that occur at
+                least {test.minimum_occurrences} times, out of {n(test.distinct_tokens)} different ones, and they
+                make up {pct(test.share_of_positions)} of all positions. Among those, in every
                 block, {range(rows.map(r => r.same_token_same_expert), v => pct(v))} of the occurrences of a
                 token go to that token’s usual expert, where shuffled choices
-                give {range(rows.map(r => r.same_token_same_expert_if_shuffled), v => pct(v))}. To a large
-                extent the router’s choice can be predicted from the token alone. Whatever else it follows,
-                the split is first of all a split of the vocabulary. Here is what each expert receives most in
-                the first and last block:
+                give {range(rows.map(r => r.same_token_same_expert_if_shuffled), v => pct(v))}. For frequent
+                tokens the router’s choice can to a large extent be predicted from the token alone. In block 1
+                that is to be expected, since only one attention layer has written to the stream by then; the
+                later blocks are the informative rows. Here is what each expert receives most in the first and
+                last block:
               </p>
               {shown.map(r => (
                 <div className="table-wrap" key={r.layer}>
@@ -446,7 +497,7 @@ export default function FeedForward() {
                         <tr key={e}>
                           <td><i className={`expert-dot route--e${e + 1}`} />Expert {e + 1}</td>
                           <td>{pct(r.load[e])}</td>
-                          <td>{list.map((t, i) => <span className="tokchip" key={i} title={gloss(t.piece)}>{visible(t.piece)}<small>{t.times}</small></span>)}</td>
+                          <td>{list.map((t, i) => <span className="tokchip" key={i}>{visible(t.piece)}{gloss(t.piece) && <em>{gloss(t.piece)}</em>}<small>{t.times}</small></span>)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -454,12 +505,36 @@ export default function FeedForward() {
                 </div>
               ))}
               <p>
-                Read the lists for what travels together. Punctuation marks and line breaks tend to share an
-                expert, and so do the commonest function words such as 的 (of), 是 (is) and 和 (and), and so
-                do <code>ass</code>, <code>ist</code>, <code>ant</code>, <code>us</code> and <code>er</code>,
-                the pieces of the role names in the chat template. The groupings are tendencies and they
-                differ from block to block. What the split is good for is a different question, and a later
-                section tests one version of it.
+                The lists suggest that tokens of a kind travel together. To check, the script follows three
+                small groups of tokens by name through the same two blocks: punctuation, the commonest
+                function words, and the pieces into which the tokenizer cuts the role names of the chat
+                template. Each cell gives the expert the token usually goes to in that block, and the share
+                of its occurrences that go there.
+              </p>
+              <div className="table-wrap">
+                <table className="data">
+                  <thead><tr><th>Token</th><th>Group</th>{shown.map(r => <th key={r.layer}>Block {r.layer}</th>)}</tr></thead>
+                  <tbody>
+                    {shown[0].tracked_tokens.map(t => (
+                      <tr key={t.piece}>
+                        <td><span className="tokchip">{visible(t.piece)}{gloss(t.piece) && <em>{gloss(t.piece)}</em>}</span></td>
+                        <td>{t.group}</td>
+                        {shown.map(r => {
+                          const now = r.tracked_tokens.find(x => x.piece === t.piece);
+                          return <td key={r.layer}>{now ? <><i className={`expert-dot route--e${now.expert}`} />expert {now.expert}, {pct(now.share)}</> : 'not seen'}</td>;
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                Count the experts each group uses: {groups.map((group, i) => (
+                  <span key={group}>{i ? '; ' : ''}{group}, {experts(shown[0], group)} in block {shown[0].layer} and {experts(shown[1], group)} in block {shown[1].layer}</span>
+                ))}. A group that shares one expert in one block need not do so in another, and the expert
+                numbers of different blocks have nothing to do with each other. The groupings are tendencies
+                of single blocks, not a division of labour that runs through the model. What the split is good
+                for is a different question, and a later section tests one version of it.
               </p>
             </>
           );
@@ -476,8 +551,8 @@ export default function FeedForward() {
       <Tex block>{'\\mathcal{L}_{\\text{balance}} \\;=\\; \\alpha \\, N \\sum_{i=1}^{N} f_i \\, P_i'}</Tex>
       <p>
         Here <Tex>{'N'}</Tex> is the number of experts, <Tex>{'f_i'}</Tex> is the share of the batch’s
-        tokens that were sent to expert <Tex>{'i'}</Tex>, and <Tex>{'P_i'}</Tex> is the average probability
-        the router gave that expert over the same tokens. The two measure the same thing in a hard and a soft
+        positions that were sent to expert <Tex>{'i'}</Tex>, and <Tex>{'P_i'}</Tex> is the average probability
+        the router gave that expert over the same positions. The two measure the same thing in a hard and a soft
         way, and the paper says why both are there: “the P-vector is differentiable, but the f-vector is
         not”<Cite id="fedus2022" />. A count of decisions has no gradient. So the loss acts
         through <Tex>{'P'}</Tex> alone, with <Tex>{'f'}</Tex> as fixed weights: each expert’s average
@@ -510,7 +585,7 @@ export default function FeedForward() {
       <Experiment<FeedForwardResult>
         command={RUN}
         result="feedforward.json"
-        what="The balance term N · Σ f·P of every block, computed from the routing of the same sample, and the balance loss the model itself reports in training mode on four conversations."
+        what={`The balance term N · Σ f·P of every block, computed from the routing of the same sample, and the balance loss the model itself reports in training mode on ${data?.moe.training.conversations ?? 'a few'} conversations. A second table repeats the count on conversations padded to the fine-tuning window, the way the trainer feeds them.`}
       >
         {d => {
           const t = d.moe.training;
@@ -534,10 +609,39 @@ export default function FeedForward() {
                 perfectly even split would give {t.balance_loss_if_even.toFixed(3)} and a collapse onto one
                 expert {t.balance_loss_if_one_expert.toFixed(3)}. Next to a task loss
                 of {t.task_loss.toFixed(2)} on the same conversations it
-                is {pct(t.balance_loss / t.task_loss, 1)} of the total. The
+                is {pct(t.balance_loss / t.task_loss, 1)} of that loss. The
                 coefficient, {d.moe.sizes.balance_coefficient}, is {Math.round(0.01 / d.moe.sizes.balance_coefficient)} times
                 smaller than the one the Switch Transformer reports, “an α = 10⁻² which was sufficiently large to ensure load
                 balancing”<Cite id="fedus2022" />.
+              </p>
+              <p>
+                The table above leaves something out. The loss counts every position of a batch, padding
+                included: the layer takes no mask, the trainers pass none, and every training conversation
+                is padded to the window, which lesson 2 found to be a large part of every batch. The sample
+                above holds no padding, because each conversation in it is cut before it ends. So the script
+                also pads {d.moe.padding.conversations} conversations to {d.moe.padding.tokens_each} tokens, of
+                which {pct(d.moe.padding.padding_share)} are then padding, and counts again.
+              </p>
+              <div className="table-wrap">
+                <table className="data data--heads">
+                  <thead><tr><th>Block</th><th>Real tokens</th><th>Padding</th><th>Balance term, real tokens</th><th>Balance term, all positions</th></tr></thead>
+                  <tbody>
+                    {d.moe.padding.layers.map(r => (
+                      <tr key={r.layer}>
+                        <td>{r.layer}</td><td><LoadBar load={r.load_real_tokens} /></td><td><LoadBar load={r.load_padding} /></td>
+                        <td>{r.balance_term_real_tokens.toFixed(2)}</td><td>{r.balance_term_all_positions.toFixed(2)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                Padding is routed like any other token, and not to the same experts as the text. In {d.moe.padding.layers.filter(r => r.balance_term_all_positions < r.balance_term_real_tokens).length} of
+                the {d.moe.padding.layers.length} blocks the balance term is lower over all positions than over
+                the real tokens alone. What the loss kept near even during training was the split of real
+                tokens and padding together, and part of that evenness is supplied by padding, whose output
+                no later position reads and no loss grades. This is a small sample, shown to make the point
+                and not to size it.
               </p>
             </>
           );
@@ -550,8 +654,11 @@ export default function FeedForward() {
           go to the first expert, and let the other 10% have (0, 1). Then <Tex>{'f = (0.9,\\, 0.1)'}</Tex> while{' '}
           <Tex>{'P = (0.459,\\, 0.541)'}</Tex>, and the
           term is <Tex>{'2\\,(0.9 \\cdot 0.459 + 0.1 \\cdot 0.541) = 0.93'}</Tex>, below 1 with a split of nine
-          to one. A router that is barely decided on most tokens can hide an imbalance from this loss. What the
-          loss guarantees is only the direction of its push: away from the experts that are loaded most.
+          to one. A router that is barely decided on most tokens can hide an imbalance from this loss. The paper’s
+          own statement, that the loss “encourages uniform routing since it is minimized under a uniform
+          distribution”<Cite id="fedus2022" />, holds when <Tex>{'f'}</Tex> and <Tex>{'P'}</Tex> agree. What the
+          loss guarantees in general is only the direction of its push: away from the experts that are
+          loaded most.
         </p>
       </Deeper>
 
@@ -568,6 +675,7 @@ export default function FeedForward() {
         file="model/model_minimind.py"
         show={[{ from: 'if self.config.norm_topk_prob:', lines: 6 }]}
         notes={[
+          { at: 'if self.config.norm_topk_prob:', text: 'On by default. With it switched off none of the five lines below run, and the chosen expert’s output is multiplied by its raw probability.' },
           { at: 'topk_weight = topk_weight / (topk_weight.sum(', text: 'More than one expert per token: their probabilities are rescaled to sum to 1 and used as mixing weights.' },
           { at: 'top1 = torch.topk(F.softmax(self.gate(x_flat.detach())', text: 'The chosen expert’s probability, computed a second time from a detached copy of the input. A gradient through it reaches the router’s weights and stops there; it does not travel back into the stream.' },
           { at: 'topk_weight = top1 - top1.detach() + 1.0', text: 'p − p + 1. The value is exactly 1. In the backward pass the detached copy counts as a constant, so the weight has the gradient of p.' },
@@ -585,15 +693,25 @@ export default function FeedForward() {
         one, and otherwise less. Evaluating a hard choice in the forward pass while differentiating a smooth
         stand-in in the backward pass is known as a straight-through estimator, a name from work on training
         through stochastic binary units, where the approach “heuristically copies the gradient with respect to
-        the stochastic output directly”<Cite id="bengio2013" />. The limits of the trick here are plain from
+        the stochastic output directly”<Cite id="bengio2013" />. This is the departure from the Switch
+        Transformer mentioned earlier. In that paper’s words, “The switch FFN layer returns the output of the
+        selected FFN multiplied by the router gate value”<Cite id="fedus2022" />, so the router gets its gradient through
+        an ordinary product, and the size of what the layer writes depends on how sure the router was. This
+        code keeps that gradient and drops the scaling. The limits of the trick are plain from
         the formula. The router learns only from the expert it chose. It gets no signal about whether another
         expert would have done better, and the question it answers, larger or smaller, is not the question
         that matters, this expert or that one.
       </p>
+      <p>
+        One asymmetry is easy to miss. The routing weight is computed from a detached copy of the input, so
+        the task loss reaches the router’s own weights through it and goes no further. The probabilities in
+        the balance loss come from the first softmax, whose input is not detached. The balance loss
+        therefore does send a gradient back into the stream, and through it into every earlier block.
+      </p>
       <Experiment<FeedForwardResult>
         command={RUN}
         result="feedforward.json"
-        what="Two checks on the released MoE model. In evaluation mode, the layer’s output is compared with the chosen expert’s output computed separately and not multiplied by anything. In training mode, on four conversations of 128 tokens, the gradient that reaches the first block’s router is computed separately for the task loss and for the balance loss."
+        what={`Two checks on the released MoE model. In evaluation mode, the layer’s output is compared with the chosen expert’s output computed separately and not multiplied by anything. In training mode, on ${data?.moe.training.conversations ?? 'a few'} conversations of ${data?.moe.training.tokens_each ?? 'some'} tokens, the gradient that reaches the first block’s router is computed separately for the task loss and for the balance loss.`}
       >
         {d => (
           <>
@@ -608,11 +726,14 @@ export default function FeedForward() {
               </table>
             </div>
             <p>
-              The weight is exactly 1, as the line promises. And in this finished model, on this small batch,
-              the first block’s router is moved about {n(Math.round(d.moe.training.router_gradient_from_task_loss / d.moe.training.router_gradient_from_balance_loss / 100) * 100)} times
-              harder by the task loss through the trick above than by the balance loss. That is a statement
-              about the end of training in one block. It does not say what the balance loss did early on, when
-              an uneven start is most dangerous and the measurement cannot be repeated on released weights.
+              The weight is exactly 1, as the line promises. And in this finished model, on this one small
+              batch, the gradient that the task loss sends to the first block’s router is
+              about {n(Math.round(d.moe.training.router_gradient_from_task_loss / d.moe.training.router_gradient_from_balance_loss / 100) * 100)} times
+              the size of the one the balance loss sends. The ratio overstates the task loss’s pull over many
+              steps: much of a single batch’s task gradient is noise that averages out, while the balance
+              gradient points the same way every time, and the optimizer rescales both. It is also a statement
+              about the end of training. It does not say what the balance loss did early on, when an uneven
+              start is most dangerous and the measurement cannot be repeated on released weights.
             </p>
           </>
         )}
@@ -627,53 +748,77 @@ export default function FeedForward() {
         <Predict
           id="ffn-override"
           question={<>As routed, the MoE model’s loss on the sample is {data.moe.overrides.as_routed.toFixed(2)}. Now send every token, in every block, to its router’s second choice. What happens to the loss?</>}
-          answer={{ kind: 'choice', options: ['Little: the four experts were trained on the same data and are similar', 'It rises to about 2', 'It rises to about 7, more than five times as high'], correct: 2 }}
+          answer={{ kind: 'choice', options: ['It barely moves: the four experts were trained on the same data and are much alike', 'It rises by a noticeable fraction', 'It rises to several times its value'], correct: bucket(data.moe.overrides.second_choice_everywhere / data.moe.overrides.as_routed, 1.1, 2) }}
         >
           <p>
-            It rises to {data.moe.overrides.second_choice_everywhere.toFixed(2)}. The experts are not
-            interchangeable at all, and the reason follows from the last two sections rather than from any
-            deep division of labour. Each expert was trained almost only on the tokens the router sent it, so
-            for any other token it is an untrained network writing into the stream.
+            It rises to {data.moe.overrides.second_choice_everywhere.toFixed(2)}, {(data.moe.overrides.second_choice_everywhere / data.moe.overrides.as_routed).toFixed(1)} times
+            as high. The experts cannot stand in for each other throughout the model. The reason need not be
+            a deep division of labour: each expert has only ever been trained on the tokens the router sent
+            it. How bad a wrong expert is in a single block, and whether it is worse than having no
+            feed-forward layer there at all, is what the experiment below measures.
           </p>
         </Predict>
       ) : <NeedsResult command={RUN} />}
       <Experiment<FeedForwardResult>
         command={RUN}
         result="feedforward.json"
-        what="A hook rewrites the router’s scores before the repository’s own code uses them, so that every token goes to its second-choice expert, or to an expert drawn at random, in all blocks or in one block only. The loss is measured on the replies of the same conversations."
+        what="A hook rewrites the router’s scores before the repository’s own code uses them, so that every token goes to its second-choice expert, or to an expert drawn at random, in all blocks or in one block only. Two controls take the layer away instead: its output is set to zero, or replaced by its average over the sample. The loss is measured on the replies of the same conversations."
       >
         {d => {
           const o = d.moe.overrides;
           const one = o.second_choice_in_one_block;
           const worst = one.indexOf(Math.max(...one)), mildest = one.indexOf(Math.min(...one));
           const p = d.moe.paired;
+          // how much better a wrong expert is than the milder of the two ways of taking the layer away
+          const margin = one.map((v, i) => Math.min(o.output_removed_in_one_block[i], o.output_averaged_in_one_block[i]) - v);
+          const better = margin.filter(m => m > 0.1).length, worse = margin.filter(m => m < -0.1).length;
           return (
             <>
               <div className="table-wrap">
-                <table className="data">
-                  <thead><tr><th>Routing</th><th>Loss</th></tr></thead>
+                <table className="data data--long">
+                  <thead><tr><th>Where</th><th>Second-choice expert</th><th>Random expert</th><th>Output set to zero</th><th>Output replaced by its average</th></tr></thead>
                   <tbody>
-                    <tr><td>As the router decides</td><td>{o.as_routed.toFixed(2)}</td></tr>
-                    <tr><td>Second choice, in every block</td><td>{o.second_choice_everywhere.toFixed(2)}</td></tr>
-                    <tr><td>A random expert, in every block</td><td>{o.random_expert_everywhere.toFixed(2)}</td></tr>
-                    {one.map((v, i) => <tr key={i}><td>Second choice in block {i + 1} only</td><td>{v.toFixed(2)}</td></tr>)}
+                    <tr><td>Nowhere: as the router decides</td><td colSpan={4}>{o.as_routed.toFixed(2)}</td></tr>
+                    <tr><td>In every block</td><td>{o.second_choice_everywhere.toFixed(2)}</td><td>{o.random_expert_everywhere.toFixed(2)}</td><td>{o.output_removed_everywhere.toFixed(2)}</td><td>{o.output_averaged_everywhere.toFixed(2)}</td></tr>
+                    {one.map((v, i) => (
+                      <tr key={i}><td>In block {i + 1} only</td><td>{v.toFixed(2)}</td><td>not run</td><td>{o.output_removed_in_one_block[i].toFixed(2)}</td><td>{o.output_averaged_in_one_block[i].toFixed(2)}</td></tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
               <p>
                 Overruling a single block is enough to do real damage, most in
                 block {worst + 1} ({one[worst].toFixed(2)}) and least in
-                block {mildest + 1} ({one[mildest].toFixed(2)}). What this shows is that the experts cannot
-                replace each other. It does not show that they have learned different skills: four networks
-                trained on four disjoint sets of tokens would fail this swap whatever they had learned. The
-                honest description of the split is the token lists above.
+                block {mildest + 1} ({one[mildest].toFixed(2)}). So the experts cannot replace each other at
+                no cost. But a wrong expert is not noise either. In {better} of the {one.length} blocks it is
+                better than taking the layer away by either control, by more than 0.1 in loss;
+                in {one.length - better - worse} the difference is within 0.1{worse > 0 ? `, and in ${worse} it is worse by more than that` : ''}.
+                Each number is one pass over one sample and comes without an error bar, so only the larger
+                gaps should be read. A second-choice expert still does part of the job: part of what an
+                expert learned on its own tokens carries over to the tokens of another.
+              </p>
+              <p>
+                The rows for every block at once say less than they seem to. Errors made in one block are
+                fed to the next, and the results leave the range of a working model: with every token
+                misrouted the loss is above {o.loss_from_token_frequencies_alone.toFixed(2)}, what a guesser would
+                score that ignores the context and knows only how often each token occurs in these replies,
+                and with every layer taken away it is above {o.loss_of_a_uniform_guess.toFixed(2)}, the loss of a
+                uniform guess over the vocabulary.
+              </p>
+              <p>
+                What the experiment shows is that the experts are not copies of one another. It does not
+                show that they have learned different skills. Networks trained on sets of tokens that
+                differ in kind, as these do, would lose something in this swap whatever they had learned.
+                The honest description of the split is the token lists above.
               </p>
               <p>
                 Does the mixture pay for its parameters? On the same replies the dense fine-tuned model has a
                 loss of {d.moe.dense_loss.toFixed(2)} and the MoE model {d.moe.loss.toFixed(2)}. Conversation by
                 conversation the mixture is lower by {Math.abs(p.mean_difference).toFixed(2)} on average, with
                 a standard error of {p.standard_error.toFixed(2)}, and lower
-                in {p.conversations_where_mixture_is_lower} of {p.conversations}. That is a real but small
+                in {p.conversations_where_mixture_is_lower} of {p.conversations}{d.moe.conversations > p.conversations
+                  ? ` (${d.moe.conversations - p.conversations} of the ${d.moe.conversations} conversations has no reply token within the cut and is left out)`
+                  : ''}. That is a consistent but small
                 difference for {(d.moe.sizes.parameters / d.moe.sizes.dense_parameters).toFixed(1)} times the
                 parameters, and it comes with two cautions: these conversations are drawn from the
                 fine-tuning data, which both models may have seen, and how long each released model was
@@ -710,22 +855,25 @@ export default function FeedForward() {
           as weights that say which experts to move away from.
         </p>
       </Check>
-      <Check question="The chosen expert’s output is multiplied by exactly 1, not by the router’s probability. What would change if it were multiplied by the probability?">
+      <Check question="The chosen expert’s output is multiplied by exactly 1, not by the router’s probability as in the Switch Transformer. What would change if it were multiplied by the probability?">
         <p>
           The size of what the layer writes would depend on how sure the router was. The measured probability
           of the chosen expert averages {data ? range(data.moe.routing.map(r => r.top_probability_mean), v => pct(v)) : 'well below 100%'} depending
           on the block, so an unsure router would shrink its expert’s output, and the experts would have to
           learn to compensate. With
           the weight fixed at 1 the router decides only who writes, never how much, while still receiving the
-          gradient it would have had.
+          gradient it would have had. This holds for the default setting. With <code>norm_topk_prob</code> off,
+          the code multiplies by the raw probability.
         </p>
       </Check>
-      <Check question="Sending every token to the wrong expert ruins the model. Why is that weak evidence that the experts specialise in different kinds of language?">
+      <Check question="Overruling the router raises the loss. Why is that weak evidence that the experts specialise in different kinds of language?">
         <p>
           Because the test cannot tell specialisation from separate training. An expert has only ever been
-          trained on the inputs routed to it, so on any other input its output is arbitrary, whatever it
-          learned on its own share. To show specialisation one would need to say what each expert does that
-          the others could not have learned, and the routing here mostly follows the identity of the token.
+          trained on the inputs routed to it, and those differ in kind from the inputs of the others, so it
+          does worse on theirs whatever it learned on its own. The controls add a second caution: in most
+          blocks a wrong expert still beats no layer at all, so much of what the experts do is shared. To
+          show specialisation one would need to say what each expert does that the others could not have
+          learned, and the routing here mostly follows the identity of the token.
         </p>
       </Check>
 
@@ -738,7 +886,8 @@ export default function FeedForward() {
               { id: 'vaswani2017', why: 'Section 3.3 defines the position-wise feed-forward network in a few lines.' },
               { id: 'dauphin2017', why: 'Where the gated linear unit comes from: a linear map multiplied by a sigmoid of another, in a convolutional language model.' },
               { id: 'shazeer2020', why: 'A short note that puts the gated unit into the Transformer and compares the variants at equal parameter count. The source of the 2/3 rule.' },
-              { id: 'elfwing2018', why: 'Proposes the sigmoid-weighted linear unit, the name this code and PyTorch use for the activation.' },
+              { id: 'hendrycks2016', why: 'Introduces the GELU and names the function this code uses, SiLU. Its abstract states the idea the two share: weight an input by its value instead of gating it by its sign.' },
+              { id: 'elfwing2018', why: 'Proposes the same function as the sigmoid-weighted linear unit, in work on reinforcement learning.' },
               { id: 'ramachandran2017', why: 'Finds the same function by automated search and names it Swish, which is where the “Swi” in SwiGLU comes from.' },
             ],
           },

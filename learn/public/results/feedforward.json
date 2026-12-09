@@ -24,6 +24,9 @@
     "gate_below_zero": 0.5314377918839455,
     "gate_activation_mean": 0.06366182211786509,
     "negative_share": 0.5025351198892745,
+    "second_reading_below_zero": 0.502269335091114,
+    "energy_at_positive_first_reading": 0.7934495683700319,
+    "median_share_on_a_unit_s_weaker_sign": 0.3413318123211391,
     "top_tenth_share": 0.7546260697501046,
     "hidden_rms": 0.20885300295086204,
     "gate_up_correlation": 0.10492459395022573
@@ -33,6 +36,9 @@
     "gate_below_zero": 0.4987480863928795,
     "gate_activation_mean": 0.0982368253171444,
     "negative_share": 0.5003295853024438,
+    "second_reading_below_zero": 0.4981701001524925,
+    "energy_at_positive_first_reading": 0.8323387872605097,
+    "median_share_on_a_unit_s_weaker_sign": 0.36027274347023713,
     "top_tenth_share": 0.7507824897766113,
     "hidden_rms": 0.23740374397200706,
     "gate_up_correlation": 0.08928617253329182
@@ -42,6 +48,9 @@
     "gate_below_zero": 0.4383811093866825,
     "gate_activation_mean": 0.16578900814056396,
     "negative_share": 0.49468331109909786,
+    "second_reading_below_zero": 0.4965406507253647,
+    "energy_at_positive_first_reading": 0.8959424155099052,
+    "median_share_on_a_unit_s_weaker_sign": 0.3354461591459736,
     "top_tenth_share": 0.765493703266931,
     "hidden_rms": 0.29939700810285547,
     "gate_up_correlation": 0.10649787467159648
@@ -51,6 +60,9 @@
     "gate_below_zero": 0.38324425369501114,
     "gate_activation_mean": 0.22945430502295494,
     "negative_share": 0.4969239424145411,
+    "second_reading_below_zero": 0.4979783073067665,
+    "energy_at_positive_first_reading": 0.9303086598714193,
+    "median_share_on_a_unit_s_weaker_sign": 0.31981847587242523,
     "top_tenth_share": 0.7641170138404483,
     "hidden_rms": 0.35038472886158867,
     "gate_up_correlation": 0.11397854063401787
@@ -60,6 +72,9 @@
     "gate_below_zero": 0.34617389366030693,
     "gate_activation_mean": 0.31257134675979614,
     "negative_share": 0.49517472206600127,
+    "second_reading_below_zero": 0.498263418674469,
+    "energy_at_positive_first_reading": 0.9613254789322142,
+    "median_share_on_a_unit_s_weaker_sign": 0.31427299437531847,
     "top_tenth_share": 0.7796804261586022,
     "hidden_rms": 0.47768252895368535,
     "gate_up_correlation": 0.10723565445419263
@@ -69,6 +84,9 @@
     "gate_below_zero": 0.3040473945438862,
     "gate_activation_mean": 0.4018116220831871,
     "negative_share": 0.5029078930143326,
+    "second_reading_below_zero": 0.5045521482825279,
+    "energy_at_positive_first_reading": 0.9767121511792379,
+    "median_share_on_a_unit_s_weaker_sign": 0.32645123131100223,
     "top_tenth_share": 0.7767859186444964,
     "hidden_rms": 0.5903473655659026,
     "gate_up_correlation": 0.10267788357082253
@@ -78,6 +96,9 @@
     "gate_below_zero": 0.25864579528570175,
     "gate_activation_mean": 0.5584656447172165,
     "negative_share": 0.5036495829385425,
+    "second_reading_below_zero": 0.5035166293382645,
+    "energy_at_positive_first_reading": 0.9877343253483848,
+    "median_share_on_a_unit_s_weaker_sign": 0.29628601808462174,
     "top_tenth_share": 0.764357052152119,
     "hidden_rms": 0.8523255044678347,
     "gate_up_correlation": 0.1091363776208827
@@ -87,6 +108,9 @@
     "gate_below_zero": 0.18363319151103497,
     "gate_activation_mean": 0.9345828145742416,
     "negative_share": 0.5028803764827667,
+    "second_reading_below_zero": 0.5029124692082405,
+    "energy_at_positive_first_reading": 0.9954011251056005,
+    "median_share_on_a_unit_s_weaker_sign": 0.23747245551410845,
     "top_tenth_share": 0.7152465411594936,
     "hidden_rms": 1.51680928592875,
     "gate_up_correlation": 0.11804121161912169
@@ -102,56 +126,96 @@
      "next_is_top_promoted": 0.0004934210446663201,
      "next_in_promoted": 0.004358552861958742,
      "shuffled_next_is_top_promoted": 0.0001480263192206621,
-     "shuffled_next_in_promoted": 0.002195723680779338
+     "shuffled_next_in_promoted": 0.002195723680779338,
+     "either_sign_next_is_top_promoted": 0.0012335525825619698,
+     "either_sign_next_in_promoted": 0.006496710702776909,
+     "either_sign_shuffled_next_is_top_promoted": 0.00019736842077691107,
+     "either_sign_shuffled_next_in_promoted": 0.002064144762698561,
+     "largest_activations_that_are_negative": 0.5045230388641357
     },
     {
      "layer": 2,
      "next_is_top_promoted": 0.0005756578757427633,
      "next_in_promoted": 0.004851973615586758,
      "shuffled_next_is_top_promoted": 0.00029605263262055814,
-     "shuffled_next_in_promoted": 0.0026891447603702547
+     "shuffled_next_in_promoted": 0.0026891447603702547,
+     "either_sign_next_is_top_promoted": 0.0004934210446663201,
+     "either_sign_next_in_promoted": 0.006003289483487606,
+     "either_sign_shuffled_next_is_top_promoted": 0.00032072369067464023,
+     "either_sign_shuffled_next_in_promoted": 0.0026398026384413242,
+     "largest_activations_that_are_negative": 0.49991777539253235
     },
     {
      "layer": 3,
      "next_is_top_promoted": 0.0004934210446663201,
      "next_in_promoted": 0.005592105444520712,
      "shuffled_next_is_top_promoted": 0.00037006579659646375,
-     "shuffled_next_in_promoted": 0.00291940791066736
+     "shuffled_next_in_promoted": 0.00291940791066736,
+     "either_sign_next_is_top_promoted": 0.0010690789204090834,
+     "either_sign_next_in_promoted": 0.008717105723917484,
+     "either_sign_shuffled_next_is_top_promoted": 0.0001891447405796498,
+     "either_sign_shuffled_next_in_promoted": 0.0027960526407696308,
+     "largest_activations_that_are_negative": 0.49177631735801697
     },
     {
      "layer": 4,
      "next_is_top_promoted": 0.0003289473825134337,
      "next_in_promoted": 0.006661184132099152,
      "shuffled_next_is_top_promoted": 0.00036184210475767033,
-     "shuffled_next_in_promoted": 0.0025822368101216854
+     "shuffled_next_in_promoted": 0.0025822368101216854,
+     "either_sign_next_is_top_promoted": 0.0004111842135898769,
+     "either_sign_next_in_promoted": 0.008717105723917484,
+     "either_sign_shuffled_next_is_top_promoted": 0.0003125000002910383,
+     "either_sign_shuffled_next_in_promoted": 0.002754934201948345,
+     "largest_activations_that_are_negative": 0.5005756616592407
     },
     {
      "layer": 5,
      "next_is_top_promoted": 0.0015625000232830644,
      "next_in_promoted": 0.008717105723917484,
      "shuffled_next_is_top_promoted": 0.0003782894695177674,
-     "shuffled_next_in_promoted": 0.0027220394695177674
+     "shuffled_next_in_promoted": 0.0027220394695177674,
+     "either_sign_next_is_top_promoted": 0.002302631502971053,
+     "either_sign_next_in_promoted": 0.014144737273454666,
+     "either_sign_shuffled_next_is_top_promoted": 0.0003371710539795458,
+     "either_sign_shuffled_next_in_promoted": 0.0025986842112615703,
+     "largest_activations_that_are_negative": 0.5044407844543457
     },
     {
      "layer": 6,
      "next_is_top_promoted": 0.0015625000232830644,
      "next_in_promoted": 0.01406249962747097,
      "shuffled_next_is_top_promoted": 0.0003536184231052175,
-     "shuffled_next_in_promoted": 0.002746710495557636
+     "shuffled_next_in_promoted": 0.002746710495557636,
+     "either_sign_next_is_top_promoted": 0.003618421033024788,
+     "either_sign_next_in_promoted": 0.02187499962747097,
+     "either_sign_shuffled_next_is_top_promoted": 0.0002960526297101751,
+     "either_sign_shuffled_next_in_promoted": 0.00282894738484174,
+     "largest_activations_that_are_negative": 0.4935855269432068
     },
     {
      "layer": 7,
      "next_is_top_promoted": 0.004605263005942106,
      "next_in_promoted": 0.019325658679008484,
      "shuffled_next_is_top_promoted": 0.00030427632009377703,
-     "shuffled_next_in_promoted": 0.002878289483487606
+     "shuffled_next_in_promoted": 0.002878289483487606,
+     "either_sign_next_is_top_promoted": 0.00814144778996706,
+     "either_sign_next_in_promoted": 0.03009868413209915,
+     "either_sign_shuffled_next_is_top_promoted": 0.0002302631619386375,
+     "either_sign_shuffled_next_in_promoted": 0.0029605263378471138,
+     "largest_activations_that_are_negative": 0.49580591917037964
     },
     {
      "layer": 8,
      "next_is_top_promoted": 0.008223684504628181,
      "next_in_promoted": 0.030427630990743637,
      "shuffled_next_is_top_promoted": 0.0003865131613565609,
-     "shuffled_next_in_promoted": 0.002582236845046282
+     "shuffled_next_in_promoted": 0.002582236845046282,
+     "either_sign_next_is_top_promoted": 0.014144737273454666,
+     "either_sign_next_in_promoted": 0.04514802619814873,
+     "either_sign_shuffled_next_is_top_promoted": 0.0002960526384413242,
+     "either_sign_shuffled_next_in_promoted": 0.0023355263285338877,
+     "largest_activations_that_are_negative": 0.49514803290367126
     }
    ]
   },
@@ -159,6 +223,7 @@
    "layer": 8,
    "best_considered": 50,
    "best_promoting_a_partial_character": 18,
+   "best_promoting_and_firing_on_a_partial_character": 17,
    "list": [
     {
      "unit": 1620,
@@ -1895,6 +1960,80 @@
       }
      ]
     ],
+    "tracked_tokens": [
+     {
+      "group": "punctuation",
+      "piece": "，",
+      "expert": 3,
+      "share": 0.9181286549707602
+     },
+     {
+      "group": "punctuation",
+      "piece": "。",
+      "expert": 3,
+      "share": 1.0
+     },
+     {
+      "group": "punctuation",
+      "piece": "\n",
+      "expert": 3,
+      "share": 0.7469879518072289
+     },
+     {
+      "group": "punctuation",
+      "piece": "、",
+      "expert": 3,
+      "share": 0.9333333333333333
+     },
+     {
+      "group": "common function words",
+      "piece": "的",
+      "expert": 3,
+      "share": 1.0
+     },
+     {
+      "group": "common function words",
+      "piece": "是",
+      "expert": 3,
+      "share": 1.0
+     },
+     {
+      "group": "common function words",
+      "piece": "和",
+      "expert": 3,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ass",
+      "expert": 2,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ist",
+      "expert": 2,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ant",
+      "expert": 2,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "us",
+      "expert": 2,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "er",
+      "expert": 2,
+      "share": 1.0
+     }
+    ],
     "load": [
      0.3192138671875,
      0.0848388671875,
@@ -2085,6 +2224,80 @@
        "share_of_that_token": 1.0
       }
      ]
+    ],
+    "tracked_tokens": [
+     {
+      "group": "punctuation",
+      "piece": "，",
+      "expert": 3,
+      "share": 0.9912280701754386
+     },
+     {
+      "group": "punctuation",
+      "piece": "。",
+      "expert": 3,
+      "share": 1.0
+     },
+     {
+      "group": "punctuation",
+      "piece": "\n",
+      "expert": 2,
+      "share": 1.0
+     },
+     {
+      "group": "punctuation",
+      "piece": "、",
+      "expert": 3,
+      "share": 0.6333333333333333
+     },
+     {
+      "group": "common function words",
+      "piece": "的",
+      "expert": 2,
+      "share": 1.0
+     },
+     {
+      "group": "common function words",
+      "piece": "是",
+      "expert": 3,
+      "share": 1.0
+     },
+     {
+      "group": "common function words",
+      "piece": "和",
+      "expert": 2,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ass",
+      "expert": 4,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ist",
+      "expert": 4,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ant",
+      "expert": 4,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "us",
+      "expert": 4,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "er",
+      "expert": 4,
+      "share": 1.0
+     }
     ],
     "load": [
      0.2840576171875,
@@ -2277,6 +2490,80 @@
       }
      ]
     ],
+    "tracked_tokens": [
+     {
+      "group": "punctuation",
+      "piece": "，",
+      "expert": 4,
+      "share": 0.9269005847953217
+     },
+     {
+      "group": "punctuation",
+      "piece": "。",
+      "expert": 4,
+      "share": 0.6338028169014085
+     },
+     {
+      "group": "punctuation",
+      "piece": "\n",
+      "expert": 3,
+      "share": 0.4006024096385542
+     },
+     {
+      "group": "punctuation",
+      "piece": "、",
+      "expert": 2,
+      "share": 0.6888888888888889
+     },
+     {
+      "group": "common function words",
+      "piece": "的",
+      "expert": 4,
+      "share": 0.6204379562043796
+     },
+     {
+      "group": "common function words",
+      "piece": "是",
+      "expert": 4,
+      "share": 0.6666666666666666
+     },
+     {
+      "group": "common function words",
+      "piece": "和",
+      "expert": 2,
+      "share": 0.8085106382978723
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ass",
+      "expert": 1,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ist",
+      "expert": 1,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ant",
+      "expert": 1,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "us",
+      "expert": 1,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "er",
+      "expert": 1,
+      "share": 1.0
+     }
+    ],
     "load": [
      0.2264404296875,
      0.330078125,
@@ -2467,6 +2754,80 @@
        "share_of_that_token": 0.9333333333333333
       }
      ]
+    ],
+    "tracked_tokens": [
+     {
+      "group": "punctuation",
+      "piece": "，",
+      "expert": 4,
+      "share": 0.49415204678362573
+     },
+     {
+      "group": "punctuation",
+      "piece": "。",
+      "expert": 1,
+      "share": 0.7370892018779343
+     },
+     {
+      "group": "punctuation",
+      "piece": "\n",
+      "expert": 3,
+      "share": 0.6144578313253012
+     },
+     {
+      "group": "punctuation",
+      "piece": "、",
+      "expert": 2,
+      "share": 0.8222222222222222
+     },
+     {
+      "group": "common function words",
+      "piece": "的",
+      "expert": 2,
+      "share": 0.8686131386861314
+     },
+     {
+      "group": "common function words",
+      "piece": "是",
+      "expert": 2,
+      "share": 0.5555555555555556
+     },
+     {
+      "group": "common function words",
+      "piece": "和",
+      "expert": 2,
+      "share": 0.8297872340425532
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ass",
+      "expert": 3,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ist",
+      "expert": 3,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ant",
+      "expert": 3,
+      "share": 0.78125
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "us",
+      "expert": 3,
+      "share": 0.9090909090909091
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "er",
+      "expert": 4,
+      "share": 1.0
+     }
     ],
     "load": [
      0.20458984375,
@@ -2659,6 +3020,80 @@
       }
      ]
     ],
+    "tracked_tokens": [
+     {
+      "group": "punctuation",
+      "piece": "，",
+      "expert": 4,
+      "share": 0.9970760233918129
+     },
+     {
+      "group": "punctuation",
+      "piece": "。",
+      "expert": 4,
+      "share": 1.0
+     },
+     {
+      "group": "punctuation",
+      "piece": "\n",
+      "expert": 4,
+      "share": 0.9969879518072289
+     },
+     {
+      "group": "punctuation",
+      "piece": "、",
+      "expert": 3,
+      "share": 1.0
+     },
+     {
+      "group": "common function words",
+      "piece": "的",
+      "expert": 3,
+      "share": 1.0
+     },
+     {
+      "group": "common function words",
+      "piece": "是",
+      "expert": 3,
+      "share": 1.0
+     },
+     {
+      "group": "common function words",
+      "piece": "和",
+      "expert": 3,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ass",
+      "expert": 2,
+      "share": 0.9
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ist",
+      "expert": 2,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ant",
+      "expert": 4,
+      "share": 0.71875
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "us",
+      "expert": 2,
+      "share": 0.9696969696969697
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "er",
+      "expert": 2,
+      "share": 1.0
+     }
+    ],
     "load": [
      0.1689453125,
      0.3037109375,
@@ -2849,6 +3284,80 @@
        "share_of_that_token": 0.9166666666666666
       }
      ]
+    ],
+    "tracked_tokens": [
+     {
+      "group": "punctuation",
+      "piece": "，",
+      "expert": 3,
+      "share": 0.8508771929824561
+     },
+     {
+      "group": "punctuation",
+      "piece": "。",
+      "expert": 3,
+      "share": 0.9859154929577465
+     },
+     {
+      "group": "punctuation",
+      "piece": "\n",
+      "expert": 3,
+      "share": 0.9849397590361446
+     },
+     {
+      "group": "punctuation",
+      "piece": "、",
+      "expert": 1,
+      "share": 0.8888888888888888
+     },
+     {
+      "group": "common function words",
+      "piece": "的",
+      "expert": 1,
+      "share": 0.9197080291970803
+     },
+     {
+      "group": "common function words",
+      "piece": "是",
+      "expert": 1,
+      "share": 0.9814814814814815
+     },
+     {
+      "group": "common function words",
+      "piece": "和",
+      "expert": 1,
+      "share": 0.9148936170212766
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ass",
+      "expert": 3,
+      "share": 0.8
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ist",
+      "expert": 3,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ant",
+      "expert": 3,
+      "share": 0.59375
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "us",
+      "expert": 3,
+      "share": 0.9393939393939394
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "er",
+      "expert": 3,
+      "share": 0.96875
+     }
     ],
     "load": [
      0.2666015625,
@@ -3041,6 +3550,80 @@
       }
      ]
     ],
+    "tracked_tokens": [
+     {
+      "group": "punctuation",
+      "piece": "，",
+      "expert": 2,
+      "share": 0.8421052631578947
+     },
+     {
+      "group": "punctuation",
+      "piece": "。",
+      "expert": 2,
+      "share": 0.9436619718309859
+     },
+     {
+      "group": "punctuation",
+      "piece": "\n",
+      "expert": 2,
+      "share": 0.6385542168674698
+     },
+     {
+      "group": "punctuation",
+      "piece": "、",
+      "expert": 4,
+      "share": 0.6
+     },
+     {
+      "group": "common function words",
+      "piece": "的",
+      "expert": 4,
+      "share": 0.8540145985401459
+     },
+     {
+      "group": "common function words",
+      "piece": "是",
+      "expert": 4,
+      "share": 0.7037037037037037
+     },
+     {
+      "group": "common function words",
+      "piece": "和",
+      "expert": 4,
+      "share": 0.5531914893617021
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ass",
+      "expert": 3,
+      "share": 0.8
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ist",
+      "expert": 3,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ant",
+      "expert": 4,
+      "share": 0.5625
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "us",
+      "expert": 3,
+      "share": 0.9696969696969697
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "er",
+      "expert": 3,
+      "share": 1.0
+     }
+    ],
     "load": [
      0.1385498046875,
      0.3001708984375,
@@ -3232,6 +3815,80 @@
       }
      ]
     ],
+    "tracked_tokens": [
+     {
+      "group": "punctuation",
+      "piece": "，",
+      "expert": 3,
+      "share": 1.0
+     },
+     {
+      "group": "punctuation",
+      "piece": "。",
+      "expert": 3,
+      "share": 1.0
+     },
+     {
+      "group": "punctuation",
+      "piece": "\n",
+      "expert": 3,
+      "share": 0.9849397590361446
+     },
+     {
+      "group": "punctuation",
+      "piece": "、",
+      "expert": 3,
+      "share": 0.5333333333333333
+     },
+     {
+      "group": "common function words",
+      "piece": "的",
+      "expert": 4,
+      "share": 0.9197080291970803
+     },
+     {
+      "group": "common function words",
+      "piece": "是",
+      "expert": 3,
+      "share": 1.0
+     },
+     {
+      "group": "common function words",
+      "piece": "和",
+      "expert": 3,
+      "share": 0.5106382978723404
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ass",
+      "expert": 1,
+      "share": 0.825
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ist",
+      "expert": 1,
+      "share": 0.96875
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "ant",
+      "expert": 4,
+      "share": 0.78125
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "us",
+      "expert": 2,
+      "share": 1.0
+     },
+     {
+      "group": "pieces of the role names",
+      "piece": "er",
+      "expert": 2,
+      "share": 1.0
+     }
+    ],
     "load": [
      0.0948486328125,
      0.1185302734375,
@@ -3252,6 +3909,13 @@
     "largest_load_among_those_tokens": 0.45094476744186046
    }
   ],
+  "same_token_test": {
+   "minimum_occurrences": 5,
+   "tokens": 426,
+   "distinct_tokens": 1940,
+   "share_of_positions": 0.671875,
+   "shuffles": 20
+  },
   "overrides": {
    "as_routed": 1.3017545938491821,
    "second_choice_everywhere": 6.910765647888184,
@@ -3265,9 +3929,226 @@
     1.8795956373214722,
     1.5985714197158813,
     1.8918421268463135
+   ],
+   "output_removed_everywhere": 10.19914722442627,
+   "output_averaged_everywhere": 10.782899856567383,
+   "output_removed_in_one_block": [
+    5.051300048828125,
+    2.8274500370025635,
+    2.076569080352783,
+    2.2335619926452637,
+    2.024376153945923,
+    1.9147355556488037,
+    1.8205516338348389,
+    2.1861934661865234
+   ],
+   "output_averaged_in_one_block": [
+    7.082544326782227,
+    2.628469705581665,
+    2.142371654510498,
+    2.357790946960449,
+    2.0192315578460693,
+    1.8961594104766846,
+    1.759534239768982,
+    2.241856336593628
+   ],
+   "loss_from_token_frequencies_alone": 6.606994300380455,
+   "loss_of_a_uniform_guess": 8.764053269347762
+  },
+  "padding": {
+   "conversations": 8,
+   "tokens_each": 768,
+   "padding_share": 0.31591796875,
+   "layers": [
+    {
+     "layer": 1,
+     "load_real_tokens": [
+      0.27884843945503235,
+      0.12300737202167511,
+      0.3035926818847656,
+      0.2945515215396881
+     ],
+     "load_padding": [
+      0.245234414935112,
+      0.06594538688659668,
+      0.05718701705336571,
+      0.6316331624984741
+     ],
+     "load_all_positions": [
+      0.2682291567325592,
+      0.10498046875,
+      0.2257487028837204,
+      0.4010416567325592
+     ],
+     "balance_term_real_tokens": 1.0950933694839478,
+     "balance_term_all_positions": 1.0968208312988281
+    },
+    {
+     "layer": 2,
+     "load_real_tokens": [
+      0.25624555349349976,
+      0.3123959004878998,
+      0.3128717541694641,
+      0.11848679184913635
+     ],
+     "load_padding": [
+      0.25450798869132996,
+      0.23235446214675903,
+      0.3863987624645233,
+      0.1267388015985489
+     ],
+     "load_all_positions": [
+      0.2556966245174408,
+      0.287109375,
+      0.3361002504825592,
+      0.12109375
+     ],
+     "balance_term_real_tokens": 1.1058576107025146,
+     "balance_term_all_positions": 1.075134515762329
+    },
+    {
+     "layer": 3,
+     "load_real_tokens": [
+      0.219367116689682,
+      0.2990720868110657,
+      0.24030454456806183,
+      0.2412562519311905
+     ],
+     "load_padding": [
+      0.2297784686088562,
+      0.2112313210964203,
+      0.2380216419696808,
+      0.3209685683250427
+     ],
+     "load_all_positions": [
+      0.22265625,
+      0.2713216245174408,
+      0.2395833283662796,
+      0.2664388120174408
+     ],
+     "balance_term_real_tokens": 1.0145747661590576,
+     "balance_term_all_positions": 1.0087982416152954
+    },
+    {
+     "layer": 4,
+     "load_real_tokens": [
+      0.21294313669204712,
+      0.3247680366039276,
+      0.21389484405517578,
+      0.24839399755001068
+     ],
+     "load_padding": [
+      0.16795466840267181,
+      0.2648119628429413,
+      0.2993302345275879,
+      0.2679031491279602
+     ],
+     "load_all_positions": [
+      0.19873046875,
+      0.3058268129825592,
+      0.2408854216337204,
+      0.2545572817325592
+     ],
+     "balance_term_real_tokens": 1.0165590047836304,
+     "balance_term_all_positions": 1.004258155822754
+    },
+    {
+     "layer": 5,
+     "load_real_tokens": [
+      0.1877230554819107,
+      0.27480369806289673,
+      0.3433261811733246,
+      0.1941470354795456
+     ],
+     "load_padding": [
+      0.17568263411521912,
+      0.20865532755851746,
+      0.3719732165336609,
+      0.24368882179260254
+     ],
+     "load_all_positions": [
+      0.1839192658662796,
+      0.25390625,
+      0.3523763120174408,
+      0.2097981721162796
+     ],
+     "balance_term_real_tokens": 1.0472421646118164,
+     "balance_term_all_positions": 1.033610224723816
+    },
+    {
+     "layer": 6,
+     "load_real_tokens": [
+      0.258624792098999,
+      0.3369022011756897,
+      0.18938852846622467,
+      0.21508446335792542
+     ],
+     "load_padding": [
+      0.18495620787143707,
+      0.17825862765312195,
+      0.2575991749763489,
+      0.3791859745979309
+     ],
+     "load_all_positions": [
+      0.2353515625,
+      0.2867838442325592,
+      0.2109375,
+      0.2669270932674408
+     ],
+     "balance_term_real_tokens": 1.0388637781143188,
+     "balance_term_all_positions": 1.014275074005127
+    },
+    {
+     "layer": 7,
+     "load_real_tokens": [
+      0.1617891937494278,
+      0.263145387172699,
+      0.1434689462184906,
+      0.4315964877605438
+     ],
+     "load_padding": [
+      0.42349305748939514,
+      0.1488923281431198,
+      0.24729521572589874,
+      0.1803194284439087
+     ],
+     "load_all_positions": [
+      0.2444661408662796,
+      0.22705078125,
+      0.17626953125,
+      0.3522135317325592
+     ],
+     "balance_term_real_tokens": 1.169022798538208,
+     "balance_term_all_positions": 1.0500237941741943
+    },
+    {
+     "layer": 8,
+     "load_real_tokens": [
+      0.13514156639575958,
+      0.14656198024749756,
+      0.32809898257255554,
+      0.3901974856853485
+     ],
+     "load_padding": [
+      0.12107161432504654,
+      0.5038639903068542,
+      0.08912931382656097,
+      0.28593507409095764
+     ],
+     "load_all_positions": [
+      0.1306966096162796,
+      0.2594400942325592,
+      0.2526041567325592,
+      0.3572591245174408
+     ],
+     "balance_term_real_tokens": 1.1816539764404297,
+     "balance_term_all_positions": 1.064232349395752
+    }
    ]
   },
   "training": {
+   "conversations": 4,
+   "tokens_each": 128,
    "balance_loss": 0.0042867595329880714,
    "task_loss": 0.9821301698684692,
    "balance_loss_if_even": 0.004,

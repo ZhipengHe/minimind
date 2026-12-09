@@ -23,8 +23,13 @@ const GLOSS: Record<string, string> = {
   有: 'have', 不: 'not', 用户: 'user', 首先: 'first', 任务: 'task', 可能: 'maybe', 需要: 'need', 要: 'want', 年: 'year',
   或者: 'or', 与: 'with', 书: 'book', 语: 'language', 结构: 'structure', 角色: 'role', 细胞: 'cell', 复杂度: 'complexity',
   '？': 'question mark', '（': 'opening bracket', '《': 'title mark', '“': 'opening quote',
+  上下: 'up and down', 亚: 'Asia, or sub-', 任: 'any, or duty', 匀: 'even', 壤: 'soil', 奥: 'in 奥运, Olympic', 察: 'observe',
+  差: 'difference', 庭: 'court, household', 扫: 'sweep', 方: 'side, square', 机: 'machine', 架: 'frame', 梯: 'ladder',
+  消: 'vanish, consume', 系: 'system, tie', 网: 'net', 营: 'camp, operate', 证: 'proof', 费: 'fee', 起: 'rise',
+  载: 'carry, load', 量的: 'amount of', '）：': 'closing bracket, colon', '：**': 'colon, bold mark', 回: 'return',
+  男: 'male', 第: 'ordinal marker, as in 第一, first', 行为: 'behaviour', 发现: 'discovery', 问题: 'question',
 };
-export const gloss = (piece: string): string | undefined => GLOSS[piece.trim()];
+export const gloss = (piece: string): string | undefined => (piece === '\n' ? 'line break' : GLOSS[piece.trim()]);
 
 // ------------------------------------------------------------------ one gated unit
 
@@ -56,7 +61,14 @@ export function GatedUnit() {
       ? 'The first reading is far below zero and SiLU returns almost nothing. Whatever the second reading says, the unit writes next to nothing.'
       : g < 0
         ? 'Below zero SiLU is small but not zero, and negative: it reaches its lowest value, about −0.28, near −1.28. The unit writes a little, with the sign flipped.'
-        : `Above zero SiLU passes the first reading almost unchanged, so the unit writes roughly the product of its two readings. With a ${u < 0 ? 'negative' : 'positive'} second reading the unit writes its output direction ${u < 0 ? 'with a minus sign, lowering what it would otherwise raise' : 'as it is'}.`;
+        : g < 0.05
+          ? 'SiLU of zero is zero, so the unit writes nothing, whatever the second reading says.'
+          : `SiLU turns the first reading of ${signed(g)} into ${signed(opened)}${g >= 3 ? ', almost unchanged' : ', somewhat less'}. ${
+              Math.abs(u) < 0.05
+                ? 'The second reading is zero, so the unit writes nothing.'
+                : u < 0
+                  ? 'The second reading is negative, so the unit writes its output direction with a minus sign, lowering what it would otherwise raise.'
+                  : 'The second reading is positive, so the unit writes its output direction as it is.'}`;
   return (
     <Stage title="One gated unit" status={`SiLU(${signed(g)}) × ${signed(u)} = ${signed(out)}`} label="Three activation functions, and a gated unit as a product of two readings">
       <div className="lab__text">
@@ -101,14 +113,81 @@ export interface Unit {
 
 // A reading of what the displayed examples have in common, keyed by the unit's first raised token
 // and the token it fires on hardest, so that a rerun which changes a unit drops the note.
+// English for the displayed examples, keyed by the text shown (without the unprintable bytes), so that
+// a rerun which changes an example drops its line. The token the unit fires on is in square brackets.
+// An ellipsis stands for a character that the excerpt shows only as bytes.
+const CONTEXT: Record<string, string> = {
+  "，2代表每个人的年龄比前一个|人": "2 means that each person’s age, compared with the previous [person], is",
+  "存在可能的因果关系，即雨下|太": "there may be a causal link, namely that it rained [too]",
+  "因此，答话者可能因为雨下|太": "so the one answering may, because it rained [too]",
+  "岁，每个人的年龄都比前一个|人": "years old; each person’s age, compared with the previous [person], is",
+  "，明天本市天气以|转": "tomorrow the city’s weather will be … [turning]",
+  " 东汉时期 || 火药| |": "a table row: Eastern Han period || gunpowder [|]",
+  " || 活字印术| |": "a table row: || movable-type printing [|]",
+  "与蓝色搭配\n3|.": "matched with … blue; next line: 3[.]",
+  "35士拼盘| -": "a menu line ending in “platter” [-]",
+  "、）7|.": "the end of a bracket, then 7[.]",
+  ". F: 48岁\n4.| B": "F: aged 48; next line: 4. [B]",
+  "8岁，G: 31岁，|H": "aged 8, G: aged 31, [H]",
+  "7岁，D: 58岁，|E": "aged 7, D: aged 58, [E]",
+  ". D: 58岁\n3.| F": "D: aged 58; next line: 3. [F]",
+  " 25岁，I: 39岁，|J": "aged 25, I: aged 39, [J]",
+  "生成一个关于旅游的文章|。": "Generate an article about travel[.]",
+  "生成五个关于旅行的感主题|。": "Generate five … themes about travel[.]",
+  "生成一篇科技类文章|。": "Generate an article on technology[.]",
+  "输入一个字符串并将其反转后输出|。": "Take a string as input, reverse it and print it[.]",
+  "肉炒的食谱|。": "a recipe for a stir-fry with meat[.]",
+  "21年12月10日，全国|累": "10 December 2021, nationwide, the first half of “cumulative” [累]",
+  "提供一个可以做成三|明": "give one that can be made into a san[d]",
+  "月10日，全国累计报告|确": "the 10th, cumulative reports nationwide of con[firmed]",
+  "餐选项：\n- 鸡肉三|明": "meal options: chicken san[d]",
+  "，我吃了一个很好吃的三|明": "I ate a very tasty san[d]",
+  " 人用手语|回答": "someone, in sign language, [answers]",
+  "吗？”于是这个程序员开始|回答": "…?” So the programmer began to [answer]",
+  " 那我就举个例子|": "Then let me give an example [part of a character]",
+  "么一个程序员去面试，面试官|问": "a programmer goes to an interview, and the interviewer [asks]",
+  "我的听说障碍狗。\" HR|问": "…my assistance dog.” HR [asks]",
+  "平行状态。在计算机科学中，|par": "a parallel state. In computer science, [par]",
+  " == string[::-1]:\n   | print": "Python: == string[::-1]: [print]",
+  "是回文\")\nelse:\n   | print": "Python: …is a palindrome\") else: [print]",
+  "请求的Python程序：```pythonstr =| input": "the requested Python program: str = [input]",
+  " = input(\"请输入一个字符串：\")|print": "Python: = input(\"Please enter a string:\") [print]",
+  "人姓名：张三\\n活动|名称": "person’s name: Zhang San; event [name]",
+  ". 面包：1（|预算": "bread: 1 … ([budget]",
+  "15日 下午2点\\n|地点": "the 15th, 2 pm; [place]",
+  "写一封邀请信，|内容": "write a letter of invitation, its [content]",
+  "鸡肉：500克（|预算": "chicken …: 500 g ([budget]",
+  "气温最高可达28°C|，": "the temperature may reach a high of 28°C[,]",
+  "左右。夜间，天气多云|，": "or so. At night the weather is cloudy[,]",
+  "晨气温在18°C左右|，": "the morning temperature is around 18°C[,]",
+  "阳光和清的雨水中|。": "in the sunshine and the … rain[.]",
+  "最低气温约为21°C|，": "the lowest temperature is about 21°C[,]",
+  "翻译成中文。\nShe always arr|ives": "Translate into Chinese. She always arr[ives]",
+  "答案: \nQ: What happen|ed": "Answer: Q: What happen[ed]",
+  "ives on time.She never arr|ives": "…ives on time. She never arr[ives]",
+  "参考答案: \nQ: What happ|en": "Reference answer: Q: What happ[en]",
+  " are you doing today Is everything go|ing": "are you doing today Is everything go[ing]",
+  "受誉，同时也广泛应用于个人|电脑": "praised, and also widely used in personal [computers]",
+  "list = [1, 2, 3,| 4": "Python: list = [1, 2, 3, [4]",
+  "折旧、专利费用、股息|收入": "depreciation, patent fees, dividend [income]",
+  "如下：\n1. iPhone| 11": "as follows: 1. iPhone [11]",
+  ". 租金收入3. 股票|投资": "rental income 3. stock [investment]",
+  "在阳光下》。剧情介绍：|该": "…in the Sunshine”. Plot summary: [this]",
+  "爱在阳光下》。剧情介绍|：": "…Love in the Sunshine”. Plot summary[:]",
+  "个单词的首字母进行大写。|对于": "capitalise the first letter of each word. [For]",
+  "频率分布。“Taylor”|作为": "frequency distribution. “Taylor” [as]",
+  "·普是一位国际知名|的": "is an internationally known [的, the particle that links a description to its noun]",
+};
+const contextGloss = (before: string[], at: string): string | undefined => CONTEXT[`${before.join('')}|${at}`.replace(/\ufffd/g, '')];
+
 const READING: Record<string, string> = {
-  '多|人': 'Fires after 太 (“too”) and after a comparison with the one before. Raises words of degree: many, few, high, low, big, slow, short.',
+  '多|人': 'Fires on 太 (“too”) and on the last word of a comparison with the one before, places where a word of degree follows. The fifth example, from a weather report, fits neither. Raises words of degree: many, few, high, low, big, slow, short.',
   ' l| |': 'Fires on a delimiter in a table or a list (“|”, “3.”, “-”). Raises a space and the beginnings of English words, which is what follows a delimiter.',
   ':| B': 'Fires on a capital letter used as a label, in lists such as “D: 58岁” (D: aged 58). Raises the colon.',
   '好|。': 'Fires on the full stop that ends a request, such as “write an article about travel.” Raises the ways a reply opens: 好的 (OK), 当然可以 (of course), Sure.',
   '诊|累': 'Fires in the middle of a word and raises an ending: 三明 → 治 (sandwich), 确 → 诊 (diagnosed).',
   '：|回答': 'Fires on a verb of speech, 回答 (answer) or 问 (ask). Raises what introduces the speech: a colon, an opening quotation mark, 道 (said).',
-  '("| par': 'Fires on a function name in Python code (print, input). Raises the opening bracket and quotation mark.',
+  '("|par': 'Four of the five are a function name in Python code (print, input), and what follows is the opening bracket and quotation mark the unit raises. The strongest of the five is not code: it is the start of an English word inside Chinese prose.',
   '):|名称': 'Fires on a field label: 名称 (name), 预算 (budget), 地点 (place). Raises the colon that follows a label.',
   '33|，': 'Fires on punctuation inside weather reports. What it raises, numbers, is not what came next.',
   '扫|ives': 'Fires inside English verbs (arr-ives, happen-ed). What it raises has nothing to do with what came next.',
@@ -135,7 +214,7 @@ export function UnitExplorer({ units, layer }: { units: Unit[]; layer: number })
       </div>
       <div className="lab__text unit__body">
         <div>
-          <h4>The ten tokens its output raises most</h4>
+          <h4>The {unit.promotes.length} tokens its output raises most</h4>
           <ol className="unit__raised">
             {unit.promotes.map((p, i) => (
               <li key={i}>
@@ -147,13 +226,16 @@ export function UnitExplorer({ units, layer }: { units: Unit[]; layer: number })
           </ol>
         </div>
         <div>
-          <h4>The five positions where it fires hardest, and what came next</h4>
+          <h4>The {unit.strongest.length} positions where it fires hardest, and what came next</h4>
           <ol className="unit__fires">
             {unit.strongest.map((s, i) => {
               const hit = raised.has(s.next);
               return (
                 <li key={i}>
-                  <span className="unit__context"><span className="unit__before">{s.before.map(visible).join('')}</span><mark>{visible(s.at)}</mark></span>
+                  <span className="unit__context">
+                    <span className="unit__before">{s.before.map(visible).join('')}</span><mark>{visible(s.at)}</mark>
+                    {contextGloss(s.before, s.at) && <span className="unit__english">{contextGloss(s.before, s.at)}</span>}
+                  </span>
                   <span className={`unit__next${hit ? ' unit__next--hit' : ''}`}>
                     → {visible(s.next)}{gloss(s.next) ? ` (${gloss(s.next)})` : ''}
                     <span className="visually-hidden">{hit ? ', among the raised tokens' : ', not among the raised tokens'}</span>
@@ -162,13 +244,13 @@ export function UnitExplorer({ units, layer }: { units: Unit[]; layer: number })
               );
             })}
           </ol>
-          <p className="lab__hint unit__legend"><span><i className="unit__swatch" />the next token is one of the ten raised tokens</span></p>
+          <p className="lab__hint unit__legend"><span><i className="unit__swatch" />the next token is one of the {unit.promotes.length} raised tokens</span></p>
         </div>
       </div>
       <div className="lab__text">
         <p className="lab__caption norm__verdict" role="status">
-          At {unit.hits} of these 5 positions the token that came next is among the ten this unit raises most.
-          {reading ? ` ${reading}` : ' No pattern is evident in these five.'}
+          At {unit.hits} of these {unit.strongest.length} positions the token that came next is among the {unit.promotes.length} this unit raises most.
+          {reading ? ` ${reading}` : ' No pattern is evident in these examples.'}
         </p>
       </div>
     </Stage>
@@ -217,7 +299,7 @@ export function RoutingStrip({ example, experts }: { example: RouteExample; expe
           )))}
           <rect className="route__row" x="0" y={block} width={W} height="1" />
         </svg>
-        <p className="lab__hint">Read a column from top to bottom: the same token is handed to a different expert number in each block. The numbers are separate in every block, so expert 3 of one block has nothing to do with expert 3 of the next.</p>
+        <p className="lab__hint">Read a column from top to bottom: the expert numbers a token gets are unrelated from one block to the next. The numbers are separate in every block, so expert 3 of one block has nothing to do with expert 3 of the next.</p>
       </div>
     </Stage>
   );
