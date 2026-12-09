@@ -57,8 +57,8 @@ export function RotationDials({ frequency }: { frequency: number[] }) {
           })}
         </div>
         <p className="lab__hint dials__key">
-          <span><i className="dials__swatch dials__swatch--key" />the earlier token (the key)</span>
-          <span><i className="dials__swatch dials__swatch--query" />the later token (the query)</span>
+          <span><i className="dials__swatch dials__swatch--key" />the earlier token (the key), longer hand</span>
+          <span><i className="dials__swatch dials__swatch--query" />the later token (the query), shorter hand</span>
         </p>
         <h4>Score of two tokens with identical content, by distance<b>{now.toFixed(2)}</b></h4>
         <svg className="kernel" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`The score falls from 1 at distance 0 to ${curve[SPAN].toFixed(2)} at distance ${SPAN}; at distance ${distance} it is ${now.toFixed(2)}`}>
@@ -68,14 +68,14 @@ export function RotationDials({ frequency }: { frequency: number[] }) {
           <circle cx={x(distance)} cy={y(now)} r="4" className="kernel__dot" />
         </svg>
         <div className="axis-ends"><span>distance 0</span><span>{SPAN}</span></div>
-        <p className="lab__caption norm__verdict" role="status" aria-live="polite">
+        <p className="lab__caption norm__verdict">
           {distance === 0
             ? 'A token compared with itself: every pair of hands lines up, and the score is at its maximum.'
             : `Move the position slider: every hand turns, but the angle between the two hands of a pair stays put, so the score stays at ${now.toFixed(2)}. Only the distance changes it.`}
         </p>
         <p className="lab__hint">
           The score shown is the average of the cosines of all {frequency.length} angles, which is what the dot product comes to when query
-          and key hold the same content. The frequencies are read from the model’s own table.
+          and key hold the same content and every pair has the same length. The frequencies are read from the model’s own table.
         </p>
       </div>
     </Stage>
@@ -90,6 +90,8 @@ export interface MapPrompt {
   gloss: string | null;
   tokens: string[];
   next: { piece: string; p: number };
+  /** The same prediction when the model is given only the last sentence. */
+  without_context?: { text: string; p_of_same_token: number; top_piece: string; top_p: number };
   /** [block][head][query position][key position up to the query] */
   weights: number[][][][];
 }
@@ -102,7 +104,13 @@ export interface HeadRow {
   to_previous_token: number;
   mean_distance: number;
   entropy_bits: number;
+  start_value_length: number;
+  other_value_length: number;
+  start_part_share_of_output: number;
   loss_increase_when_removed: number;
+  loss_increase_when_averaged: number;
+  loss_increase_without_start_part: number;
+  loss_increase_without_text_part: number;
 }
 
 const numbered = (n: number) => Array.from({ length: n }, (_, i) => ({ value: i, label: `${i + 1}` }));
@@ -149,7 +157,7 @@ export function AttentionMap({ maps, heads }: { maps: MapPrompt[]; heads: HeadRo
             const w = j <= at ? row[j] : null;
             return (
               <li key={j} className={`amap__tok${j === at ? ' amap__tok--query' : ''}${w === null ? ' amap__tok--later' : ''}`} style={{ '--w': w ?? 0 } as CSSProperties}>
-                <span className="amap__piece">{j === 0 ? 'start' : visible(t)}</span>
+                <span className="amap__piece">{j === 0 ? 'start' : visible(t)}{j === at && <Hidden>, the token that is reading</Hidden>}</span>
                 <span className="amap__w">{w === null ? <Hidden>not visible yet</Hidden> : pct(w)}</span>
               </li>
             );
@@ -192,6 +200,7 @@ export function AttentionMap({ maps, heads }: { maps: MapPrompt[]; heads: HeadRo
           onForward={() => { setPlaying(false); setChosen(Math.min(last, at + 1)); }}
           atStart={at === 0}
           atEnd={false}
+          busy={at >= last}
           names={{ forward: 'Next token', back: 'Previous token' }}
         />
         <Timeline
@@ -211,12 +220,13 @@ export function AttentionMap({ maps, heads }: { maps: MapPrompt[]; heads: HeadRo
 
 // ------------------------------------------------------------------ all heads at once
 
-type Measure = 'to_start_marker' | 'to_itself' | 'to_previous_token' | 'loss_increase_when_removed';
+type Measure = 'to_start_marker' | 'to_itself' | 'to_previous_token' | 'loss_increase_when_removed' | 'loss_increase_when_averaged';
 const MEASURES: { value: Measure; label: string; about: string; share: boolean }[] = [
   { value: 'loss_increase_when_removed', label: 'Loss when removed', about: 'How much the loss on the sample rises when this one head’s output is set to zero.', share: false },
-  { value: 'to_start_marker', label: 'To the start marker', about: 'Share of the head’s attention that falls on the first position.', share: true },
-  { value: 'to_itself', label: 'To itself', about: 'Share of the head’s attention that a token gives to its own position.', share: true },
-  { value: 'to_previous_token', label: 'To the token before', about: 'Share of the head’s attention that falls on the position just before.', share: true },
+  { value: 'loss_increase_when_averaged', label: 'Loss when averaged', about: 'How much the loss rises when this one head’s output is replaced, at every position, by its average over the texts of the sample.', share: false },
+  { value: 'to_start_marker', label: 'To the start marker', about: 'Share of the head’s attention that falls on the first position, averaged over every later position.', share: true },
+  { value: 'to_itself', label: 'To itself', about: 'Share of the head’s attention that a token gives to its own position, averaged over every position after the first.', share: true },
+  { value: 'to_previous_token', label: 'To the token before', about: 'Share of the head’s attention that falls on the position just before. The token right after the start marker is left out, since for it that position is the start marker.', share: true },
 ];
 
 /** Every head of the model in one table, shaded by one measure at a time. */
@@ -251,7 +261,7 @@ export function HeadGrid({ heads, uniform, perKeyHead, baseLoss }: { heads: Head
                 <tr key={b}>
                   <th scope="row">Block {b + 1}</th>
                   {heads.filter(h => h.layer === b + 1).map(h => (
-                    <td key={h.head} className={(h.head - 1) % perKeyHead === 0 ? 'hgrid__first' : undefined} style={{ '--w': h[measure] / top } as CSSProperties}>{show(h[measure])}</td>
+                    <td key={h.head} className={(h.head - 1) % perKeyHead === 0 ? 'hgrid__first' : undefined} style={{ '--w': info.share ? h[measure] / top : Math.sqrt(Math.max(0, h[measure]) / top) } as CSSProperties}>{show(h[measure])}</td>
                   ))}
                 </tr>
               ))}
@@ -262,7 +272,7 @@ export function HeadGrid({ heads, uniform, perKeyHead, baseLoss }: { heads: Head
           {info.about}{' '}
           {info.share
             ? `A head that spread its attention evenly over everything it can see would score ${pct(uniform[measure])}.`
-            : `The loss with every head in place is ${baseLoss.toFixed(2)}.`}{' '}
+            : `The loss with every head in place is ${baseLoss.toFixed(2)}. The shading follows the square root of the value, so that small costs stay visible.`}{' '}
           Two heads under one “keys” heading read the same keys and values and differ only in their queries.
         </p>
       </div>
@@ -322,11 +332,12 @@ export function CacheStepper({ pieces, promptTokens }: { pieces: string[]; promp
         <p className="lab__hint cache__key">
           <span><i className="cache__swatch cache__swatch--run" />computed in this step</span>
           <span><i className="cache__swatch cache__swatch--kept" />keys and values read from the cache</span>
+          <span>Scores are counted as computed, including those the mask then discards.</span>
         </p>
         <p className="lab__caption norm__verdict" role="status" aria-live={playing ? 'off' : 'polite'}>
           {step === 0
             ? `The first step is the same either way: all ${promptTokens} prompt positions are computed. With the cache switched on, their keys and values are kept.`
-            : `Step ${step + 1}: without the cache all ${length} positions are computed again to produce one token. With it, one position is computed and compared against ${length} stored keys.`}
+            : `Step ${step + 1}: without the cache all ${length} positions are computed again to produce one token. With it, one position is computed and compared against ${length} keys: its own and the ${length - 1} stored ones.`}
         </p>
       </div>
       <div className="lab__player">
@@ -385,6 +396,7 @@ export function Curves({ title, label, series, xStart, xStep, xLabel, mark, hint
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 2.5, 5, 10].map(m => m * power).find(s => s >= rough) ?? rough;
   const ticks = Array.from({ length: Math.ceil(highest / step - 1e-9) + 1 }, (_, k) => k * step);
+  const decimals = step >= 1 ? 0 : Math.min(3, Math.ceil(-Math.log10(step)) + (Number.isInteger(Math.round(step / power * 10) / 10) ? 0 : 1));
   const top = ticks[ticks.length - 1];
   const x = (k: number) => L + (n > 1 ? k / (n - 1) : 0) * (W - L - 8);
   const xOf = (v: number) => x((v - xStart) / xStep);
@@ -392,14 +404,14 @@ export function Curves({ title, label, series, xStart, xStep, xLabel, mark, hint
   return (
     <Stage title={title} label={label}>
       <div className="lab__text">
-        <div className="ledger__key" aria-hidden="true">
+        <div className="ledger__key">
           {series.map(s => <span key={s.name}><i className={`curves__swatch curves__swatch--${s.tone}`} />{s.name}</span>)}
         </div>
         <svg className="curves" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
           {ticks.map(t => (
             <g key={t}>
               <line x1={L} x2={W - 8} y1={y(t)} y2={y(t)} className="curves__rule" />
-              <text x={L - 6} y={y(t) + 4} textAnchor="end" className="curves__tick">{t.toFixed(step >= 1 ? 0 : Number.isInteger(Math.round(step * 1000) / 100) ? 1 : 2)}</text>
+              <text x={L - 6} y={y(t) + 4} textAnchor="end" className="curves__tick">{t.toFixed(decimals)}</text>
             </g>
           ))}
           {mark && (

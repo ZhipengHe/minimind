@@ -8,9 +8,14 @@ import './attention.css';
 interface EdgeModel {
   weights: string; rope_scaling: boolean; peak_input_position: number; peak_probability: number;
   mean_probability_elsewhere: number; curve_from: number; curve: number[];
+  first_position_above_half: number | null; positions_above_half: number[];
+}
+interface PairTest {
+  key: string; change: string; loss_inside_window: number; ordinary_text_loss: number;
+  end_marker_first_position_above_half: number | null; end_marker_highest_probability: number; loss_per_copy: number[] | null;
 }
 interface AttentionResult {
-  window_edge: { texts: number; tokens_each: number; default_window: number; texts_read: number; share_longer_than_default_window: number; models: EdgeModel[] };
+  window_edge: { texts: number; tokens_each: number; default_window: number; texts_read: number; share_longer_than_default_window: number; share_with_end_marker_in_last_place: number; largest_share_with_end_marker_elsewhere: number; models: EdgeModel[] };
   shapes: {
     hidden_size: number; layers: number; heads: number; key_value_heads: number; head_dim: number; queries_per_key_head: number;
     projections: Record<string, [number, number]>; parameters_per_block: number; parameters_per_block_unshared: number;
@@ -20,11 +25,15 @@ interface AttentionResult {
     base: number; pairs: number; table_positions: number; frequency: number[]; wavelength: number[]; formula_max_relative_error: number;
     pretraining_window: number; fine_tuning_window: number; pairs_turning_fully_in_pretraining_window: number;
     pairs_turning_fully_in_fine_tuning_window: number; pairs_turning_fully_in_table: number;
-    checks: { trials: number; length_change: number; score_change_shift_up_to_1500: number; score_change_shift_30000: number };
+    checks: {
+      trials: number; length_change: number; max_shift_small: number; shift_large: number;
+      score_change_shift_up_to_1500: number; score_change_shift_30000: number;
+      score_change_shift_up_to_1500_exact_angles: number; score_change_shift_30000_exact_angles: number;
+    };
   };
   qk_norm: {
     bound_with_unit_gains: number; untrained: { weight_std: number; score_std_with_norms: number; score_std_without_norms: number };
-    layers: { layer: number; query_gain_mean: number; key_gain_mean: number; score_std: number; score_max: number; score_min: number; largest_weight_mean: number }[];
+    layers: { layer: number; query_gain_mean: number; key_gain_mean: number; score_std: number; score_max: number; score_min: number; score_std_with_unit_gains: number; largest_weight_mean: number }[];
   };
   patterns: {
     texts: number; tokens_each: number; loss: number; recomputation_max_error: number; uniform: Record<string, number>; heads: HeadRow[];
@@ -38,6 +47,7 @@ interface AttentionResult {
   yarn: {
     settings: { factor: number; original_max_position_embeddings: number; beta_fast: number; beta_slow: number; attention_factor: number };
     frequency_ratio: number[]; pairs_unchanged: number; pairs_fully_stretched: number;
+    pair_tests: PairTest[]; pair_test_settings: { speed_when_slowed: number; table_moved_by: number };
     ordinary_text: { texts: number; tokens_each: number; loss_off: number; loss_on: number };
     repeated_passage: { passages: number; passage_tokens: number; copies: number; loss_off: number[]; loss_on: number[] };
   };
@@ -51,10 +61,21 @@ const { Cite, Sources } = makeReferences(pickReferences([
 
 const n = (v: number) => v.toLocaleString('en');
 const sig = (v: number, digits = 2) => v.toLocaleString('en', { maximumSignificantDigits: digits });
-const sci = (v: number) => v.toExponential(0).replace('e-', ' × 10⁻').replace(/⁻(\d)$/, (_, d: string) => `⁻${'⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(d)]}`);
+const sci = (v: number) => {
+  if (v === 0) return '0';
+  const [mantissa, exponent] = v.toExponential(0).split('e');
+  const raised = [...String(Math.abs(Number(exponent)))].map(c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(c)]).join('');
+  return `${mantissa} × 10${Number(exponent) < 0 ? '⁻' : ''}${raised}`;
+};
+const list = (items: (string | number)[]) =>
+  items.length < 3 ? items.join(' and ') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`;
 const range = (values: number[], show: (v: number) => string) => `${show(Math.min(...values))} to ${show(Math.max(...values))}`;
 const mean = (values: number[]) => values.reduce((s, v) => s + v, 0) / values.length;
+/** The training window, read off the first position where the end marker becomes more likely than not. */
+const windowOf = (m: EdgeModel) => (m.first_position_above_half ?? m.peak_input_position) + 2;
+/** The run of positions, starting at the first, where the end marker is more likely than not. */
+const plateau = (m: EdgeModel) => m.positions_above_half.filter(p => p - (m.first_position_above_half ?? p) < 5);
 /** Positions of further clear peaks in the end-marker curve, away from the main one. */
 const laterPeaks = (m: EdgeModel) =>
   m.curve
@@ -69,6 +90,10 @@ export default function Attention() {
   const first = heads.filter(h => h.layer === 1);
   const later = heads.filter(h => h.layer > 1);
   const sinks = [...heads].sort((p, q) => q.to_start_marker - p.to_start_marker).slice(0, 2);
+  const lowestFirst = first.length ? Math.min(...first.map(cost)) : 0;
+  const laterAsCostly = later.filter(h => cost(h) >= lowestFirst).length;
+  const early = heads.filter(h => h.layer >= 2 && h.layer <= 4);
+  const previous = [...early].sort((p, q) => q.to_previous_token - p.to_previous_token)[0];
   const median = heads.length ? [...heads].map(cost).sort((p, q) => p - q)[Math.floor(heads.length / 2)] : 0;
   const blockShare = (from: number, to: number) =>
     Array.from({ length: to - from + 1 }, (_, i) => mean(heads.filter(h => h.layer === from + i).map(h => h.to_start_marker)));
@@ -116,7 +141,7 @@ export default function Attention() {
           About 9.8, the square root of 96. Each of the 96 products has variance 1 and they add, so the sum
           has variance 96. Scores that typically differ by ten or more would put nearly all of the softmax
           on one key, and a saturated softmax passes almost no gradient. The Transformer paper gives exactly
-          this reason: “We suspect that for large values of <Tex>{'d_k'}</Tex>, the dot products grow large in
+          this reason, with the same variance argument in a footnote: “We suspect that for large values of <Tex>{'d_k'}</Tex>, the dot products grow large in
           magnitude, pushing the softmax function into regions where it has extremely small gradients. To
           counteract this effect, we scale the dot products by <Tex>{'1/\\sqrt{d_k}'}</Tex>”<Cite id="vaswani2017" />.
           Dividing by <Tex>{'\\sqrt{96}'}</Tex> brings the spread back to 1.
@@ -135,8 +160,9 @@ export default function Attention() {
           { at: 'output = F.scaled_dot_product_attention(', text: 'The fast path. PyTorch’s fused routine computes the scores, the mask, the softmax and the average in one call. It does not return the weights, which is why this lesson’s script recomputes them.' },
           { at: 'scores = (xq @ xk.transpose(-2, -1)).float() / math.sqrt(self.head_dim)', text: 'The same computation written out: every query against every key, divided by the square root of 96.' },
           { at: 'float("-inf")', text: 'The causal mask. Minus infinity above the diagonal becomes a weight of exactly zero after the softmax, so no position reads a later one.' },
+          { at: 'if attention_mask is not None: scores', text: 'A second mask, for padding. A position marked 0 gets a large negative number added to its column and so receives no attention. The pretraining and fine-tuning trainers pass no mask: padding sits at the end of a training text, where the causal mask already hides it from every real token, and padded positions are left out of the loss. Passing a mask with any 0 in it also switches the fused path off.' },
           { at: 'F.softmax(scores, dim=-1)', text: 'Each row of scores becomes weights that sum to 1, and multiplying by the values takes their weighted average.' },
-          { at: 'self.o_proj(output)', text: 'The results of the 8 heads are laid side by side and mixed by one more linear map. This is the update that lesson 3 saw added to the stream.' },
+          { at: 'self.o_proj(output)', text: 'The results of the 8 heads are laid side by side and mixed by one more linear map. This is the update that lesson 3 saw added to the stream. The two dropouts in this function, one on the weights and one here on the output, have a rate of 0 by default.' },
         ]}
       />
       <p>
@@ -179,7 +205,8 @@ export default function Attention() {
       {data ? (
         <p>
           In this model the saving is modest. Attention has {n(data.shapes.parameters_per_block)} weights per
-          block where four full-width projections would have {n(data.shapes.parameters_per_block_unshared)},
+          block in its four projections (the two norms of the next section add {2 * data.shapes.head_dim} gains)
+          where four full-width projections would have {n(data.shapes.parameters_per_block_unshared)},
           and the cache holds {n(data.shapes.cache_numbers_per_token)} numbers per token
           where it would hold {n(data.shapes.cache_numbers_per_token_unshared)}. Sharing does not reduce the
           number of scores: all {data.shapes.heads} query heads still compare themselves with every earlier
@@ -249,14 +276,15 @@ export default function Attention() {
               initialised.
             </p>
             <div className="table-wrap">
-              <table className="data">
-                <thead><tr><th>Trained model</th><th>Average gain (queries, keys)</th><th>Spread of the scores</th><th>Largest score</th><th>Average largest weight in a row</th></tr></thead>
+              <table className="data data--long">
+                <thead><tr><th>Trained model</th><th>Average gain (queries, keys)</th><th>Spread of the scores</th><th>Spread with every gain set to 1</th><th>Largest score</th><th>Average largest weight in a row</th></tr></thead>
                 <tbody>
                   {d.qk_norm.layers.map(l => (
                     <tr key={l.layer}>
                       <td>Block {l.layer}</td>
                       <td>{l.query_gain_mean.toFixed(2)}, {l.key_gain_mean.toFixed(2)}</td>
                       <td>{l.score_std.toFixed(2)}</td>
+                      <td>{l.score_std_with_unit_gains.toFixed(2)}</td>
                       <td>{l.score_max.toFixed(1)}</td>
                       <td>{pct(l.largest_weight_mean)}</td>
                     </tr>
@@ -267,7 +295,12 @@ export default function Attention() {
             <p>
               Training raised the gains a little above 1 in every block, so some scores now exceed the
               unit-gain limit of {d.qk_norm.bound_with_unit_gains.toFixed(1)}, and the spread of the scores
-              about doubled. The last column says what that sharpness amounts to: on average the single
+              is {range(d.qk_norm.layers.map(l => l.score_std), v => v.toFixed(1))} where the untrained model had{' '}
+              {d.qk_norm.untrained.score_std_with_norms.toFixed(1)}. The gains account for only part of that. With
+              the trained weights and every gain set back to 1 the spread is
+              still {range(d.qk_norm.layers.map(l => l.score_std_with_unit_gains), v => v.toFixed(1))}: the cosines
+              between trained queries and keys are spread more widely than those of unrelated directions. The
+              last column says what that sharpness amounts to: on average the single
               most-read position receives {range(d.qk_norm.layers.map(l => l.largest_weight_mean), v => pct(v))} of
               a query’s attention, depending on the block.
             </p>
@@ -321,14 +354,18 @@ export default function Attention() {
       {data ? (
         <Predict
           id="attention-shift"
-          question="Two tokens sit 3 positions apart near the start of a text. The same two tokens, still 3 apart, appear again 1,000 positions later. How does the second attention score compare with the first?"
-          answer={{ kind: 'choice', options: ['It is smaller: far positions are rotated more', 'It is the same', 'It differs unpredictably: every pair has turned by a different amount'], correct: 1 }}
+          question="The same two words, 3 positions apart, appear near the start of a text and again 1,000 positions later. Is the attention score between them the same both times? Answer for block 1 and for block 5."
+          answer={{ kind: 'choice', options: ['Different in both blocks: far positions are rotated more', 'The same in both blocks: the score depends only on the distance', 'The same in block 1, in general different in block 5'], correct: 2 }}
           after={<RotationDials frequency={data.rope.frequency} />}
         >
           <p>
-            The same. Every pair of both vectors has turned by a large and different amount, but query and
-            key have turned together, and the score only sees the angle between them. The figure that has
-            opened below shows it with four of the 48 pairs.
+            The same in block 1 and, in general, different in block 5. At the later place every pair of both
+            vectors has turned by a large and different amount, but the query and the key have turned
+            together, and the score only sees the angle between them. The figure that has opened below shows
+            it with four of the 48 pairs. That settles block 1, where a query and a key are computed from
+            the token’s own embedding and nothing else. From block 2 on they are computed from the stream,
+            which by then holds what earlier attention layers have read, and that differs between the two
+            places. Rotation makes position relative. It does not make two occurrences of a word the same.
           </p>
         </Predict>
       ) : <NeedsResult command={RUN} />}
@@ -340,21 +377,26 @@ export default function Attention() {
         {d => (
           <>
             <div className="table-wrap">
-              <table className="data">
-                <thead><tr><th>Check, over {d.rope.checks.trials} random trials</th><th>Largest change</th></tr></thead>
+              <table className="data data--long">
+                <thead><tr><th>Check, over {d.rope.checks.trials} random trials</th><th>Largest change</th><th>With the angles computed in 64 bits</th></tr></thead>
                 <tbody>
-                  <tr><td>Length of a vector, before and after rotation</td><td>{sci(d.rope.checks.length_change)}</td></tr>
-                  <tr><td>Score when both tokens move later by up to 1,500 positions</td><td>{sci(d.rope.checks.score_change_shift_up_to_1500)}</td></tr>
-                  <tr><td>Score when both tokens move later by 30,000 positions</td><td>{sci(d.rope.checks.score_change_shift_30000)}</td></tr>
-                  <tr><td>Speeds in the table against the formula above (relative)</td><td>{sci(d.rope.formula_max_relative_error)}</td></tr>
+                  <tr><td>Length of a vector, before and after rotation</td><td>{sci(d.rope.checks.length_change)}</td><td>not run</td></tr>
+                  <tr><td>Score when both tokens move later by up to {n(d.rope.checks.max_shift_small)} positions</td><td>{sci(d.rope.checks.score_change_shift_up_to_1500)}</td><td>{sci(d.rope.checks.score_change_shift_up_to_1500_exact_angles)}</td></tr>
+                  <tr><td>Score when both tokens move later by {n(d.rope.checks.shift_large)} positions</td><td>{sci(d.rope.checks.score_change_shift_30000)}</td><td>{sci(d.rope.checks.score_change_shift_30000_exact_angles)}</td></tr>
+                  <tr><td>Speeds in the table against the formula above (relative)</td><td>{sci(d.rope.formula_max_relative_error)}</td><td>not run</td></tr>
                 </tbody>
               </table>
             </div>
             <p>
-              Scores are of order 1, so the first two rows are rounding error: rotation preserves length and
-              the score depends on distance alone. The third row is a thousand times larger and still small.
-              The table stores angles as 32-bit numbers, and near position 30,000 two neighbouring 32-bit
-              values are about 0.002 radians apart, which matches the size of the error.
+              Scores are of order 1. Rotation preserves length to rounding error. The two rows for moved
+              tokens are small but not at that level, and the second
+              is {Math.round(d.rope.checks.score_change_shift_30000 / d.rope.checks.score_change_shift_up_to_1500)} times
+              the first. Both have one cause. The table is built from angles held as 32-bit numbers, and a
+              32-bit number near {n(d.rope.checks.shift_large)} is resolved only
+              to {sig(2 ** (Math.floor(Math.log2(d.rope.checks.shift_large)) - 23), 1)} radians, more coarsely than one
+              near {n(d.rope.checks.max_shift_small)}. With the same angles computed in 64 bits, both rows fall to rounding
+              error. So the property is exact in the mathematics and approximate in the table, with an error that
+              grows with position and is still small at the far end.
             </p>
           </>
         )}
@@ -371,9 +413,11 @@ export default function Attention() {
             with the periods growing by a constant factor from pair to pair. The fine-tuning window
             of {data.rope.fine_tuning_window} tokens is long enough for {data.rope.pairs_turning_fully_in_fine_tuning_window} pairs,
             and even the whole table of {n(data.rope.table_positions)} positions for
-            only {data.rope.pairs_turning_fully_in_table}. The remaining pairs move through a small arc during
-            any text the model will ever see. They are what tells far positions apart, and they come back
-            in the last section, where the model is pushed past its training length.
+            only {data.rope.pairs_turning_fully_in_table}. The other pairs cover part of a turn at most, and the slowest
+            almost none: over the whole pretraining window the last pair turns
+            by {sig(data.rope.pretraining_window * data.rope.frequency[data.rope.pairs - 1] * 180 / Math.PI)} of a degree.
+            How much the model relies on such pairs is measured in the last section, where it is pushed past
+            its training length.
           </p>
         </Predict>
       ) : <NeedsResult command={RUN} />}
@@ -427,22 +471,30 @@ export default function Attention() {
           after={<HeadGrid heads={data.patterns.heads} uniform={data.patterns.uniform} perKeyHead={data.shapes.queries_per_key_head} baseLoss={data.patterns.loss} />}
         >
           <p>
-            In block 1, by a wide margin. Removing any one of its heads raises the loss
+            In block 1. Removing any one of its heads raises the loss
             by {range(first.map(cost), v => v.toFixed(2))}, from a starting loss of {data.patterns.loss.toFixed(2)}.
-            The most costly head anywhere else adds {Math.max(...later.map(cost)).toFixed(2)}, and half of
-            all {heads.length} heads add less than {median.toFixed(2)}. The table that has opened below has
-            every head, and three other measures to switch between.
+            Of the {later.length} heads elsewhere, {laterAsCostly === 1 ? 'one reaches' : `${laterAsCostly} reach`} the
+            lowest of those figures (the most costly adds {Math.max(...later.map(cost)).toFixed(2)}), and half
+            of all {heads.length} heads add less than {median.toFixed(2)}. Setting an output to zero is a blunt
+            test, since the rest of the model never saw a zero there. A milder one replaces the head’s output
+            by its average over the sample’s texts, which keeps whatever is constant and removes only what
+            depends on the text. It gives the same picture: {range(first.map(h => h.loss_increase_when_averaged), v => v.toFixed(2))} in
+            block 1 and at most {Math.max(...later.map(h => h.loss_increase_when_averaged)).toFixed(2)} elsewhere.
+            The table that has opened below has every head and both tests, with three other measures to
+            switch between.
           </p>
         </Predict>
       ) : <NeedsResult command={RUN} />}
       {data && (
         <>
           <p>
-            Switch the table through its measures and three kinds of head stand out. The heads of block 1
-            mostly read the token they are standing on ({range(first.map(h => h.to_itself), v => pct(v))} of
-            their attention). In blocks 2 to 4 a good part goes to the token just before,
-            up to {pct(Math.max(...heads.filter(h => h.layer >= 2 && h.layer <= 4).map(h => h.to_previous_token)))} for
-            one head, where an even spread would give {pct(data.patterns.uniform.to_previous_token)}. And from
+            The table of all {heads.length} heads (it opens once the prediction above is answered) has other
+            measures to switch between. They show a drift with depth more than they show distinct kinds of
+            head. The heads of block 1 give about half of their attention to the token they are standing
+            on ({range(first.map(h => h.to_itself), v => pct(v))}). In blocks 2 to 4 the token just before gets
+            far more than its even share of {pct(data.patterns.uniform.to_previous_token)}, up
+            to {pct(previous.to_previous_token)} for one head, although {early.filter(h => h.to_itself > h.to_previous_token).length} of
+            the {early.length} heads there still give more to their own position than to the one before. And from
             block 5 on, a large share goes to the very first position, the start marker: averaged over a
             block’s heads it is {range(blockShare(1, 4), v => pct(v))} in blocks 1 to 4
             and {range(blockShare(5, depth), v => pct(v))} in blocks 5 to {depth}. These are measurements
@@ -451,19 +503,43 @@ export default function Attention() {
           </p>
           <p>
             Attention to the start marker deserves a second look, because it seems wasteful. That
-            position always holds the same token and can see nothing but itself, so its stream is the
-            same vector in every text, at every depth. Its key and its value in a given head are therefore
-            constants. A head that puts 80% of its weight there adds a fixed vector to the stream and
-            reads only 20% from the actual text. A study of BERT found the same habit with that model’s
+            position always holds the same token and can see nothing but itself, so at each depth its
+            stream is the same vector in every text, and its key and its value in a given head are
+            constants. A head that puts most of its weight there would seem to add a fixed vector to the
+            stream and read little from the actual text. The weights overstate it. What a position
+            contributes is its weight times its value, and in these heads the start marker’s value is short.
+            Take the two heads that look at the start marker
+            most, {sinks.map((h, i) => `${i ? ' and ' : ''}head ${h.head} of block ${h.layer} (${pct(h.to_start_marker)} of its attention)`).join('')}.
+            After the output projection the start marker’s value has
+            length {sinks.map(h => h.start_value_length.toFixed(2)).join(' and ')}, against an average
+            of {sinks.map(h => h.other_value_length.toFixed(2)).join(' and ')} for the other positions. Split what
+            each head writes into the part read from the start marker and the part read from the text, and
+            the start marker’s part is {sinks.map(h => pct(h.start_part_share_of_output)).join(' and ')} of the
+            squared length.
+          </p>
+          <div className="table-wrap">
+            <table className="data data--long">
+              <thead><tr><th>Loss added when the head writes</th>{sinks.map(h => <th key={`${h.layer}-${h.head}`}>Block {h.layer}, head {h.head}</th>)}</tr></thead>
+              <tbody>
+                <tr><td>nothing at all</td>{sinks.map(h => <td key={`${h.layer}-${h.head}`}>{h.loss_increase_when_removed.toFixed(3)}</td>)}</tr>
+                <tr><td>everything except the part read from the start marker</td>{sinks.map(h => <td key={`${h.layer}-${h.head}`}>{h.loss_increase_without_start_part.toFixed(3)}</td>)}</tr>
+                <tr><td>only the part read from the start marker</td>{sinks.map(h => <td key={`${h.layer}-${h.head}`}>{h.loss_increase_without_text_part.toFixed(3)}</td>)}</tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Dropping the start marker’s part costs almost nothing, and keeping only that part costs as much
+            as removing the head. So these heads still write what they read from the text. The weight that
+            goes to the start marker buys a contribution close to zero, which scales down everything else
+            the head writes at that position. A study of BERT found the same habit with that model’s
             separator token and suggested it serves as a no-op, a place to look when the head has nothing
-            to contribute<Cite id="clark2019" />. The removal test is consistent with that reading here.
-            The two heads that look at the start marker most, {sinks.map((h, i) => `${i ? ' and ' : ''}head ${h.head} of block ${h.layer} (${pct(h.to_start_marker)})`).join('')},
-            cost {sinks.map(cost).map(v => v.toFixed(2)).join(' and ')} to remove.
+            to contribute<Cite id="clark2019" />. The short value is direct evidence for that reading here.
           </p>
           <p>
-            Two cautions before reading more into the table. A large weight is not evidence that the
-            position mattered to the result: attention weights often disagree with other measures of
-            importance, and quite different weights can give the same output<Cite id="jain2019" />. And a
+            Two cautions before reading more into the table. The start marker has just illustrated the
+            first: a large weight is not evidence that the position mattered to the result. Attention
+            weights often disagree with other measures of importance, and quite different weights can give
+            the same output<Cite id="jain2019" />. And a
             small cost of removal does not mean a head does nothing, only that the rest of the model can
             cover for it, one head at a time. Many heads of trained Transformers can be removed this way
             with little loss<Cite id="michel2019" />.
@@ -480,11 +556,20 @@ export default function Attention() {
           </p>
           <AttentionMap maps={data.maps} heads={data.patterns.heads} />
           <p>
-            The explorer shows single heads on two short sentences. Try block 1 (any head), then block 4,
-            heads 5 and 6, then block 5, heads 1 and 2. In the English sentence the model goes on to
-            predict “{data.maps[0].next.piece.trim()}” with probability {data.maps[0].next.p.toFixed(2)}, a word
-            it can only have taken from earlier in the sentence, and attention is the only route by which
-            it could have got there.
+            The explorer shows single heads on two short sentences. Try any head of block 1, then
+            head {previous.head} of block {previous.layer} (the one that looks most at the token before), then
+            head {sinks[0].head} of block {sinks[0].layer}. In the English sentence the model goes on to
+            predict “{data.maps[0].next.piece.trim()}” with probability {data.maps[0].next.p.toFixed(2)}.
+            {data.maps[0].without_context && (
+              <>
+                {' '}That word is not taken from the first sentence alone. Given
+                only “{data.maps[0].without_context.text}”, the model gives it {data.maps[0].without_context.p_of_same_token.toFixed(2)}
+                {data.maps[0].without_context.top_piece === data.maps[0].next.piece ? ', already its first choice' : ''}.
+                What the first sentence adds is the rise
+                from {data.maps[0].without_context.p_of_same_token.toFixed(2)} to {data.maps[0].next.p.toFixed(2)}, and
+                attention is the only route by which anything in it could have reached the last position.
+              </>
+            )}
           </p>
         </>
       )}
@@ -526,7 +611,7 @@ export default function Attention() {
         notes={[
           { at: 'xk = torch.cat([past_key_value[0], xk], dim=1)', text: 'The new position’s key is appended to the stored ones. Stored keys were rotated to their positions when they were first computed, so they are ready to use.' },
           { at: 'past_kv = (xk, xv) if use_cache else None', text: 'What is kept for the next step: keys and values for 4 heads, before they are repeated for the 8 query heads. Sharing halves the cache.' },
-          { at: 'if self.flash and (seq_len > 1)', text: 'The fused routine is used only when there is no cache. A cached step takes the written-out path, where the mask covers just the new rows.' },
+          { at: 'if self.flash and (seq_len > 1)', text: 'The fused routine runs only when more than one position comes in, nothing is cached yet and no position is masked as padding. With the cache on, that is the first step, which takes the whole prompt. Every later step feeds one token and takes the written-out path, where the causal mask is added to the columns of the new positions only.' },
           { at: 'start_pos = past_key_values[0][0].shape[1]', text: 'How many positions are already cached, read off the length of the first stored tensor.' },
           { at: 'position_embeddings = (self.freqs_cos[start_pos', text: 'New tokens get the rotation rows of their true positions, not rows 0, 1, 2.' },
           { at: 'outputs = self.forward(input_ids[:, past_len:]', text: 'Only tokens not yet in the cache are fed in: the whole prompt on the first step, one token on every later step.' },
@@ -551,8 +636,9 @@ export default function Attention() {
               </table>
             </div>
             <p>
-              The two runs agree to rounding error, although they do not even share code: the uncached run
-              uses the fused routine and the cached one the written-out path. The price of the cache is
+              The two runs agree to rounding error, although after the first step they do not share code:
+              the uncached run uses the fused routine every time, and the cached run uses it once, for the
+              prompt, and the written-out path for every token after. The price of the cache is
               memory, {n(d.shapes.cache_numbers_per_token)} numbers for every token of context. At the
               longest position the table allows, {n(d.rope.table_positions)}, that would
               be {(d.shapes.cache_numbers_per_token * d.rope.table_positions * 4 / 1e6).toFixed(0)} MB in 32-bit
@@ -568,11 +654,13 @@ export default function Attention() {
         A score that depends only on distance suggests a model that works at any length. Two things stand
         in the way. The model has only ever seen distances shorter than its training window, so the slow
         pairs have only ever been in the first small part of their turn. And although no token is told its
-        absolute position, every token can work it out: the first position is always the start marker, and
-        the angle between a token and that marker is the token’s position.
+        absolute position, nothing stops a model from working out how far a token is from the beginning
+        of the text: the first position always holds the start marker, attention can find it, and the
+        rotation between the two encodes the distance. A model can therefore learn habits tied to
+        particular positions.
       </p>
       <p>
-        The second point has a visible consequence, traceable to lesson 2. A training text longer than the
+        This one has, and the habit is traceable to lesson 2. A training text longer than the
         window is cut, and the end marker is written into the last place. So during training, the end
         marker follows one particular position far more often than any other.
       </p>
@@ -585,7 +673,7 @@ export default function Attention() {
           <>
             <Curves
               title="Probability that the end marker comes next, by position"
-              label={`Probability of the end marker by position: the released model peaks at position ${d.window_edge.models[0].peak_input_position}`}
+              label={`Probability of the end marker by position: for the released model it first passes one half at position ${d.window_edge.models[0].first_position_above_half}`}
               series={d.window_edge.models.map((m, i) => ({
                 name: `${m.weights} weights${m.rope_scaling ? ', stretch on' : ''}`,
                 values: m.curve,
@@ -594,16 +682,17 @@ export default function Attention() {
               xStart={d.window_edge.models[0].curve_from}
               xStep={1}
               xLabel="position"
+              mark={d.window_edge.models[0].first_position_above_half === null ? undefined : { x: d.window_edge.models[0].first_position_above_half, text: `position ${d.window_edge.models[0].first_position_above_half}` }}
               hint={`Average over ${d.window_edge.texts} texts of ${d.window_edge.tokens_each} tokens, none of which ends anywhere near these positions.`}
             />
             <div className="table-wrap">
-              <table className="data">
-                <thead><tr><th>Model</th><th>Position with the highest end-marker probability</th><th>Probability there</th><th>Average elsewhere</th></tr></thead>
+              <table className="data data--long">
+                <thead><tr><th>Model</th><th>First position where the end marker is more likely than not</th><th>Highest probability at any position</th><th>Average elsewhere</th></tr></thead>
                 <tbody>
                   {d.window_edge.models.map((m, i) => (
                     <tr key={i}>
                       <td>{m.weights} weights{m.rope_scaling ? ', stretch on (see below)' : ''}</td>
-                      <td>{m.peak_input_position}</td>
+                      <td>{m.first_position_above_half ?? 'none'}</td>
                       <td>{m.peak_probability.toFixed(2)}</td>
                       <td>{m.mean_probability_elsewhere.toFixed(3)}</td>
                     </tr>
@@ -612,49 +701,52 @@ export default function Attention() {
               </table>
             </div>
             <p>
-              In the middle of running text, around position {d.window_edge.models[0].peak_input_position}, the
-              released model is certain the text is about to end. Nothing in the text says so. The model has
+              In the middle of running text the released model becomes certain that the text is about to
+              end: the probability of the end marker is above one half at
+              positions {list(plateau(d.window_edge.models[0]))}. Nothing in the text says so. The model has
               learned where its training texts were cut. In a sample of {n(d.window_edge.texts_read)} pretraining
-              texts, {pct(d.window_edge.share_longer_than_default_window)} are longer than the default window
-              and would be cut by it.{' '}
+              texts cut at the default window, {pct(d.window_edge.share_with_end_marker_in_last_place, 1)} have
+              their end marker in the last place, and the next most common place
+              holds {pct(d.window_edge.largest_share_with_end_marker_elsewhere, 1)}.{' '}
               {laterPeaks(d.window_edge.models[0]).length > 0 && (
-                <>Past that point the model is at positions it never trained on, and weaker peaks follow at
-                positions {laterPeaks(d.window_edge.models[0]).join(' and ')}, which this lesson does not explain.</>
+                <>Past that point the model is at positions it never trained on, and {laterPeaks(d.window_edge.models[0]).length === 1 ? 'a weaker peak follows at position' : 'weaker peaks follow at positions'}{' '}
+                {list(laterPeaks(d.window_edge.models[0]))}, which this lesson does not explain.</>
               )}
             </p>
             <p>
               The position also says something about the released weights. With a window
               of <Tex>{'N'}</Tex> places the end marker of a cut text sits in place <Tex>{'N - 1'}</Tex>, counting
-              from 0, and is predicted from place <Tex>{'N - 2'}</Tex>. The peak is about three positions wide,
-              so the reading is not exact, but its top at {d.window_edge.models[0].peak_input_position} points to a
-              window of about {d.window_edge.models[0].peak_input_position + 2}, not today’s default
-              of {d.window_edge.default_window}.{' '}
+              from 0, and is predicted from place <Tex>{'N - 2'}</Tex>, the last place the loss grades. The two
+              places after it are never graded, so the first position at which the end marker becomes likely
+              is the one to read: <Tex>{'N - 2'}</Tex>. For the released model that
+              is {d.window_edge.models[0].first_position_above_half}, which points to a window
+              of {windowOf(d.window_edge.models[0])}, not today’s default of {d.window_edge.default_window}.{' '}
               {d.window_edge.models.some(m => m.weights !== 'released')
                 ? (() => {
                     const own = d.window_edge.models.find(m => m.weights !== 'released')!;
-                    return <>That reading makes a prediction that can be tested. A model trained with the default window should peak at or next to position {d.window_edge.default_window - 2}. The pretraining run made on this machine for lesson 7 used the default, and it peaks at position {own.peak_input_position} with probability {own.peak_probability.toFixed(2)}.</>;
+                    return <>That reading makes a prediction that can be tested. A model trained with the default window should cross one half at position {d.window_edge.default_window - 2}. The pretraining run made on this machine for lesson 7 used the default, and {own.first_position_above_half === null ? 'its end-marker probability never crosses one half, which this reading did not predict' : `it crosses at position ${own.first_position_above_half} and stays above through position ${Math.max(...plateau(own))}`}.</>;
                   })()
-                : <>That reading makes a prediction that can be tested: a model trained with the default window should peak at or next to position {d.window_edge.default_window - 2}. The row for such a model appears here once the pretraining run of lesson 7 has finished on this machine and the script is run again.</>}
+                : <>That reading makes a prediction that can be tested: a model trained with the default window should cross one half at position {d.window_edge.default_window - 2}. The row for such a model appears here once the pretraining run of lesson 7 has finished on this machine and the script is run again.</>}
             </p>
           </>
         )}
       </Experiment>
       <p>
         So what does the model do with a text several times longer than anything it was trained on? Natural
-        texts of that length are not in the training file, so the script builds a controlled one: a passage
-        of 100 tokens repeated 20 times after a single start marker. Every copy has identical content. Any
+        texts of that length are not in the training file, so the script builds a controlled one: a short
+        passage repeated many times after a single start marker. Every copy has identical content. Any
         change in the loss from one copy to the next is then an effect of what is in the context and how
         far away it is, not of the text getting harder.
       </p>
       {data ? (
         <Predict
           id="attention-copies"
-          question="On copy 1 the model has never seen the passage. On copy 20 it has seen it 19 times, but sits about 1,900 positions into the text. How does its loss on copy 20 compare with copy 1?"
+          question={`The passage has ${data.yarn.repeated_passage.passage_tokens} tokens and is repeated ${data.yarn.repeated_passage.copies} times. On copy 1 the model has never seen it. On copy ${data.yarn.repeated_passage.copies} it has seen it ${data.yarn.repeated_passage.copies - 1} times, but sits about ${n((data.yarn.repeated_passage.copies - 1) * data.yarn.repeated_passage.passage_tokens)} positions into the text. How does its loss on copy ${data.yarn.repeated_passage.copies} compare with copy 1?`}
           answer={{ kind: 'choice', options: ['Far lower: it can copy the answer from the context', 'About the same', 'Higher than on copy 1'], correct: 2 }}
           after={
             <Curves
               title="Loss on each copy of a repeated passage"
-              label="Loss per copy of a passage repeated twenty times, with and without the stretch"
+              label="Loss on each copy of a repeated passage, with and without the stretch"
               series={[
                 { name: 'as trained', values: data.yarn.repeated_passage.loss_off, tone: 'hot' },
                 { name: 'with the stretch switched on', values: data.yarn.repeated_passage.loss_on, tone: 'blue' },
@@ -662,7 +754,7 @@ export default function Attention() {
               xStart={1}
               xStep={1}
               xLabel="copy"
-              mark={{ x: (data.window_edge.models[0].peak_input_position + 2) / data.yarn.repeated_passage.passage_tokens + 0.5, text: 'training texts ended here' }}
+              mark={{ x: windowOf(data.window_edge.models[0]) / data.yarn.repeated_passage.passage_tokens + 0.5, text: 'training texts ended here' }}
               hint={`Average over ${data.yarn.repeated_passage.passages} passages of ${data.yarn.repeated_passage.passage_tokens} tokens. Each point is the mean loss over one copy.`}
             />
           }
@@ -671,10 +763,12 @@ export default function Attention() {
             Higher: {data.yarn.repeated_passage.loss_off[data.yarn.repeated_passage.copies - 1].toFixed(2)} against{' '}
             {data.yarn.repeated_passage.loss_off[0].toFixed(2)}. The first copies go as hoped. The loss falls
             to {data.yarn.repeated_passage.loss_off[1].toFixed(2)} on copy 2 and {data.yarn.repeated_passage.loss_off[2].toFixed(2)} on
-            copy 3, so the model does read the earlier copies. Copy 4 contains the position where training
-            texts ended, and the certainty about an end marker costs it dearly there. After that the loss
-            climbs steadily, until the model with the answer in its context nineteen times over does worse
-            than it did with no context at all.
+            copy 3, so the model does read the earlier copies.
+            Copy {Math.ceil(windowOf(data.window_edge.models[0]) / data.yarn.repeated_passage.passage_tokens)} contains
+            the position where training texts ended, and the certainty about an end marker costs it dearly
+            there. After that the loss climbs steadily, until the model with the answer in its
+            context {data.yarn.repeated_passage.copies - 1} times over does worse than it did with no context at
+            all.
           </p>
         </Predict>
       ) : <NeedsResult command={RUN} />}
@@ -702,12 +796,14 @@ export default function Attention() {
       />
       {data && <StretchBars ratio={data.yarn.frequency_ratio} wavelength={data.rope.wavelength} />}
       <p>
-        The reasoning of the method runs as follows. The fast pairs encode the order of nearby tokens.
+        The argument for the method runs as follows. The fast pairs encode the order of nearby tokens.
         They turned many times within the training window, the model has seen every angle they can take,
         and slowing them would blur neighbours together, so they are left alone. The slow pairs never
-        completed a turn in training. At 2,000 tokens they reach angles the model has never met, but
-        slowed 16 times they show the angle they used to show at 125 tokens, which it has. Distance is
-        compressed for exactly the pairs that would otherwise be out of range.
+        completed a turn in training. Far past the window they reach angles the model has never met, but
+        slowed {data ? data.yarn.settings.factor : 16} times they stay in the range it has seen: at 2,000 tokens such a pair shows
+        the angle it used to show at {data ? n(2000 / data.yarn.settings.factor) : 125}. The pairs in between are slowed by an
+        amount that rises from one group to the other. The two experiments below test this argument on the
+        released model, first the flag as a whole and then one group of pairs at a time.
       </p>
       <Experiment<AttentionResult>
         command={RUN}
@@ -736,24 +832,131 @@ export default function Attention() {
                 </table>
               </div>
               <p>
-                With the stretch on, the loss keeps falling past the old edge, reaches {Math.min(...r.loss_on).toFixed(2)},
-                and is still at {r.loss_on[r.copies - 1].toFixed(2)} on copy {r.copies}, where the unmodified model is
-                at {r.loss_off[r.copies - 1].toFixed(2)}. The spike at the window edge is gone as well, as the first
-                figure of this section showed: the cue for “the text ends here” was carried by pairs that
-                the stretch slows, and they no longer reach the angle that meant it. The cost is the last row. On ordinary short
-                text the stretched model is slightly worse, because {d.rope.pairs - d.yarn.pairs_unchanged} of
-                its {d.rope.pairs} pairs now turn at speeds it was not trained with.
+                With the stretch on, the loss keeps falling past the old edge and
+                reaches {Math.min(...r.loss_on).toFixed(2)} on copy {r.loss_on.indexOf(Math.min(...r.loss_on)) + 1}. Then it
+                rises again: on copy {r.copies} it is {r.loss_on[r.copies - 1].toFixed(2)},{' '}
+                {(r.loss_on[r.copies - 1] / Math.min(...r.loss_on)).toFixed(1)} times its lowest value, where the
+                unmodified model is at {r.loss_off[r.copies - 1].toFixed(2)}. The stretch postpones the decline and
+                does not remove it. The spike at the window edge is gone as well, as the first figure of this
+                section showed. The cost is the last row: on ordinary short text the stretched model is
+                slightly worse.
+              </p>
+            </>
+          );
+        }}
+      </Experiment>
+      <p>
+        The argument made claims about groups of pairs, and those can be tested one group at a time. The
+        rotation speeds are not weights. They can be changed on a trained model without touching anything
+        it has learned.
+      </p>
+      <Experiment<AttentionResult>
+        command={RUN}
+        result="attention.json"
+        what="The script changes the rotation of some pairs of the released model and leaves the rest alone, in several ways, and repeats the measurements of this section each time. No weight is changed."
+      >
+        {d => {
+          const r = d.yarn.repeated_passage;
+          const t = (key: string) => d.yarn.pair_tests.find(p => p.key === key)!;
+          const edgeCopy = Math.ceil(windowOf(d.window_edge.models[0]) / r.passage_tokens);
+          const copy = (p: PairTest, c: number) => (p.key === 'as_trained' ? r.loss_off : p.loss_per_copy)?.[c - 1];
+          const shown = (v: number | undefined) => (v === undefined ? 'not run' : v.toFixed(2));
+          const slowed = 1 - d.yarn.pair_test_settings.speed_when_slowed;
+          const still = d.rope.pairs - d.rope.pairs_turning_fully_in_pretraining_window;
+          const ramp = d.rope.pairs - d.yarn.pairs_unchanged - d.yarn.pairs_fully_stretched;
+          const edgeAt = t('as_trained').end_marker_first_position_above_half;
+          return (
+            <>
+              <div className="table-wrap">
+                <table className="data data--long">
+                  <thead>
+                    <tr>
+                      <th>Change to the rotation</th><th>Loss inside the training window</th><th>Loss on ordinary text</th>
+                      <th>End marker likely from position</th><th>Loss on copy {edgeCopy}</th><th>Loss on copy {r.copies}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {d.yarn.pair_tests.map(p => (
+                      <tr key={p.key}>
+                        <td>{p.change}</td>
+                        <td>{p.loss_inside_window.toFixed(3)}</td>
+                        <td>{p.ordinary_text_loss.toFixed(3)}</td>
+                        <td>{p.end_marker_first_position_above_half ?? 'none'}</td>
+                        <td>{shown(copy(p, edgeCopy))}</td>
+                        <td>{shown(copy(p, r.copies))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                Rows 2 to 4 ask which pairs the model uses inside its window. Stopping
+                the {d.yarn.pairs_fully_stretched} slowest pairs altogether, so that they carry no position at all,
+                moves the loss there from {t('as_trained').loss_inside_window.toFixed(3)} to {t('slow_pairs_still').loss_inside_window.toFixed(3)}.
+                Stopping all {still} pairs that never complete a turn in the window
+                costs {(t('pairs_without_full_turn_still').loss_inside_window - t('as_trained').loss_inside_window).toFixed(2)}, and
+                stopping the {d.rope.pairs_turning_fully_in_pretraining_window} fastest wrecks the model
+                ({t('fast_pairs_still').loss_inside_window.toFixed(2)}). So inside its window this model reads position
+                from its faster pairs, and more than half of the {d.rope.pairs} carry almost nothing that
+                the loss can see. That is the price of the base. With a base
+                of {n(d.rope.base)} the slowest pair needs {sig(d.rope.wavelength[d.rope.pairs - 1])} tokens for one turn, a
+                range laid out for contexts far longer than this model’s, and at a window
+                of {d.rope.pretraining_window} most of it goes unused.
               </p>
               <p>
-                Three details of this implementation are worth knowing before relying on it.
+                Rows 5 to 7 are about the cue for the end of the window. Moving the whole table on
+                by {n(d.yarn.pair_test_settings.table_moved_by)} positions changes nothing, as it should: only
+                differences of angle reach the scores. Slowing every pair by {pct(slowed)} moves the first
+                position from {edgeAt} to {t('all_slowed_5_percent').end_marker_first_position_above_half}, which is the
+                same distance on a slower clock
+                ({edgeAt} ÷ {d.yarn.pair_test_settings.speed_when_slowed} ≈ {edgeAt === null ? '' : (edgeAt / d.yarn.pair_test_settings.speed_when_slowed).toFixed(0)}).
+                So the cue is a distance. The beginning of the text is the one fixed point in every text and
+                the natural thing for it to be measured from, though the script does not test that. Slowing only
+                the {d.yarn.pairs_unchanged} fastest pairs moves the cue just as far. Its place is read from the
+                fastest pairs, whose angles repeat every {sig(d.rope.wavelength[0])} to {sig(d.rope.wavelength[d.yarn.pairs_unchanged - 1])} tokens,
+                and not from the slow pairs that could tell far positions apart on their own.
+              </p>
+              <p>
+                The last three rows take the stretch apart. Its cost on ordinary text comes from
+                the {ramp} partly slowed pairs: changing those alone gives {t('stretch_ramp_only').ordinary_text_loss.toFixed(3)},
+                the whole stretch {t('stretch').ordinary_text_loss.toFixed(3)}, and the fully slowed pairs
+                alone {t('stretch_full_only').ordinary_text_loss.toFixed(3)}. The low loss on copy {edgeCopy} comes from the
+                same {ramp} pairs, and so does the disappearance of the end-of-window cue: the fastest pairs fix
+                its exact place, but they are not enough to produce it once these pairs are changed. Far past the
+                window both groups contribute: on copy {r.copies} the loss
+                is {shown(copy(t('as_trained'), r.copies))} as trained, {shown(copy(t('stretch_ramp_only'), r.copies))} with
+                only the partly slowed pairs changed, {shown(copy(t('stretch_full_only'), r.copies))} with only the fully
+                slowed ones and {shown(copy(t('stretch'), r.copies))} with both.
+              </p>
+              <p>
+                So the argument for the method holds here only in part. The slow pairs do cause harm far past
+                the window, and slowing them removes it. But slowing them {d.yarn.settings.factor} times is no
+                better than stopping them ({shown(copy(t('stretch_full_only'), r.copies))} against{' '}
+                {shown(copy(t('slow_pairs_still'), r.copies))} on copy {r.copies}): the model was not using what they
+                encode, so there was no distance information to preserve. And the largest effects of the flag,
+                good and bad, come from the partly slowed pairs, which the model does rely on inside its
+                window (the difference between rows 2 and 3 is made up of such pairs). Why changing their
+                speed helps on a repeated passage, this lesson does not establish.
+              </p>
+              <p>
+                Some details of this implementation are worth knowing before relying on it.
                 Of the {d.rope.pairs} pairs, {d.yarn.pairs_unchanged} keep their speed, {d.yarn.pairs_fully_stretched} are
                 slowed the full {d.yarn.settings.factor} times and the rest lie on the ramp, with the boundaries
                 worked out for a training length of {n(d.yarn.settings.original_max_position_embeddings)} tokens,
-                several times this model’s real one. The paper also sharpens the softmax a little at long
-                lengths; here that multiplier, <code>attention_factor</code>, is left at {d.yarn.settings.attention_factor.toFixed(1)}.
-                And the paper pairs the method with a short fine-tune at the longer length, where this
-                repository applies it at inference only. The measurement above is therefore one test on one
-                kind of text, not a claim that the flag makes this model good at long documents.
+                several times this model’s real one. The ramp here is a straight line in the index of the pair,
+                where the paper’s is a straight line in the number of turns a pair completes. The paper also
+                multiplies the scores by a factor that grows with the stretch
+                (by its rule, {((0.1 * Math.log(d.yarn.settings.factor) + 1) ** 2).toFixed(2)} for a stretch
+                of {d.yarn.settings.factor}); here that multiplier, <code>attention_factor</code>, is left
+                at {d.yarn.settings.attention_factor.toFixed(1)}. The paper reports the method both with a short
+                fine-tune at the longer length and without any, and for use without fine-tuning it proposes
+                a stretch that is recomputed as the input grows. This repository applies one fixed stretch to
+                every input, the option of which the paper warns that “the model may experience a performance
+                discount at a length less than <Tex>{'L'}</Tex>”<Cite id="peng2024" />, which is the cost on
+                ordinary text measured above. Last, the flag’s help text in <code>eval_llm.py</code> and the API
+                server describes a stretch of 4 times, and the configured factor
+                is {d.yarn.settings.factor}. The measurements above are tests on one model and one kind of
+                text, not a claim that the flag makes this model good at long documents.
               </p>
             </>
           );
@@ -780,9 +983,11 @@ export default function Attention() {
       </Check>
       <Check question="A head puts 80% of its attention on the start marker. What does it add to the stream?">
         <p>
-          Mostly a constant. The start marker’s value is the same vector in every text, so 80% of the
-          head’s output is that vector times a number, and only the remaining 20% carries anything read
-          from the text. Varying the share is a way of turning the head’s real contribution up or down.
+          Less than the weights suggest. The start marker’s value is the same vector in every text, but
+          what a position contributes is its weight times its value, and in the heads measured above that
+          value is much shorter than the values of other positions. Most of what such a head writes is
+          still what it read from the text, scaled down by the weight that went to the start marker. A
+          weight says where a head looked. Weight times value says what it wrote.
         </p>
       </Check>
       <Check question="Sharing keys and values between heads saves two things. What does it not save?">
@@ -795,10 +1000,10 @@ export default function Attention() {
       <Check question="RoPE scores depend only on distance. Why does the model still fail past its training length?">
         <p>
           Depending only on distance is not the same as working at every distance. The model has only seen
-          distances inside its window, so beyond it the slow pairs reach angles that never occurred in
-          training. And absolute position is not hidden: the distance to the start marker is the position,
-          and the model has learned position-specific habits from it, including where training texts were
-          cut.
+          distances inside its window, and beyond it the slow pairs reach angles that never occurred in
+          training: stopping those pairs made the far copies of the repeated passage easier. And position
+          is not hidden. A distance from the beginning of the text can be read from the rotation, and the
+          model has learned habits tied to it, including where its training texts were cut.
         </p>
       </Check>
 
@@ -824,9 +1029,9 @@ export default function Attention() {
             title: 'Position',
             items: [
               { id: 'shaw2018', why: 'The first widely used relative scheme: let the score depend on the distance between two tokens.' },
-              { id: 'su2021', why: 'RoPE. Section 3.2 derives the rotation from the requirement that the dot product depend on distance alone.' },
+              { id: 'su2021', why: 'RoPE. Section 3.1 states the requirement that the dot product depend on the two contents and the distance alone, Section 3.2 gives the rotation that meets it, and Section 3.4.1 derives it.' },
               { id: 'haviv2022', why: 'Shows that a causal model with no position signal still learns where it is, which is worth remembering whenever a scheme is called purely relative.' },
-              { id: 'peng2024', why: 'YaRN. Explains why slow and fast rotation pairs should be treated differently when the context is extended.' },
+              { id: 'peng2024', why: 'YaRN. Argues that slow and fast rotation pairs should be treated differently when the context is extended, and describes both a fixed stretch and one that follows the length of the input.' },
             ],
           },
           {

@@ -67,11 +67,11 @@
 .curves__tick { fill: var(--soft); font: 400 11px/1 var(--font-mono); }
 .curves__mark { stroke: rgb(255 255 255 / 0.55); stroke-width: 1; stroke-dasharray: 4 4; }
 .curves__s path { fill: none; stroke-width: 2; stroke-linejoin: round; }
-.curves__s--blue path { stroke: var(--blue); }
+.curves__s--blue path { stroke: var(--blue); stroke-dasharray: 9 3; }
 .curves__s--blue circle, .curves__swatch--blue { fill: var(--blue); background: var(--blue); }
 .curves__s--hot path { stroke: var(--hot); }
 .curves__s--hot circle, .curves__swatch--hot { fill: var(--hot); background: var(--hot); }
-.curves__s--plain path { stroke: #c9ced4; stroke-dasharray: 5 4; }
+.curves__s--plain path { stroke: #c9ced4; stroke-dasharray: 2 4; }
 .curves__s--plain circle, .curves__swatch--plain { fill: #c9ced4; background: #c9ced4; }
 
 .stretch { display: flex; align-items: flex-end; gap: 2px; block-size: 120px; border-bottom: 1px solid var(--rule); }

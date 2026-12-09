@@ -131,6 +131,8 @@ table.data { width: 100%; border-collapse: collapse; font: 400 0.9375rem/1.5 var
 table.data th, table.data td { padding: 8px 12px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
 table.data th:first-child, table.data td:first-child { text-align: left; }
 table.data--text th, table.data--text td { text-align: left; white-space: normal; }
+table.data--long th, table.data--long td:first-child { white-space: normal; }
+table.data--long td:first-child { min-inline-size: 13rem; }
 table.data th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
 .barcell { display: grid; grid-template-columns: 56px 1fr; gap: 10px; align-items: center; min-width: 190px; }
 .barcell i { display: block; height: 8px; border-radius: 4px; background: var(--ink); }

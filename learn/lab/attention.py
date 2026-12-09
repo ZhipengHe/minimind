@@ -15,6 +15,8 @@ the module's output before using it.
 import json
 import math
 import sys
+from collections import Counter
+from contextlib import contextmanager
 from itertools import islice
 from pathlib import Path
 
@@ -39,7 +41,7 @@ LONG_TEXTS, LONG_TOKENS = 16, 600  # texts that run well past the pretraining wi
 LOCAL_RUN = REPO / "out" / "runs" / "local_pretrain" / "run.json"  # written when this machine's run has ended
 
 MAP_PROMPTS = [
-    {"label": "English", "text": "The cat sat on the mat. The dog sat on the", "gloss": None},
+    {"label": "English", "text": "The cat sat on the mat. The dog sat on the", "gloss": None, "without_context": "The dog sat on the"},
     {"label": "Chinese", "text": "太阳从东方升起，从西方落下。月亮绕着地球转。",
      "gloss": "The sun rises in the east and sets in the west. The moon goes around the Earth."},
 ]
@@ -69,6 +71,31 @@ def rotate(vec, cos, sin, position):
     """One vector of one head, rotated to a position with the repository's function."""
     v = vec.view(1, 1, 1, -1)
     return apply_rotary_pos_emb(v, v, cos[position:position + 1], sin[position:position + 1])[0].view(-1)
+
+
+def rotate_exact(vec, frequencies, position):
+    """The same rotation with the angle worked out in 64 bits before it is rounded to 32."""
+    angles = (position * frequencies.double())[None]
+    cos, sin = torch.cat([angles.cos(), angles.cos()], -1).float(), torch.cat([angles.sin(), angles.sin()], -1).float()
+    v = vec.view(1, 1, 1, -1)
+    return apply_rotary_pos_emb(v, v, cos, sin)[0].view(-1)
+
+
+def rotation_table(frequencies, positions, offset=0):
+    """A table of cosines and sines built the way the repository builds its own, from any speeds."""
+    angles = torch.outer(torch.arange(offset, offset + positions), frequencies.float()).float()
+    return torch.cat([angles.cos(), angles.cos()], -1), torch.cat([angles.sin(), angles.sin()], -1)
+
+
+@contextmanager
+def rotating_with(model, cos, sin):
+    """Run the model with another rotation table, then put its own back."""
+    own = model.model.freqs_cos, model.model.freqs_sin
+    model.model.freqs_cos, model.model.freqs_sin = cos, sin
+    try:
+        yield
+    finally:
+        model.model.freqs_cos, model.model.freqs_sin = own
 
 
 def pair_frequencies(cos, sin):
@@ -113,7 +140,7 @@ def main():
     formula = cfg.rope_theta ** (-torch.arange(half).double() * 2 / head_dim)
     wavelength = 2 * math.pi / freq
     g = torch.Generator().manual_seed(0)
-    norm_change, near, far = 0.0, 0.0, 0.0
+    norm_change, near, far, near_exact, far_exact = 0.0, 0.0, 0.0, 0.0, 0.0
     for _ in range(500):
         q, k = torch.randn(head_dim, generator=g), torch.randn(head_dim, generator=g)
         m, n = (int(v) for v in torch.randint(0, 500, (2,), generator=g))
@@ -122,6 +149,10 @@ def main():
         norm_change = max(norm_change, abs(rotate(q, cos, sin, m).norm().item() - q.norm().item()))
         near = max(near, abs((rotate(q, cos, sin, m + s) @ rotate(k, cos, sin, n + s) / math.sqrt(head_dim) - base).item()))
         far = max(far, abs((rotate(q, cos, sin, m + 30000) @ rotate(k, cos, sin, n + 30000) / math.sqrt(head_dim) - base).item()))
+        exact = lambda vec, pos: rotate_exact(vec, formula, pos)  # noqa: E731
+        base_exact = exact(q, m) @ exact(k, n) / math.sqrt(head_dim)
+        near_exact = max(near_exact, abs((exact(q, m + s) @ exact(k, n + s) / math.sqrt(head_dim) - base_exact).item()))
+        far_exact = max(far_exact, abs((exact(q, m + 30000) @ exact(k, n + 30000) / math.sqrt(head_dim) - base_exact).item()))
     rope = {
         "base": cfg.rope_theta, "pairs": half, "table_positions": cos.shape[0],
         "frequency": [float(f) for f in freq], "wavelength": [float(w) for w in wavelength],
@@ -130,16 +161,19 @@ def main():
         "pairs_turning_fully_in_pretraining_window": int((wavelength <= PRETRAINING_WINDOW).sum()),
         "pairs_turning_fully_in_fine_tuning_window": int((wavelength <= FINE_TUNING_WINDOW).sum()),
         "pairs_turning_fully_in_table": int((wavelength <= cos.shape[0]).sum()),
-        "checks": {"trials": 500, "length_change": norm_change, "score_change_shift_up_to_1500": near, "score_change_shift_30000": far},
+        "checks": {"trials": 500, "length_change": norm_change, "score_change_shift_up_to_1500": near, "score_change_shift_30000": far,
+                   "max_shift_small": 1500, "shift_large": 30000,
+                   "score_change_shift_up_to_1500_exact_angles": near_exact, "score_change_shift_30000_exact_angles": far_exact},
     }
 
     # ---- real text ---------------------------------------------------------------------
-    batch, long_texts, read, longer_than_window = [], [], 0, 0
+    batch, long_texts, read, longer_than_window, end_marker_at = [], [], 0, 0, Counter()
     with open(DATA, encoding="utf-8") as f:
         for line in islice(f, 5000):
             ids = tok(json.loads(line)["text"], add_special_tokens=False).input_ids
             read += 1
             longer_than_window += len(ids) > PRETRAINING_WINDOW - 2  # two places go to the markers
+            end_marker_at[min(len(ids), PRETRAINING_WINDOW - 2) + 1] += 1  # its index in the training row
             if len(ids) >= TOKENS - 1 and len(batch) < TEXTS:
                 batch.append([tok.bos_token_id] + ids[:TOKENS - 1])
             if len(ids) >= LONG_TOKENS - 1 and len(long_texts) < LONG_TEXTS:
@@ -172,7 +206,7 @@ def main():
             "entropy_bits": ent[:, rows].mean().item(),
         }
 
-    head_rows, qk_layers, recompute_error, weights_by_layer = [], [], 0.0, []
+    head_rows, qk_layers, recompute_error, weights_by_layer, values_by_layer = [], [], 0.0, [], []
     for i, layer in enumerate(layers):
         attn = layer.self_attn
         x, pos = captured[("in", i)]
@@ -182,8 +216,11 @@ def main():
             out = attn.o_proj((w @ v).transpose(1, 2).reshape(x.size(0), t, -1))
             raw_q = attn.q_proj(x).view(x.size(0), t, heads, head_dim)
             raw_k = attn.k_proj(x).view(x.size(0), t, kv_heads, head_dim)
+            unit_q, unit_k = apply_rotary_pos_emb(attn.q_norm.norm(raw_q.float()), attn.k_norm.norm(raw_k.float()), *pos)
+            unit = (unit_q.transpose(1, 2) @ repeat_kv(unit_k, attn.n_rep).transpose(1, 2).transpose(-2, -1)) / math.sqrt(head_dim)
         recompute_error = max(recompute_error, (out - captured[("out", i)]).abs().max().item())
         weights_by_layer.append(w)
+        values_by_layer.append(v)
         seen = torch.tril(torch.ones(t, t, dtype=torch.bool))
         valid = scores[:, :, seen]
         qk_layers.append({
@@ -191,23 +228,44 @@ def main():
             "query_gain_mean": attn.q_norm.weight.abs().mean().item(), "key_gain_mean": attn.k_norm.weight.abs().mean().item(),
             "query_gain_max": attn.q_norm.weight.abs().max().item(), "key_gain_max": attn.k_norm.weight.abs().max().item(),
             "score_std": valid.std().item(), "score_max": valid.max().item(), "score_min": valid.min().item(),
+            "score_std_with_unit_gains": unit[:, :, seen].std().item(), "score_max_with_unit_gains": unit[:, :, seen].max().item(),
             "raw_query_rms": raw_q.pow(2).mean().sqrt().item(), "raw_key_rms": raw_k.pow(2).mean().sqrt().item(),
             "largest_weight_mean": w[:, :, rows].max(-1).values.mean().item(),
         })
         for h in range(heads):
-            head_rows.append({"layer": i + 1, "head": h + 1, **describe(w[:, h])})
+            # What the head writes, split into the part read from the start marker and the rest.
+            through = attn.o_proj.weight[:, h * head_dim:(h + 1) * head_dim].T
+            with torch.no_grad():
+                written = (w[:, h] @ v[:, h]) @ through
+                from_start = (w[:, h, :, :1] * v[:, h, :1]) @ through
+                value_length = (v[:, h] @ through).norm(dim=-1)
+            head_rows.append({
+                "layer": i + 1, "head": h + 1, **describe(w[:, h]),
+                "start_value_length": value_length[:, 0].mean().item(), "other_value_length": value_length[:, 1:].mean().item(),
+                "start_part_share_of_output": (from_start[:, 1:].pow(2).sum() / written[:, 1:].pow(2).sum()).item(),
+            })
 
-    # Removing one head at a time: zero its slice of the vector that goes into the output projection.
+    # Removing one head at a time, four ways. Each rewrites the head's slice of the vector that goes
+    # into the output projection: to zero, to its average over the texts at each position, to itself
+    # without the part read from the start marker, and to that part alone.
     for row in head_rows:
         i, h = row["layer"] - 1, row["head"] - 1
-
-        def silence(mod, args, h=h):
-            x = args[0].clone()
-            x[..., h * head_dim:(h + 1) * head_dim] = 0
-            return (x,)
-        hook = layers[i].self_attn.o_proj.register_forward_pre_hook(silence)
-        row["loss_increase_when_removed"] = loss_per_position(model, ids).mean().item() - base_loss
-        hook.remove()
+        mixed = weights_by_layer[i][:, h] @ values_by_layer[i][:, h]
+        from_start = weights_by_layer[i][:, h, :, :1] * values_by_layer[i][:, h, :1]
+        replacements = {
+            "loss_increase_when_removed": torch.zeros_like(mixed),
+            "loss_increase_when_averaged": mixed.mean(0, keepdim=True).expand_as(mixed),
+            "loss_increase_without_start_part": mixed - from_start,
+            "loss_increase_without_text_part": from_start,
+        }
+        for name, replacement in replacements.items():
+            def rewrite(mod, args, h=h, replacement=replacement):
+                x = args[0].clone()
+                x[..., h * head_dim:(h + 1) * head_dim] = replacement
+                return (x,)
+            hook = layers[i].self_attn.o_proj.register_forward_pre_hook(rewrite)
+            row[name] = loss_per_position(model, ids).mean().item() - base_loss
+            hook.remove()
 
     # Do two query heads that read the same keys and values attend alike?
     # Compared on rows after the start marker, with the start-marker column left out.
@@ -258,6 +316,13 @@ def main():
             top = model(pid).logits[0, -1].softmax(-1).topk(1)
         for h in hooks:
             h.remove()
+        without = None
+        if p.get("without_context"):  # the same continuation with the earlier sentence taken away
+            short = torch.tensor([[tok.bos_token_id] + tok(p["without_context"], add_special_tokens=False).input_ids])
+            with torch.no_grad():
+                short_p = model(short).logits[0, -1].softmax(-1)
+            without = {"text": p["without_context"], "p_of_same_token": float(short_p[top.indices[0]]),
+                       "top_piece": piece(int(short_p.argmax())), "top_p": float(short_p.max())}
         grid = []
         for i, layer in enumerate(layers):
             with torch.no_grad():
@@ -267,6 +332,7 @@ def main():
             "label": p["label"], "text": p["text"], "gloss": p["gloss"],
             "tokens": ["start marker"] + [piece(i) for i in pid[0, 1:].tolist()],
             "next": {"piece": piece(int(top.indices[0])), "p": float(top.values[0])},
+            "without_context": without,
             "weights": grid,  # [layer][head][query position][key position up to the query]
         })
 
@@ -311,7 +377,63 @@ def main():
             losses = loss_per_position(m, rep)[0]
             per_copy[name] += losses.view(copies, passage_tokens).mean(-1) / passages
             per_bucket[name] += losses.view(-1, bucket).mean(-1) / passages
+    base_freqs = 1.0 / (cfg.rope_theta ** (torch.arange(0, head_dim, 2)[:half].float() / head_dim))
+    own_cos, own_sin = rotation_table(base_freqs, cos.shape[0])
+    assert torch.allclose(own_cos, cos) and torch.allclose(own_sin, sin)
+    turns_in_window = wavelength <= PRETRAINING_WINDOW
+    untouched, fully = ratio > 1 - 1e-6, ratio < 1 / factor + 1e-6
+    ramp_pairs = ~untouched & ~fully
+    one = torch.ones(half, dtype=torch.float64)
+    long_ids = torch.tensor(long_texts)
+    in_window = long_ids[:, :PRETRAINING_WINDOW - 1]  # every position here was trained on
+
+    def end_marker_curve(m):
+        with torch.no_grad():
+            return m(long_ids).logits.softmax(-1)[:, :, tok.eos_token_id].mean(0)
+
+    def first_above_half(p):
+        above = (p > 0.5).nonzero().flatten()
+        return int(above[0]) if len(above) else None
+
+    def copies_loss(m):
+        total = torch.zeros(copies)
+        for row in batch[:passages]:
+            rep_ids = torch.tensor([[tok.bos_token_id] + row[1:passage_tokens + 1] * copies])
+            total += loss_per_position(m, rep_ids)[0].view(copies, passage_tokens).mean(-1) / passages
+        return [float(v) for v in total]
+
+    # Changing the speed of some pairs and leaving the rest: which pairs does the model rely on,
+    # and which carry the cue for the end of the training window?
+    slower, moved = 0.95, 1000
+    variants = [
+        ("as_trained", "As trained", one, 0, False),
+        ("slow_pairs_still", f"The {int(fully.sum())} slowest pairs not rotated at all", torch.where(fully, 0.0, 1.0).double(), 0, True),
+        ("pairs_without_full_turn_still", f"The {int((~turns_in_window).sum())} pairs that never complete a turn in the window not rotated", torch.where(turns_in_window, 1.0, 0.0).double(), 0, False),
+        ("fast_pairs_still", f"The {int(turns_in_window.sum())} fastest pairs not rotated", torch.where(turns_in_window, 0.0, 1.0).double(), 0, False),
+        ("all_slowed_5_percent", f"Every pair slowed by {1 - slower:.0%}", one * slower, 0, False),
+        ("fastest_slowed_5_percent", f"Only the {int(untouched.sum())} fastest pairs slowed by {1 - slower:.0%}", torch.where(untouched, slower, 1.0).double(), 0, False),
+        ("table_shifted", f"The whole table moved on by {moved:,} positions", one, moved, False),
+        ("stretch_ramp_only", f"Only the {int(ramp_pairs.sum())} partly slowed pairs of the stretch", torch.where(ramp_pairs, ratio, one), 0, True),
+        ("stretch_full_only", f"Only the {int(fully.sum())} fully slowed pairs of the stretch", torch.where(fully, ratio, one), 0, True),
+        ("stretch", "The stretch as the flag applies it", ratio, 0, True),
+    ]
+    pair_tests = []
+    for key, name, speed, offset, with_copies in variants:
+        with rotating_with(model, *rotation_table(base_freqs.double() * speed, cos.shape[0], offset)):
+            curve = end_marker_curve(model)
+            pair_tests.append({
+                "key": key,
+                "change": name,
+                "loss_inside_window": loss_per_position(model, in_window).mean().item(),
+                "ordinary_text_loss": loss_per_position(model, ids).mean().item(),
+                "end_marker_first_position_above_half": first_above_half(curve),
+                "end_marker_highest_probability": float(curve[200:].max()),
+                "loss_per_copy": copies_loss(model) if with_copies else None,
+            })
+    assert abs(pair_tests[-1]["ordinary_text_loss"] - short_on) < 1e-3  # the hand-built stretch is the flag's
     yarn = {
+        "pair_tests": pair_tests,
+        "pair_test_settings": {"speed_when_slowed": slower, "table_moved_by": moved},
         "settings": scaled_cfg.rope_scaling,
         "frequency_ratio": [float(r) for r in ratio],
         "pairs_unchanged": int((ratio > 1 - 1e-6).sum()),
@@ -328,14 +450,12 @@ def main():
     # ---- does the model know where its training texts were cut? ------------------------
     # A text longer than the training window is cut and given an end marker in the last place,
     # so in training the end marker follows one particular position far more often than any other.
-    long_ids = torch.tensor(long_texts)
-
     def end_marker_by_position(m, weights_name, scaling):
-        with torch.no_grad():
-            p = m(long_ids).logits.softmax(-1)[:, :, tok.eos_token_id].mean(0)
+        p = end_marker_curve(m)
         peak = int(p.argmax())
         return {
             "weights": weights_name, "rope_scaling": scaling,
+            "first_position_above_half": first_above_half(p), "positions_above_half": [int(i) for i in (p > 0.5).nonzero().flatten()],
             "peak_input_position": peak, "peak_probability": float(p[peak]),
             "mean_probability_elsewhere": float((p.sum() - p[peak]) / (len(p) - 1)),
             "curve_from": 300, "curve": [round(float(v), 4) for v in p[300:400]],
@@ -347,6 +467,8 @@ def main():
     window_edge = {
         "texts": len(long_texts), "tokens_each": LONG_TOKENS, "default_window": PRETRAINING_WINDOW,
         "texts_read": read, "share_longer_than_default_window": longer_than_window / read,
+        "share_with_end_marker_in_last_place": end_marker_at[PRETRAINING_WINDOW - 1] / read,
+        "largest_share_with_end_marker_elsewhere": max(c for i, c in end_marker_at.items() if i != PRETRAINING_WINDOW - 1) / read,
         "models": edge_models,
     }
 
@@ -370,6 +492,17 @@ def main():
     print("ordinary", yarn["ordinary_text"])
     print("off", [round(v, 2) for v in yarn["repeated_passage"]["loss_off"]])
     print("on ", [round(v, 2) for v in yarn["repeated_passage"]["loss_on"]])
+    for p in pair_tests:
+        print("pairs", p["change"], round(p["loss_inside_window"], 3), round(p["ordinary_text_loss"], 3), p["end_marker_first_position_above_half"],
+              round(p["end_marker_highest_probability"], 2), [round(v, 2) for v in p["loss_per_copy"]] if p["loss_per_copy"] else "")
+    print("maps control", [m["without_context"] for m in maps])
+    print("exact angles", rope["checks"])
+    print("unit gains", [(l["layer"], round(l["score_std_with_unit_gains"], 2), round(l["score_max_with_unit_gains"], 1)) for l in qk_layers])
+    for r in sorted(head_rows, key=lambda r: -r["to_start_marker"])[:6]:
+        print("sink", r["layer"], r["head"], *(round(r[k], 3) for k in ("to_start_marker", "start_value_length", "other_value_length", "start_part_share_of_output",
+              "loss_increase_when_removed", "loss_increase_when_averaged", "loss_increase_without_start_part", "loss_increase_without_text_part")))
+    print("end marker place", window_edge["share_with_end_marker_in_last_place"], window_edge["largest_share_with_end_marker_elsewhere"],
+          [(m["weights"], m["first_position_above_half"], m["positions_above_half"][:8]) for m in edge_models])
     print("edge", window_edge["share_longer_than_default_window"], [(m["weights"], m["rope_scaling"], m["peak_input_position"], round(m["peak_probability"], 3), round(m["mean_probability_elsewhere"], 4)) for m in edge_models])
     print("off by 20", [round(v, 2) for v in yarn["repeated_passage"]["bucket_loss_off"][:40]])
     print("on by 20 ", [round(v, 2) for v in yarn["repeated_passage"]["bucket_loss_on"][:40]])
