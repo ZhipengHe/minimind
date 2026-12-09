@@ -8,6 +8,8 @@ hljs.registerLanguage('python', python);
 
 /** Result files the rendered lessons ask for, so the check script can confirm each one exists. */
 export const experimentFiles = new Set<string>();
+/** Checks of a result file that `pnpm check` runs. Each returns the problems it finds in the file. */
+export const resultChecks: { file: string; problems: (data: unknown) => string[] }[] = [];
 
 /** Per-browser memory for predictions and progress. The page works without it. */
 export function useStored<T>(key: string, initial: T): [T, (value: T) => void] {

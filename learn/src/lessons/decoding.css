@@ -33,6 +33,8 @@
   .bench__row { grid-template-columns: minmax(0, 1fr) 6.6rem 1.8rem; row-gap: 3px; }
   .bench__track { grid-column: 1 / -1; grid-row: 2; block-size: 10px; }
   .bench__now { inset-block: 2px !important; }
+  /* three long options do not fit one line on a phone: let the group wrap, and square its corners to suit */
+  .bench .unit__picks .lab__choice { flex-wrap: wrap; border-radius: 18px; }
 }
 
 /* sample replies, side by side with the setting that produced them */
@@ -42,3 +44,4 @@
 .replies__group p { margin: 0; font: 400 14px/1.55 var(--font-mono); overflow-wrap: anywhere; }
 .replies__group p + p { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .replies__cut { color: var(--muted); font-family: var(--font-text); font-size: 12.5px; white-space: nowrap; }
+.replies__english { color: var(--muted); font-family: var(--font-text); font-size: 12.5px; }

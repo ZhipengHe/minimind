@@ -41,17 +41,30 @@ PROMPT_LIMIT = 120     # prompt plus reply stays far inside the fine-tuning wind
 DISPLAY_PROMPTS = ["Why is the sky blue?", "Give me three tips for staying healthy."]
 DISPLAY_NEW = 60
 PENALTIES = [1.1, 1.2, 1.5]
+SEQUENCE = 4           # length of the token sequences counted as repeats
+TAIL_K = 200           # "the far tail" is everything beyond the 200 most probable tokens
+FILTER_CHECK_STEPS = 32
+FORCE_AT, FORCE_NEXT, FORCE_DRAWS = 32, 32, 4   # one forced token at position 32 of a reference reply, then 32 more tokens
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
 
 def repository_defaults():
-    """The three sets of sampling defaults in the repository, read from its source files."""
+    """The sampling defaults of the repository's callers of generate(), read from their source files.
+
+    The first three are the ones this lesson runs. The other two are listed on the page and not run.
+    """
     sig = inspect.signature(MiniMindForCausalLM.generate).parameters
     own = {k: sig[k].default for k in ("temperature", "top_p", "top_k", "repetition_penalty", "max_new_tokens")}
     chat = (REPO / "eval_llm.py").read_text(encoding="utf-8")
     server = (REPO / "scripts" / "serve_openai_api.py").read_text(encoding="utf-8")
+    tools = (REPO / "scripts" / "eval_toolcall.py").read_text(encoding="utf-8")
+    rollout = (REPO / "trainer" / "rollout_engine.py").read_text(encoding="utf-8")
     find = lambda pattern, text: float(re.search(pattern, text).group(1))  # noqa: E731
-    return own, [
+    others = [
+        {"where": "scripts/eval_toolcall.py", "temperature": find(r"--temperature', default=([\d.]+)", tools), "top_k": own["top_k"], "top_p": find(r"--top_p', default=([\d.]+)", tools)},
+        {"where": "trainer/rollout_engine.py", "temperature": find(r"temperature: float = ([\d.]+)\) -> RolloutResult", rollout), "top_k": own["top_k"], "top_p": own["top_p"]},
+    ]
+    return own, others, [
         {"where": "model.generate()", "temperature": own["temperature"], "top_k": own["top_k"], "top_p": own["top_p"]},
         {"where": "eval_llm.py", "temperature": find(r"--temperature', default=([\d.]+)", chat), "top_k": own["top_k"], "top_p": find(r"--top_p', default=([\d.]+)", chat)},
         {"where": "scripts/serve_openai_api.py", "temperature": find(r"temperature: float = Field\(default=([\d.]+)", server), "top_k": own["top_k"], "top_p": find(r"top_p: float = ([\d.]+)", server)},
@@ -78,13 +91,14 @@ def penalised(logits, seen, penalty):
     return logits
 
 
-def repeated_share(tokens, n=4):
+def repeated_share(tokens, n=SEQUENCE):
     """Share of the n-token sequences in a reply that already occurred earlier in the same reply."""
     grams = [tuple(tokens[i:i + n]) for i in range(len(tokens) - n + 1)]
     return 1 - len(set(grams)) / len(grams) if grams else None
 
 
-def overlap(a, b, n=4):
+def overlap(a, b, n=SEQUENCE):
+    """Of the distinct n-token sequences that occur in either reply, the share that occurs in both."""
     ga, gb = ({tuple(t[i:i + n]) for i in range(len(t) - n + 1)} for t in (a, b))
     return len(ga & gb) / len(ga | gb) if ga | gb else None
 
@@ -106,7 +120,7 @@ def main():
     model.load_state_dict({k: v.float() for k, v in torch.load(REPO / "out" / "full_sft_768.pth", map_location="cpu", weights_only=True).items()})
     model = model.eval().to(DEVICE)
     eos = tok.eos_token_id
-    own, default_sets = repository_defaults()
+    own, other_callers, default_sets = repository_defaults()
     first = default_sets[0]
 
     def chat_prompt(question):
@@ -140,9 +154,28 @@ def main():
         with torch.no_grad():
             return model(ids).logits[0, len(prompt) - 1:len(prompt) - 1 + len(reply)].float().cpu()
 
-    def loss_of(prompt, reply):
+    def measures(prompt, reply):
+        """Three averages over the positions of a reply, in nats per token.
+
+        loss: what the reply's own tokens cost under the model.
+        entropy: what a token drawn from the model's whole distribution would cost on average.
+        from_the_top: what a token drawn from the TAIL_K most probable would cost on average, still
+        scored by the whole distribution. The last two are properties of the contexts alone, so
+        their difference is the arithmetic of cutting the tail, with the text held fixed.
+        """
         window = reply[:WINDOW]
-        return F.cross_entropy(logits_for(prompt, window), torch.tensor(window)).item() if window else None
+        if not window:
+            return None
+        raw = logits_for(prompt, window)
+        log_p = raw.log_softmax(-1)
+        top = raw.topk(TAIL_K, dim=-1)
+        return {"loss": F.cross_entropy(raw, torch.tensor(window)).item(),
+                "entropy": -(log_p.exp() * log_p).sum(-1).mean().item(),
+                "from_the_top": -(top.values.softmax(-1) * log_p.gather(-1, top.indices)).sum(-1).mean().item()}
+
+    def loss_of(prompt, reply):
+        scored = measures(prompt, reply)
+        return scored["loss"] if scored else None
 
     def generate(prompt, seed, rows, **settings):
         torch.manual_seed(seed)
@@ -160,22 +193,30 @@ def main():
 
     def spy(probabilities, num_samples, **kw):
         seen_by_sampler["p"] = probabilities.detach().float().cpu()
+        seen_by_sampler.setdefault("steps", []).append(seen_by_sampler["p"])
         return real_multinomial(probabilities, num_samples, **kw)
-    filter_error = 0.0
+    # Every step of a short reply, not only the first: generate() works with the cache, and the
+    # script recomputes each step's scores from one pass over the finished reply without it.
+    filter_error, filter_steps = 0.0, 0
     for case in cases[:4]:
-        raw = logits_for(case["prompt"], case["reference"][:1])  # the scores for the first token of the reply
         for s in default_sets:
             for penalty in (1.0, 1.2):
+                seen_by_sampler["steps"] = []
                 torch.multinomial = spy
                 try:
-                    generate(case["prompt"], 0, 1, max_new_tokens=1, do_sample=True, temperature=s["temperature"], top_k=s["top_k"], top_p=s["top_p"], repetition_penalty=penalty)
+                    reply = generate(case["prompt"], 0, 1, max_new_tokens=FILTER_CHECK_STEPS, do_sample=True, temperature=s["temperature"], top_k=s["top_k"], top_p=s["top_p"], repetition_penalty=penalty)[0]
                 finally:
                     torch.multinomial = real_multinomial
-                mine = raw / s["temperature"]
-                if penalty != 1.0:
-                    mine = penalised(mine[0], torch.unique(torch.tensor(case["prompt"])), penalty)[None]
-                mine = filtered(mine * s["temperature"], s["temperature"], s["top_k"], s["top_p"]).softmax(-1)
-                filter_error = max(filter_error, (mine - seen_by_sampler["p"]).abs().max().item())
+                written = reply["tokens"] + ([eos] if reply["ended"] else [])
+                raw = logits_for(case["prompt"], written)
+                for j, sampled_from in enumerate(seen_by_sampler["steps"]):
+                    mine = raw[j] / s["temperature"]
+                    if penalty != 1.0:
+                        mine = penalised(mine, torch.unique(torch.tensor(case["prompt"] + written[:j])), penalty)
+                    mine = filtered(mine[None] * s["temperature"], s["temperature"], s["top_k"], s["top_p"]).softmax(-1)
+                    filter_error = max(filter_error, (mine - sampled_from).abs().max().item())
+                    filter_steps += 1
+    print("filter check", filter_steps, "steps, largest difference", filter_error, flush=True)
 
     # ---- replies under each way of choosing ---------------------------------------------
     plain = {"top_k": 0, "top_p": 1.0}
@@ -203,7 +244,9 @@ def main():
                     handle.remove()
         produced = done[key]
         flat = [(case, r) for case, replies in zip(group, produced) for r in replies]
-        loss_by_prompt = [mean(loss_of(case["prompt"], r["tokens"]) for r in replies) for case, replies in zip(group, produced)]
+        scored = [[measures(case["prompt"], r["tokens"]) for r in replies] for case, replies in zip(group, produced)]
+        per_prompt = lambda key: [mean(m[key] for m in row if m) for row in scored]  # noqa: E731
+        loss_by_prompt = per_prompt("loss")
         repeated_by_prompt = [mean(repeated_share(r["tokens"][:WINDOW]) for r in replies) for replies in produced]
         summary = {
             **{k: setting[k] for k in ("name", "group", "value") if k in setting},
@@ -212,7 +255,10 @@ def main():
             "repeated_share": mean(repeated_by_prompt),
             "loss_by_prompt": loss_by_prompt,
             "repeated_share_by_prompt": repeated_by_prompt,
+            "entropy_by_prompt": per_prompt("entropy"),
+            "expected_loss_from_the_top_by_prompt": per_prompt("from_the_top"),
             "ended": mean(float(r["ended"]) for _, r in flat),
+            "ended_by_prompt": [mean(float(r["ended"]) for r in replies) for replies in produced],
             "shorter_than_window": mean(float(len(r["tokens"]) < WINDOW) for _, r in flat),
             "median_length": sorted(len(r["tokens"]) for _, r in flat)[len(flat) // 2],
             "overlap_between_samples": mean(overlap(a["tokens"][:WINDOW], b["tokens"][:WINDOW]) for replies in produced for a, b in combinations(replies, 2)) if rows > 1 else None,
@@ -231,6 +277,7 @@ def main():
         "replies": len(cases),
         "loss_by_prompt": [loss_of(c["prompt"], c["reference"]) for c in cases],
         "repeated_share_by_prompt": [repeated_share(c["reference"][:WINDOW]) for c in cases],
+        "entropy_by_prompt": [measures(c["prompt"], c["reference"])["entropy"] for c in cases],
     }
     reference["loss"], reference["repeated_share"] = mean(reference["loss_by_prompt"]), mean(reference["repeated_share_by_prompt"])
 
@@ -294,10 +341,11 @@ def main():
             on_short, _ = run(setting, short_cases)   # short replies: what it does to stopping
             row = {"mode": mode, "penalty": penalty, "loss": on_long["loss"], "repeated_share": on_long["repeated_share"],
                    "loss_by_prompt": on_long["loss_by_prompt"], "repeated_share_by_prompt": on_long["repeated_share_by_prompt"],
-                   "ended": on_short["ended"], "median_length": on_short["median_length"]}
+                   "ended": on_short["ended"], "ended_by_prompt": on_short["ended_by_prompt"], "median_length": on_short["median_length"]}
             if penalty != 1.0:
                 spared, _ = run(setting, short_cases, hook=exempting(penalty))
-                row.update({"ended_with_end_marker_spared": spared["ended"], "median_length_with_end_marker_spared": spared["median_length"]})
+                row.update({"ended_with_end_marker_spared": spared["ended"], "ended_with_end_marker_spared_by_prompt": spared["ended_by_prompt"],
+                            "median_length_with_end_marker_spared": spared["median_length"]})
             penalty_rows.append(row)
             print("penalty", {k: (round(v, 3) if isinstance(v, float) else v) for k, v in row.items() if not k.endswith("by_prompt")}, flush=True)
     # The sparing hook is checked the same way as the filter: what generate() samples from with the
@@ -327,8 +375,8 @@ def main():
     for setting in settings:
         if setting["group"] == "main":
             summary, _ = run(setting, short_cases)
-            stopping["rows"].append({k: summary[k] for k in ("name", "replies", "ended", "median_length")})
-            print("stopping", stopping["rows"][-1], flush=True)
+            stopping["rows"].append({k: summary[k] for k in ("name", "replies", "ended", "ended_by_prompt", "median_length")})
+            print("stopping", {k: v for k, v in stopping["rows"][-1].items() if k != "ended_by_prompt"}, flush=True)
     # How many of the scores the penalty touches are positive? The rule treats the two signs differently.
     positive, touched, end_positive, steps = 0, 0, 0, 0
     for c in cases:
@@ -337,13 +385,55 @@ def main():
             seen = torch.unique(torch.tensor(c["prompt"] + c["reference"][:j]))
             positive += int((raw[j, seen] > 0).sum()); touched += len(seen)
             end_positive += int(raw[j, eos] > 0); steps += 1
+    # The end marker's score at the place where it is the right token: after the whole of a short
+    # reference reply. This is the score a penalty has to leave high enough for the reply to end.
+    end_score, end_probability, end_is_top, end_kept = [], [], [], [0] * len(default_sets)
+    for c in short_cases:
+        raw = logits_for(c["prompt"], c["reference"] + [eos])[-1:]
+        end_score.append(raw[0, eos].item())
+        end_probability.append(raw.softmax(-1)[0, eos].item())
+        end_is_top.append(float(raw.argmax(-1).item() == eos))
+        for k, s in enumerate(default_sets):
+            end_kept[k] += int(torch.isfinite(filtered(raw.clone(), s["temperature"], s["top_k"], s["top_p"]))[0, eos])
     penalty = {
-        "end_marker_in_every_prompt": all(eos in c["prompt"] for c in cases),
+        "end_marker_in_every_prompt": all(eos in c["prompt"] for c in cases + short_cases),
+        "tokens_of_one_prompt": [tok.decode([i]) for i in sorted(set(chat_prompt(DISPLAY_PROMPTS[0])))],
+        "end_marker_at_the_end_of_a_reply": {
+            "replies": len(short_cases), "mean_score": mean(end_score), "mean_probability": mean(end_probability), "is_the_top_token": mean(end_is_top),
+            "score_is_positive": mean(float(v > 0) for v in end_score),
+            "among_the_candidates": [{"where": s["where"], "share": end_kept[k] / len(short_cases)} for k, s in enumerate(default_sets)],
+        },
         "sparing_check_max_error": spared_error,
         "share_of_penalised_scores_that_are_positive": positive / touched,
         "share_of_steps_with_a_positive_end_marker_score": end_positive / steps,
         "rows": penalty_rows,
     }
+
+    # ---- one unlikely token, and what follows it ----------------------------------------
+    # The claim about the tail is about consequences: an unlikely token makes the text that follows
+    # harder for the model. Here that is tested directly. After the first FORCE_AT tokens of a
+    # reference reply one token is forced, drawn from a chosen part of the model's distribution, and
+    # the reply is continued the same way in every case. The measure is the model's uncertainty over
+    # the tokens that follow.
+    bands = [("one of the 50 most probable", 0, 50), (f"ranked 51 to {TAIL_K}", 50, TAIL_K), (f"beyond the {TAIL_K} most probable", TAIL_K, None)]
+    forced = {name: [] for name, _, _ in bands}
+    g = torch.Generator().manual_seed(0)
+    for i, c in enumerate(cases):
+        prefix = c["prompt"] + c["reference"][:FORCE_AT]
+        p = logits_for(c["prompt"], c["reference"][:FORCE_AT + 1])[FORCE_AT].softmax(-1)
+        p[eos] = 0  # a forced end marker would leave nothing to continue
+        ranked = p.argsort(descending=True)
+        for name, a, b in bands:
+            ids, values = ranked[a:b], []
+            for draw in range(FORCE_DRAWS):
+                token = ids[torch.multinomial(p[ids], 1, generator=g)].item()
+                reply = generate(prefix + [token], 5000 + 10 * i + draw, 1, max_new_tokens=FORCE_NEXT, do_sample=True, temperature=1.0, top_k=TAIL_K, top_p=1.0)[0]["tokens"]
+                if reply:
+                    values.append(measures(prefix + [token], reply)["entropy"])
+            forced[name].append(mean(values) if values else None)
+    forced_token = {"after_tokens": FORCE_AT, "tokens_continued": FORCE_NEXT, "draws_per_prompt": FORCE_DRAWS, "continued_with_top_k": TAIL_K,
+                    "bands": [{"forced_token": name, "entropy": mean(x for x in v if x is not None), "entropy_by_prompt": v} for name, v in forced.items()]}
+    print("forced token", {b["forced_token"]: round(b["entropy"], 3) for b in forced_token["bands"]}, flush=True)
 
     # ---- one prompt in full, for the sampler bench and the sample replies ---------------
     display = []
@@ -383,12 +473,16 @@ def main():
                 "with_penalty_1_2_top_token": int(with_penalty.argmax()), "with_penalty_1_2_top_probability": with_penalty.max().item(),
             },
         })
+    in_chinese = lambda case: any("\u4e00" <= ch <= "\u9fff" for ch in tok.decode(case["prompt"]))  # noqa: E731
     bench = {"vocabulary": [tok.decode([i]) for i in range(len(tok))], "end_marker": eos, "positions": positions}
 
     result = {
-        "defaults": {"generate": own, "sets": default_sets},
-        "sizes": {"prompts": len(cases), "short_prompts": len(short_cases), "samples_per_prompt": SAMPLES, "longest_reply": MAX_NEW, "window": WINDOW, "prompt_limit": PROMPT_LIMIT},
-        "filter_check_max_error": filter_error,
+        "defaults": {"generate": own, "sets": default_sets, "other_callers": other_callers},
+        "sizes": {"prompts": len(cases), "short_prompts": len(short_cases), "samples_per_prompt": SAMPLES, "longest_reply": MAX_NEW, "window": WINDOW, "prompt_limit": PROMPT_LIMIT,
+                  "sequence": SEQUENCE, "tail": TAIL_K, "display_tokens": DISPLAY_NEW,
+                  "prompts_in_chinese": sum(in_chinese(c) for c in cases), "short_prompts_in_chinese": sum(in_chinese(c) for c in short_cases)},
+        "filter_check_max_error": filter_error, "filter_check_steps": filter_steps,
+        "forced_token": forced_token,
         "reference": reference, "strategies": strategies, "distribution": distribution, "penalty": penalty, "stopping": stopping,
         "display": display, "bench": bench,
     }

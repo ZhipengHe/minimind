@@ -1,5 +1,6 @@
 import modelSource from '@repo/model/model_minimind.py?raw';
-import { Check, Code, Experiment, NeedsResult, Predict, Tex, useResult } from '../components';
+import tuningSource from '@repo/trainer/train_full_sft.py?raw';
+import { Check, Code, Experiment, NeedsResult, Predict, Tex, resultChecks, useResult } from '../components';
 import { pickReferences } from '../references';
 import { Deeper, makeReferences } from '../theory';
 import { SamplerBench, nextTokenDistribution, type Bench, type DefaultSet } from './DecodingDemos';
@@ -10,6 +11,7 @@ interface Strategy {
   name: string; group: 'main' | 'temperature' | 'top_p' | 'top_k'; value?: number; replies: number;
   loss: number; repeated_share: number; loss_by_prompt: PerPrompt; repeated_share_by_prompt: PerPrompt;
   ended: number; shorter_than_window: number; median_length: number; overlap_between_samples: number | null;
+  entropy_by_prompt: PerPrompt; expected_loss_from_the_top_by_prompt: PerPrompt; ended_by_prompt: PerPrompt;
 }
 interface SetShape extends DefaultSet {
   median_size: number; size_at_90_percent: number; largest_size: number; one_candidate: number;
@@ -22,25 +24,41 @@ interface Shape {
 interface PenaltyRow {
   mode: string; penalty: number; loss: number; repeated_share: number; loss_by_prompt: PerPrompt; repeated_share_by_prompt: PerPrompt;
   ended: number; median_length: number; ended_with_end_marker_spared?: number; median_length_with_end_marker_spared?: number;
+  ended_by_prompt: PerPrompt; ended_with_end_marker_spared_by_prompt?: PerPrompt;
 }
 interface DecodingResult {
-  defaults: { generate: { temperature: number; top_p: number; top_k: number; repetition_penalty: number; max_new_tokens: number }; sets: DefaultSet[] };
-  sizes: { prompts: number; short_prompts: number; samples_per_prompt: number; longest_reply: number; window: number; prompt_limit: number };
+  defaults: { generate: { temperature: number; top_p: number; top_k: number; repetition_penalty: number; max_new_tokens: number }; sets: DefaultSet[]; other_callers: DefaultSet[] };
+  sizes: {
+    prompts: number; short_prompts: number; samples_per_prompt: number; longest_reply: number; window: number; prompt_limit: number;
+    sequence: number; tail: number; display_tokens: number; prompts_in_chinese: number; short_prompts_in_chinese: number;
+  };
   filter_check_max_error: number;
-  reference: { replies: number; loss: number; repeated_share: number; loss_by_prompt: PerPrompt; repeated_share_by_prompt: PerPrompt };
+  filter_check_steps: number;
+  forced_token: {
+    after_tokens: number; tokens_continued: number; draws_per_prompt: number; continued_with_top_k: number;
+    bands: { forced_token: string; entropy: number; entropy_by_prompt: PerPrompt }[];
+  };
+  reference: { replies: number; loss: number; repeated_share: number; loss_by_prompt: PerPrompt; repeated_share_by_prompt: PerPrompt; entropy_by_prompt: PerPrompt };
   strategies: Strategy[];
   distribution: { window: number; reference_replies: Shape; own_replies: Shape };
   penalty: {
     end_marker_in_every_prompt: boolean; sparing_check_max_error: number; share_of_penalised_scores_that_are_positive: number;
     share_of_steps_with_a_positive_end_marker_score: number; rows: PenaltyRow[];
+    tokens_of_one_prompt: string[];
+    end_marker_at_the_end_of_a_reply: {
+      replies: number; mean_score: number; mean_probability: number; is_the_top_token: number; score_is_positive: number;
+      among_the_candidates: { where: string; share: number }[];
+    };
   };
-  stopping: { prompts: number; cap: number; reference_median_length: number; rows: { name: string; replies: number; ended: number; median_length: number }[] };
+  stopping: { prompts: number; cap: number; reference_median_length: number; rows: { name: string; replies: number; ended: number; ended_by_prompt: PerPrompt; median_length: number }[] };
   display: { question: string; samples: { setting: string; replies: { text: string; ended: boolean }[] }[] }[];
   bench: Bench;
 }
 
 const RUN = 'uv run --python .venv python learn/lab/decoding.py';
-const { Cite, Sources } = makeReferences(pickReferences(['hinton2015', 'fan2018', 'holtzman2020', 'keskar2019']));
+const { Cite, Sources } = makeReferences(pickReferences(['bengio2015', 'holtzman2020', 'hinton2015', 'fan2018', 'keskar2019']));
+/** The length the fine-tuning trainer cuts its conversations to, read from its source. */
+const TUNING_WINDOW = Number(/--max_seq_len', default=(\d+)/.exec(tuningSource)?.[1]);
 
 const n = (v: number) => v.toLocaleString('en');
 const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`;
@@ -59,6 +77,30 @@ function paired(a: PerPrompt, b: PerPrompt) {
 const signed = (v: number, digits = 2) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(digits)}`;
 const gap = (g: { mean: number; se: number }, digits = 2) => `${signed(g.mean, digits)} ± ${g.se.toFixed(digits)}`;
 const gapPct = (g: { mean: number; se: number }) => `${signed(g.mean * 100, 1)} ± ${(g.se * 100).toFixed(1)} points`;
+/** Whether a paired difference is further from zero than about twice its standard error. */
+const settled = (g: { mean: number; se: number }) => Math.abs(g.mean) > 2 * g.se;
+const listing = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+/** English for the Chinese that turns up in the displayed replies, keyed by the exact run of characters. */
+const GLOSS: Record<string, string> = {
+  '橙色': 'orange',
+  '不仅仅给自己留下精力的陶家才': 'not only leaving oneself the energy of the Tao family talent',
+  '还是这系统化的数字肝': 'or this systematised digital liver',
+  '第发员工部章的意见': 'the opinion of the staff department chapter',
+  '代表准确同步联系': 'stands for accurate synchronised contact',
+  '这是关键的': 'this is the key',
+};
+// A rerun can bring Chinese into the displayed replies that has no line above. `pnpm check` reports it.
+resultChecks.push({
+  file: 'decoding.json',
+  problems: data => {
+    const shown = (data as { display: { samples: { replies: { text: string }[] }[] }[] }).display[0].samples.flatMap(group => group.replies.map(r => r.text));
+    const runs = shown.flatMap(reply => reply.match(/[一-鿿]+/g) ?? []);
+    return [...new Set(runs)].filter(run => !GLOSS[run]).map(run => `no English for the Chinese in a displayed reply: ${run}`);
+  },
+});
+function WithEnglish({ text }: { text: string }) {
+  return <>{text.split(/([一-鿿]+)/).map((part, i) => (i % 2 && GLOSS[part] ? <span key={i}>{part}<span className="replies__english"> [{GLOSS[part]}]</span></span> : part))}</>;
+}
 const short = (name: string) => name.replace(/^Defaults of /, '').replace(/:.*$/, '');
 const find = (d: DecodingResult, start: string) => d.strategies.find(s => s.name.startsWith(start))!;
 
@@ -77,9 +119,9 @@ function StrategyRows({ rows, label }: { rows: Strategy[]; label: (s: Strategy) 
     </>
   );
 }
-const STRATEGY_HEAD = (first: string) => (
+const STRATEGY_HEAD = (first: string, sequence: number) => (
   <thead>
-    <tr><th>{first}</th><th>Loss per token</th><th>Perplexity</th><th>Repeated 4-token sequences</th><th>Shared between two replies</th></tr>
+    <tr><th>{first}</th><th>Loss per token</th><th>Perplexity</th><th>Repeated {sequence}-token sequences</th><th>In both of two replies</th></tr>
   </thead>
 );
 
@@ -112,7 +154,7 @@ export default function Decoding() {
         Training, in lesson 2, scored every position of a text in one pass, because the text already existed.
         Writing has no text yet. The model runs on the prompt, the scores at the last position are turned into
         one token, that token is appended, and the model runs again. Each new token is conditioned on tokens
-        the model chose itself, which training never showed it.
+        the model chose itself, which training never showed it<Cite id="bengio2015" />.
       </p>
       <Code
         source={modelSource}
@@ -121,9 +163,9 @@ export default function Decoding() {
         notes={[
           { at: 'def generate(self, inputs=None', text: 'The four numbers of this lesson are in the signature: temperature, top_p, top_k and repetition_penalty. do_sample switches between drawing a token at random and always taking the most probable one.' },
           { at: 'input_ids = kwargs.pop("input_ids", inputs).repeat(num_return_sequences, 1)', text: 'Several replies to one prompt are rows of one batch. Each row draws its own tokens, so the rows drift apart.' },
-          { at: 'for _ in range(max_new_tokens):', text: 'One pass of the loop per new token. The default cap is 8,192 tokens, far more than the 768 the fine-tuning trainer cuts its conversations to. Lesson 4 measured what the pretrained weights do at the edge of the window they were trained with.' },
+          { at: 'for _ in range(max_new_tokens):', text: 'One pass of the loop per new token. The default cap is 8,192 tokens, far more than the ' + TUNING_WINDOW + ' the fine-tuning trainer cuts its conversations to. Lesson 4 measured what the pretrained weights do at the edge of the window they were trained with.' },
           { at: 'outputs = self.forward(input_ids[:, past_len:]', text: 'Lesson 4’s cache at work. After the first pass past_len is the length already processed, so only the newest token is fed in.' },
-          { at: 'logits = outputs.logits[:, -1] / temperature if do_sample else outputs.logits[:, -1]', text: 'Only the last position’s scores matter. The model also scored every earlier position, and those scores are thrown away.' },
+          { at: 'logits = outputs.logits[:, -1] / temperature if do_sample else outputs.logits[:, -1]', text: 'Only the last position’s scores are used. On the first pass the model scores every position of the prompt and all but the last are thrown away. On later passes the cache leaves a single position to compute.' },
           { at: 'next_token = torch.multinomial(', text: 'The choice itself. torch.multinomial draws one index with the given probabilities, and torch.argmax takes the largest score.' },
           { at: 'if eos_token_id is not None: next_token = torch.where(finished', text: 'A row that has already ended keeps receiving the end marker, whatever was drawn for it, while the other rows of the batch go on.' },
           { at: 'input_ids = torch.cat([input_ids, next_token], dim=-1)', text: 'The chosen token joins the sequence and becomes input to every later step. A choice cannot be taken back.' },
@@ -145,24 +187,28 @@ export default function Decoding() {
         code. Holtzman and colleagues compared text written by people with text decoded from GPT-2 Large and
         headed one section “Natural Language Does Not Maximize Probability”: “the per-token probability of
         natural text is, on average, much lower than text generated by beam search”<Cite id="holtzman2020" />.
-        In their table the human text has a perplexity of 12.38 under the model and greedy text 1.50, and
+        (Beam search is a wider search for the most probable text, and greedy decoding is its narrowest
+        case. A box near the end of the lesson says more.) In their table the human text has a perplexity of 12.38 under the model and greedy text 1.50, and
         the column headed “Repetition %” reads 0.28 for the human text and 73.66 for greedy.
       </p>
       <p>
         The same comparison can be run here, with one difference that matters. The reference replies below
-        are the replies stored in the fine-tuning file. The repository describes much of that file as
-        written by other language models, and this model was trained on it. So the reference is text the
-        model has seen, not fresh human writing, and its loss is a training loss.
+        are replies stored in the repository’s fine-tuning data, much of which it describes as written by
+        other language models. They come from the smaller of its two fine-tuning files. The README says
+        the released model was fine-tuned on the larger one, and does not say whether the smaller is
+        contained in it. So the reference is text of the kind the model was fine-tuned on, quite possibly
+        the very text, and not fresh human writing. This lesson does not measure the model’s loss on
+        replies it has certainly never seen.
       </p>
       {data && greedy ? (
         <Predict
           id="decoding-greedy"
-          question={<>Take {data.sizes.prompts} questions whose reference reply is at least {data.sizes.window} tokens long, and let the model write {data.sizes.longest_reply} tokens for each, always taking the most probable token. In a reply, count the 4-token sequences that already occurred earlier in the same reply. Compared with the first {data.sizes.window} tokens of the reference replies, the greedy replies repeat themselves…</>}
+          question={<>Take {data.sizes.prompts} questions whose reference reply is at least {data.sizes.window} tokens long, and let the model write {data.sizes.longest_reply} tokens for each, always taking the most probable token. In a reply, count the {data.sizes.sequence}-token sequences that already occurred earlier in the same reply. Compared with the first {data.sizes.window} tokens of the reference replies, the greedy replies repeat themselves…</>}
           answer={{ kind: 'choice', options: ['less, or up to twice as much', '2 to 10 times as much', 'more than 10 times as much'], correct: bucket(greedy.repeated_share / data.reference.repeated_share, 2, 10) }}
         >
           <p>
             {times(greedy.repeated_share / data.reference.repeated_share)} as
-            much: {pct(greedy.repeated_share, 1)} of the 4-token sequences in a greedy reply are repeats,
+            much: {pct(greedy.repeated_share, 1)} of the {data.sizes.sequence}-token sequences in a greedy reply are repeats,
             against {pct(data.reference.repeated_share, 1)} in the reference replies. The table below has the
             rest.
           </p>
@@ -171,7 +217,7 @@ export default function Decoding() {
       <Experiment<DecodingResult>
         command={RUN}
         result="decoding.json"
-        what={<>Replies to {data?.sizes.prompts ?? 'a few dozen'} questions from the fine-tuning file, each cut to its first {data?.sizes.window ?? 128} tokens. Every reply comes from the repository’s own <code>generate()</code>. A random setting writes {data?.sizes.samples_per_prompt ?? 'several'} replies per question. “Loss per token” is the model’s own cross-entropy on the reply, in nats, and perplexity is its exponential. “Repeated” is the share of a reply’s 4-token sequences that occurred earlier in that reply. “Shared” is the overlap of 4-token sequences between two replies to one question.</>}
+        what={<>Replies to {data?.sizes.prompts ?? 'a few dozen'} questions from the fine-tuning file, each cut to its first {data?.sizes.window ?? 128} tokens. Every reply comes from the repository’s own <code>generate()</code>. A random setting writes {data?.sizes.samples_per_prompt ?? 'several'} replies per question. “Loss per token” is the model’s own cross-entropy on the reply, in nats, and perplexity is its exponential. “Repeated” is the share of a reply’s {data?.sizes.sequence ?? 4}-token sequences that occurred earlier in that reply. The last column takes two replies to one question and all the distinct sequences of that length found in either, and gives the share found in both. {data ? <>{data.sizes.prompts_in_chinese} of the {data.sizes.prompts} questions are in Chinese.</> : null}</>}
       >
         {d => {
           const main = d.strategies.filter(s => s.group === 'main' && !s.name.startsWith('Plain sampling'));
@@ -184,7 +230,7 @@ export default function Decoding() {
             <>
               <div className="table-wrap">
                 <table className="data data--long">
-                  {STRATEGY_HEAD('Reply written by')}
+                  {STRATEGY_HEAD('Reply written by', d.sizes.sequence)}
                   <tbody>
                     <tr>
                       <td>The fine-tuning file (reference)</td>
@@ -198,20 +244,24 @@ export default function Decoding() {
                 </table>
               </div>
               <p>
-                Greedy replies are the most probable text in the table: a perplexity
-                of {perplexity(g.loss)} against {perplexity(d.reference.loss)} for the reference replies,
-                which the model was trained on (a difference in loss of {gap(lossGap)} over
+                Greedy replies have {g.loss <= Math.min(d.reference.loss, ...main.map(s => s.loss)) ? 'the lowest loss per token in the table' : 'a lower loss per token than the reference replies'}: a perplexity
+                of {perplexity(g.loss)} against {perplexity(d.reference.loss)} for the reference replies
+                (a difference in loss of {gap(lossGap)} over
                 the {lossGap.prompts} questions, mean and standard error).
                 They {g.repeated_share >= mostRepeats ? 'are also the most repetitive text in the table' : 'also repeat more than the reference replies'} ({gapPct(repeatGap)} against
                 the reference). The direction is the one
-                Holtzman and colleagues report. The sizes cannot be set side by side. The paper’s table does
-                not say how its repetition column is counted, and the setups differ: their model continued
-                the opening of a document for up to 200 tokens, and this one answers a question
-                in {d.sizes.window}.
+                Holtzman and colleagues report. The sizes cannot be set side by side, because the two
+                columns count different things. The paper’s is the share of passages that end in a loop:
+                “A phrase (minimum length 2) is considered a repetition when it repeats at least three
+                times at the end of the generation” (the caption of its Figure 9). The one here is the share
+                of {d.sizes.sequence}-token sequences inside a reply that occurred earlier in it. The
+                setups differ as well: their model continued the opening of a document for up to 200
+                tokens, and this one answers a question in {d.sizes.window}.
               </p>
               <p>
-                The three rows of defaults are three places in this repository that call the same function
-                with different numbers, and they do not write the same kind of text.
+                The three rows of defaults are the function’s own signature and two of its callers in this
+                repository (the last section lists the others). Whether the three write different text is
+                in the differences over the same questions.
                 Between <code>{first.name.replace('Defaults of ', '')}</code> and <code>{chat.name.replace('Defaults of ', '')}</code> the
                 loss differs by {gap(paired(chat.loss_by_prompt, first.loss_by_prompt))} and the repeated share
                 by {gapPct(paired(chat.repeated_share_by_prompt, first.repeated_share_by_prompt))}.
@@ -268,8 +318,15 @@ export default function Decoding() {
         >
           <p>
             {f2(plain.loss)} nats per token, {gap(paired(plain.loss_by_prompt, data.reference.loss_by_prompt))} against
-            the reference over the same questions. The section after the table looks at what that number
-            is and why it is higher.
+            the reference over the same questions. The number has an exact meaning. A token drawn from a
+            distribution costs, on average, that distribution’s entropy, so the loss of these samples under
+            the model that drew them is how unsure the model is along its own text. Along the reference
+            replies its uncertainty averages {f2(data.distribution.reference_replies.entropy_bits * Math.LN2)} nats
+            ({f2(data.distribution.reference_replies.entropy_bits)} bits), close to its loss
+            of {f2(data.reference.loss)} there, and along its own samples the uncertainty differs from
+            that by {gap(paired(plain.entropy_by_prompt, data.reference.entropy_by_prompt))}. So the model
+            is not surprised by its own samples in any unfair sense. It is less sure of what comes next
+            while reading them than while reading the reference replies. The next section asks why.
           </p>
         </Predict>
       ) : <NeedsResult command={RUN} />}
@@ -286,23 +343,24 @@ export default function Decoding() {
             <>
               <div className="table-wrap">
                 <table className="data data--heads">
-                  {STRATEGY_HEAD('Temperature')}
+                  {STRATEGY_HEAD('Temperature', d.sizes.sequence)}
                   <tbody><StrategyRows rows={rows} label={s => String(s.value)} /></tbody>
                 </table>
               </div>
               <p>
                 The two ends fail in opposite ways. At {low.value} the replies repeat themselves more
-                ({pct(low.repeated_share, 1)}) and two replies to one question share {pct(low.overlap_between_samples ?? 0, 1)} of
-                their 4-token sequences. At {high.value} almost nothing repeats, and the model’s own loss on
+                ({pct(low.repeated_share, 1)}), and of the distinct {d.sizes.sequence}-token sequences in two replies to one
+                question {pct(low.overlap_between_samples ?? 0, 1)} are in both. At {high.value} almost nothing repeats, and the model’s own loss on
                 what it wrote is {f2(high.loss)} nats per token, a perplexity of {perplexity(high.loss)}: it
                 is writing text that it would itself call very unlikely. Here is what that looks like for
-                one question, “{sky.question}”, with replies cut after 60 tokens.
+                one question, “{sky.question}”, with replies cut after {d.sizes.display_tokens} tokens. Where
+                a reply slips into Chinese, the English follows in brackets.
               </p>
               <div className="replies">
                 {sky.samples.map(group => (
                   <div className="replies__group" key={group.setting}>
                     <h4>{group.setting}</h4>
-                    {group.replies.map((r, i) => <p key={i}>{r.text}{!r.ended && <span className="replies__cut"> (cut here)</span>}</p>)}
+                    {group.replies.map((r, i) => <p key={i}><WithEnglish text={r.text} />{!r.ended && <span className="replies__cut"> (cut here)</span>}</p>)}
                   </div>
                 ))}
               </div>
@@ -313,14 +371,14 @@ export default function Decoding() {
 
       <h2 id="tail">Cutting the tail: top-k and top-p</h2>
       <p>
-        Temperature 1 is the honest setting, in the sense that it samples what the model learned. Its
-        loss in the table has an exact meaning. A token drawn from a distribution has, on average, a loss
-        equal to that distribution’s entropy, so the loss of temperature-1 samples under the model that
-        drew them measures how unsure the model is along its own text.
-        {data && plain && <> Here that is {f2(plain.loss)} nats per token. Along the reference replies the model’s uncertainty averages {f2(data.distribution.reference_replies.entropy_bits * Math.LN2)} nats ({f2(data.distribution.reference_replies.entropy_bits)} bits), close to its loss of {f2(data.reference.loss)} there. So the model is not surprised by its own samples in any unfair sense. It is less sure of what comes next while reading its own samples than while reading the text it was trained on.</>}
+        Temperature 1 is the honest setting, in the sense that it samples what the model learned. The
+        prediction above compared the model’s loss on such samples with its loss on the reference replies,
+        and read the first as the model’s uncertainty along its own text.
       </p>
       <p>
-        The explanation Holtzman and colleagues gave for GPT-2 is the tail. At every step a few tokens are
+        Holtzman and colleagues met the same comparison with GPT-2. In their Table 1, text sampled from the
+        whole distribution has a perplexity of 22.73 under the model, against 12.38 for text written by
+        people. Their explanation is the tail. At every step a few tokens are
         plausible and thousands are not, and each of those thousands has a small probability that the
         model has little reason to have got right. Draw from the tail once and the text has left the kind
         of context the model was trained on, and every later step is conditioned on that. In their
@@ -333,18 +391,21 @@ export default function Decoding() {
         <b>Top-k</b> keeps the <Tex>{'k'}</Tex> highest-scoring tokens and gives the others no chance. A
         well-known early use is in story generation: “We randomly sample from the k=10 most likely
         candidates from this distribution”, because “Completely random sampling can introduce very unlikely
-        words, which can damage generation”<Cite id="fan2018" />. Its weakness is that <Tex>{'k'}</Tex> is
-        fixed while the number of plausible tokens is not. Where one token is nearly certain, 50 candidates
-        let 49 poor ones in. Where hundreds of continuations are reasonable, 50 cut good ones off.
+        words, which can damage generation as the model has not seen such mistakes at training
+        time”<Cite id="fan2018" />. Its weakness is that <Tex>{'k'}</Tex> is fixed while the number of
+        plausible tokens is not. Where one token is nearly certain, 50 candidates let 49 poor ones in.
+        Where hundreds of continuations are reasonable, 50 cut good ones off. This is the argument
+        Holtzman and colleagues make for their own rule: “the use of a constant k is sub-optimal across
+        varying contexts”<Cite id="holtzman2020" />.
       </p>
       <p>
         <b>Top-p</b>, or nucleus sampling, fixes a share of probability where top-k fixes a count. Sort the
-        tokens by probability and keep the shortest leading group whose probabilities sum to at
-        least <Tex>{'p'}</Tex>, in the paper’s words “selecting the highest probability tokens whose
+        tokens by probability and keep the shortest leading group whose probabilities sum to more
+        than <Tex>{'p'}</Tex>, in the paper’s words “selecting the highest probability tokens whose
         cumulative probability mass exceeds the pre-chosen threshold p”<Cite id="holtzman2020" />. The group
         is small where the model is sure and large where it is not.
       </p>
-      <Tex block>{'V^{(p)} \\;=\\; \\text{the smallest set of top-ranked tokens with} \\sum_{i \\in V^{(p)}} p_i \\;\\ge\\; p'}</Tex>
+      <Tex block>{'V^{(p)} \\;=\\; \\text{the smallest set of top-ranked tokens with} \\sum_{i \\in V^{(p)}} p_i \\;>\\; p'}</Tex>
       <Code
         source={modelSource}
         file="model/model_minimind.py"
@@ -373,7 +434,7 @@ export default function Decoding() {
       <Experiment<DecodingResult>
         command={RUN}
         result="decoding.json"
-        what={<>The model’s distributions at the first {data?.distribution.window ?? 128} positions of each reference reply, and of one reply per question written with the defaults of <code>generate()</code>. Then the candidates that each of the repository’s three sets of defaults leaves at the positions of the reference replies. The script’s copy of the filter was compared with what <code>generate()</code> really sampled from.</>}
+        what={<>The model’s distributions at the first {data?.distribution.window ?? 128} positions of each reference reply, and of one reply per question written with the defaults of <code>generate()</code>. Then the candidates that each of three sets of defaults from the repository leaves at the positions of the reference replies. The script’s copy of the filter was compared with what <code>generate()</code> really sampled from, at every step of a few short replies.</>}
       >
         {d => {
           const ref = d.distribution.reference_replies, mine = d.distribution.own_replies;
@@ -406,8 +467,9 @@ export default function Decoding() {
               </div>
               <p>
                 The script’s filter and the probabilities <code>generate()</code> sampled from differ by at
-                most {d.filter_check_max_error.toExponential(0)}, so the counts describe the real function.
-                Most positions are close to decided before any rule is applied: the top token has more than
+                most {d.filter_check_max_error.toExponential(0)} over {n(d.filter_check_steps)} steps of replies, so the counts
+                describe the real function.
+                Many positions are close to decided before any rule is applied: the top token has more than
                 90% at {pct(ref.top_probability_above_0_9)} of positions, and on average only {pct(ref.mass_outside_top_50, 1)} of
                 the probability lies outside the top 50. The candidate sets are small accordingly. Under the
                 defaults of <code>{s0.where}</code> the median position has {s0.median_size} candidate{s0.median_size === 1 ? '' : 's'},
@@ -447,40 +509,83 @@ export default function Decoding() {
             const i = rows.findIndex((r, k) => k > 0 && (rows[k - 1].loss - d.reference.loss) * (r.loss - d.reference.loss) <= 0);
             return i < 0 ? null : [rows[i - 1], rows[i]];
           };
-          const widest = byK[byK.length - 2];
+          const widest = byK.find(r => r.value === d.sizes.tail) ?? byK[byK.length - 2];
           const farTail = paired(widest.loss_by_prompt, plainRow.loss_by_prompt);
-          const whole = paired(plainRow.loss_by_prompt, d.reference.loss_by_prompt);
+          const arithmetic = paired(widest.expected_loss_from_the_top_by_prompt, widest.entropy_by_prompt);
+          const contexts = paired(widest.entropy_by_prompt, plainRow.entropy_by_prompt);
+          const [likely, middle, far] = d.forced_token.bands;
+          const middleForced = paired(middle.entropy_by_prompt, likely.entropy_by_prompt);
+          const farForced = paired(far.entropy_by_prompt, likely.entropy_by_prompt);
+          const harder = (g: { mean: number; se: number }) => settled(g) && g.mean > 0;
           const pAround = around(byP), kAround = around(byK);
+          /** The tightest setting of a table against its loosest, and whether every row in between keeps the order. */
+          const overlapOf = (s: Strategy) => s.overlap_between_samples ?? 0;
+          const follows = (a: Strategy, b: Strategy) => a.loss <= b.loss && a.repeated_share >= b.repeated_share && overlapOf(a) >= overlapOf(b);
+          const endsAgree = [byP, byK].every(rows => follows(rows[0], rows[rows.length - 1]));
+          const everyRowAgrees = [byP, byK].every(rows => rows.every((r, k) => k === 0 || follows(rows[k - 1], r)));
+          const cuts = [...byP.filter(r => r.value !== 1), ...byK.filter(r => r.value !== 0)];
+          const nearTarget = cuts.filter(r => !settled(paired(r.loss_by_prompt, d.reference.loss_by_prompt)));
           return (
             <>
               <div className="table-wrap">
                 <table className="data data--heads">
-                  {STRATEGY_HEAD('Top-p')}
+                  {STRATEGY_HEAD('Top-p', d.sizes.sequence)}
                   <tbody><StrategyRows rows={byP} label={s => (s.value === 1 ? '1.0 (off)' : String(s.value))} /></tbody>
                 </table>
               </div>
               <div className="table-wrap">
                 <table className="data data--heads">
-                  {STRATEGY_HEAD('Top-k')}
+                  {STRATEGY_HEAD('Top-k', d.sizes.sequence)}
                   <tbody><StrategyRows rows={byK} label={s => (s.value === 0 ? '0 (off)' : String(s.value))} /></tbody>
                 </table>
               </div>
               <p>
-                Both rules move the text along the same line as temperature did: cut more, and the loss
-                falls while repetition and the overlap between replies rise. Part of that fall is
-                arithmetic. A rule that only ever lets high-probability tokens through produces text
-                with a low loss whether or not the text is better, so a lower loss in these tables is
-                not by itself a sign of better writing.
+                {endsAgree
+                  ? <>Both rules move the text along the same line as temperature did: from the loosest setting of each table to the tightest, the loss falls and repetition and the overlap between replies rise.{everyRowAgrees ? '' : ' Rows next to each other do not always keep that order, and with this many questions they need not.'}</>
+                  : <>The two tables do not show one clean order from the loosest setting to the tightest.</>}
+                {' '}Part of any fall in the loss is arithmetic. A rule that only ever lets high-probability
+                tokens through produces text with a low loss whether or not the text is better, so a
+                lower loss in these tables is not by itself a sign of better writing.
               </p>
               <p>
-                How much of the distance between plain sampling and the reference replies is the far
-                tail? Top-k {widest.value} removes all but {widest.value} of the {n(d.bench.vocabulary.length)} tokens
-                at every step, and changes the loss by {gap(farTail)} against plain sampling over the
-                same questions. The whole distance from plain sampling to the reference replies
-                is {gap(whole)}. For this model, then, the tokens beyond the top {widest.value} account
-                for {pct(Math.abs(farTail.mean / whole.mean))} of it, and the rest lies in how the
-                probability is spread among the top {widest.value}. The tail in the paper’s sense is
-                real here, and it is the smaller part.
+                Is the far tail what makes plain samples harder for the model than the reference
+                replies? Top-k {widest.value} removes all but {widest.value} of
+                the {n(d.bench.vocabulary.length)} tokens at every step, and the loss of what it writes
+                is {gap(farTail)} against plain sampling over the same questions. That number cannot be
+                read as the tail’s damage, because two things are in it. One is the arithmetic just
+                described. On one and the same text, a token drawn from the {widest.value} most probable
+                costs less on average than a token drawn from all of them, because the expensive tokens
+                are no longer allowed. Along the top-k {widest.value} replies that comes
+                to {gap(arithmetic)}. The other is the effect the paper describes: the text itself has
+                changed, and the model may be more or less sure of what comes next. Measured as the
+                model’s whole uncertainty along top-k {widest.value} replies minus along plain samples,
+                it is {gap(contexts)}{settled(contexts) ? '' : ', which this many questions do not tell apart from zero'}.
+              </p>
+              <p>
+                The paper’s claim is about consequences, so it can also be tested head-on. After the
+                first {d.forced_token.after_tokens} tokens of each reference reply the script forces one
+                token, drawn from a chosen part of the model’s distribution, and lets the model go on
+                for {d.forced_token.tokens_continued} tokens in the same way every time (top-k {d.forced_token.continued_with_top_k} at
+                temperature 1, {d.forced_token.draws_per_prompt} draws per question). The measure is the
+                model’s uncertainty over the tokens that follow, in nats per token.
+              </p>
+              <div className="table-wrap">
+                <table className="data data--long">
+                  <thead><tr><th>The forced token is</th><th>Uncertainty over what follows</th><th>Against the first row</th></tr></thead>
+                  <tbody>
+                    <tr><td>{likely.forced_token}</td><td>{f2(likely.entropy)}</td><td>—</td></tr>
+                    <tr><td>{middle.forced_token}</td><td>{f2(middle.entropy)}</td><td>{gap(middleForced)}</td></tr>
+                    <tr><td>{far.forced_token}</td><td>{f2(far.entropy)}</td><td>{gap(farForced)}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                {harder(farForced) && harder(middleForced) && <>One unlikely token does make the text that follows harder for this model, which is the paper’s mechanism at work. It is not confined to the far tail: a token ranked 51 to {d.sizes.tail} does it too, and those are tokens that top-k 50 removes and top-k {d.sizes.tail} lets through.</>}
+                {harder(farForced) && !harder(middleForced) && <>One token from the far tail does make the text that follows harder for this model, which is the paper’s mechanism at work. For a token ranked 51 to {d.sizes.tail} the difference is not established by this many questions.</>}
+                {!harder(farForced) && <>With this many questions the forced token’s effect on what follows is not established for the far tail.</>}
+                {' '}The two measurements answer different questions. The first says how much lower the
+                loss of a whole reply is when the far tail is never drawn from, and how much of that is
+                arithmetic. The second says what one such draw does to the next {d.forced_token.tokens_continued} tokens.
               </p>
               <p>
                 Holtzman and colleagues argue for choosing the setting by where the text lands, not by
@@ -489,8 +594,10 @@ export default function Decoding() {
                 the reference replies’ {f2(d.reference.loss)} as the target, that
                 {pAround ? <> falls between top-p {pAround[0].value} ({f2(pAround[0].loss)}) and {pAround[1].value} ({f2(pAround[1].loss)})</> : <> lies outside the top-p values tried</>}
                 {kAround ? <>, and between top-k {kAround[0].value} ({f2(kAround[0].loss)}) and {kAround[1].value} ({f2(kAround[1].loss)})</> : <>, and outside the top-k values tried</>}.
-                Bear in mind what the target is in this lesson: a loss on text the model was trained on,
-                which is lower than its loss on new text would be.
+                {' '}{nearTarget.length > 0 && <>The brackets are not sharp: {listing(nearTarget.map(r => r.name.toLowerCase()))} {nearTarget.length === 1 ? 'is' : 'are'} within two standard errors of the target on these questions. </>}
+                Bear in mind what the target is in this lesson: a loss on text of the kind the model was
+                fine-tuned on, perhaps the very text. If the model has seen these replies, the target is
+                a training loss, and a training loss is usually below the loss on new text.
               </p>
             </>
           );
@@ -499,8 +606,9 @@ export default function Decoding() {
 
       <h2 id="bench">Try the four numbers</h2>
       <p>
-        The figure below holds the model’s real scores at three places in a greedy reply, one where many
-        continuations are open, one in between and one that is nearly settled. It repeats the arithmetic
+        The figure below holds the model’s real scores at three places in its greedy
+        replies{data ? <> to {new Set(data.bench.positions.map(p => p.question)).size === 1 ? 'one question' : `${new Set(data.bench.positions.map(p => p.question)).size} questions`}</> : null}, one
+        where many continuations are open, one in between and one that is nearly settled. It repeats the arithmetic
         of <code>generate()</code> in the browser. Move one control at a time and watch which tokens stay
         and how the probability is shared among them, then draw.
       </p>
@@ -515,9 +623,13 @@ export default function Decoding() {
           of <code>{data.defaults.sets[0].where}</code>: it
           counts {data.bench.positions.map(p => nextTokenDistribution(p.logits, p.seen, { ...data.defaults.sets[0], penalty: 1 }).candidates).join(', ')} candidates
           at the three places, and the script {data.bench.positions.map(p => p.check.candidates).join(', ')}.
-          With a penalty of 1.2 the most probable token is the same in
-          both at {data.bench.positions.filter(p => nextTokenDistribution(p.logits, p.seen, { ...data.defaults.sets[0], penalty: 1.2 }).top === p.check.with_penalty_1_2_top_token).length} of
-          the {data.bench.positions.length} places.
+          With a penalty of 1.2 the probability of the most probable token differs between the two by at
+          most {Math.max(...data.bench.positions.map(p => {
+            const mine = nextTokenDistribution(p.logits, p.seen, { ...data.defaults.sets[0], penalty: 1.2 });
+            return Math.abs(mine.p[mine.top] - p.check.with_penalty_1_2_top_probability);
+          })).toExponential(0)}. The penalty moves that probability
+          at {data.bench.positions.filter(p => Math.abs(p.check.with_penalty_1_2_top_probability - p.check.top_probability) > 1e-6).length} of
+          the {data.bench.positions.length} places, so there the comparison would catch a figure that ignored the penalty.
         </p>
       )}
 
@@ -555,19 +667,23 @@ export default function Decoding() {
         <li>
           <b>The prompt counts.</b> <code>input_ids</code> holds the whole conversation, so the words of the
           question are penalised in the answer. Asked about “the sky”, the model is pushed away from
-          writing “sky”.
+          writing “sky”. So are the pieces of the chat template.
+          {data?.penalty.tokens_of_one_prompt && <> For the question “{data.display[0].question}” these are the tokens whose scores are lowered before the reply has begun: {data.penalty.tokens_of_one_prompt.map((piece, i) => <span key={i}>{i > 0 && ' '}<code>{JSON.stringify(piece)}</code></span>)}.</>}
+          {' '}The <code>transformers</code> rule counts the prompt too, and has an
+          option, <code>prompt_ignore_length</code>, to leave it out. This function has none.
         </li>
         <li>
           <b>The end marker is in the prompt.</b> The chat template closes the user’s turn with the same
           end marker that closes a reply{data && data.penalty.end_marker_in_every_prompt ? ' (it is in every prompt of this experiment)' : ''}. From
           the first step, then, the penalty lowers the score of the token that ends the reply.
-          {data && <> At {pct(data.penalty.share_of_steps_with_a_positive_end_marker_score)} of the steps measured that score is positive, so the penalty divides it.</>}
+          {data && <> At {pct(data.penalty.share_of_steps_with_a_positive_end_marker_score)} of the steps measured that score is positive, so the penalty divides it. Those steps are in the middle of long replies, where the end marker is not wanted anyway.</>}
+          {data?.penalty.end_marker_at_the_end_of_a_reply && <> The place that matters is the end. After the whole of each of the {data.penalty.end_marker_at_the_end_of_a_reply.replies} short reference replies, the end marker’s score averages {data.penalty.end_marker_at_the_end_of_a_reply.mean_score.toFixed(1)} and is positive in {pct(data.penalty.end_marker_at_the_end_of_a_reply.score_is_positive)} of them, its probability averages {pct(data.penalty.end_marker_at_the_end_of_a_reply.mean_probability)}, and it is the most probable token in {pct(data.penalty.end_marker_at_the_end_of_a_reply.is_the_top_token)}. A penalty divides that score while the scores of tokens not yet used stay where they are.</>}
         </li>
       </ul>
       <Experiment<DecodingResult>
         command={RUN}
         result="decoding.json"
-        what={<>Greedy decoding and the defaults of <code>generate()</code> at four penalties. Loss and repetition are measured on the {data?.sizes.prompts ?? ''} questions with long reference replies, as before. Whether a reply ends within {data?.stopping.cap ?? 128} tokens is measured on {data?.stopping.prompts ?? ''} other questions whose reference reply is short. “End marker spared” repeats the run with the end marker’s score scaled the other way before the penalty, which leaves that one score as the model gave it.</>}
+        what={<>Greedy decoding and the defaults of <code>generate()</code> at four penalties. Loss and repetition are measured on the {data?.sizes.prompts ?? ''} questions with long reference replies, as before. Whether a reply ends within {data?.stopping.cap ?? 128} tokens is measured on {data?.stopping.prompts ?? ''} other questions whose reference reply is short{data ? <> ({data.sizes.short_prompts_in_chinese} of them in Chinese)</> : null}. “End marker spared” repeats the run with the end marker’s score scaled the other way before the penalty, which leaves that one score as the model gave it.</>}
       >
         {d => {
           const rows = d.penalty.rows;
@@ -578,13 +694,16 @@ export default function Decoding() {
           const replies = (mode: string) => d.stopping.rows.find(r => r.name.startsWith(mode))?.replies ?? d.stopping.prompts;
           /** How many more replies end when the end marker alone is spared, for one row. */
           const saved = (r: PenaltyRow) => Math.round(((r.ended_with_end_marker_spared ?? r.ended) - r.ended) * replies(r.mode));
-          const stoppingLine = (r: PenaltyRow) => <>{pct(r.ended)} of replies end at a penalty of {r.penalty}, and {pct(r.ended_with_end_marker_spared ?? r.ended)} when the end marker is spared ({saved(r)} replies of {replies(r.mode)})</>;
+          const stoppingLine = (r: PenaltyRow) => <>{pct(r.ended)} of replies end at a penalty of {r.penalty}, and {pct(r.ended_with_end_marker_spared ?? r.ended)} when the end marker is spared ({saved(r)} replies of {replies(r.mode)}, {gapPct(paired(r.ended_with_end_marker_spared_by_prompt ?? r.ended_by_prompt, r.ended_by_prompt))} over the questions)</>;
+          /** Of the replies a penalty kept from ending, the share that end again once the end marker is spared. */
+          const broughtBack = (r: PenaltyRow, off: PenaltyRow) => ((r.ended_with_end_marker_spared ?? r.ended) - r.ended) / (off.ended - r.ended);
+          const lastSampled = sampled[sampled.length - 1];
           return (
             <>
               <div className="table-wrap">
                 <table className="data data--heads">
                   <thead>
-                    <tr><th>Mode</th><th>Penalty</th><th>Loss per token</th><th>Repeated 4-token sequences</th><th>Replies that end</th><th>with the end marker spared</th></tr>
+                    <tr><th>Mode</th><th>Penalty</th><th>Loss per token</th><th>Repeated {d.sizes.sequence}-token sequences</th><th>Replies that end</th><th>with the end marker spared</th></tr>
                   </thead>
                   <tbody>
                     {rows.map(r => (
@@ -608,14 +727,15 @@ export default function Decoding() {
               <p>
                 The sparing check agrees with <code>generate()</code> to
                 within {d.penalty.sparing_check_max_error.toExponential(0)}, so the last column isolates the
-                end marker’s share of the effect. At the strongest penalty the effect is large. In greedy
+                end marker’s share of the effect. At the strongest penalty, in greedy
                 mode {stoppingLine(strongest)}. With the defaults
-                of <code>generate()</code>, {stoppingLine(sampled[sampled.length - 1])}. Most of the
-                replies that fail to stop at that setting fail because the penalty holds the end marker
-                down, and not because of what it does to the rest of the text. At the mildest penalty
-                there is little to see: in greedy mode {stoppingLine(g[1])}, and with the
-                defaults, {stoppingLine(sampled[1])}. A difference of a few replies is not established
-                by this many.
+                of <code>generate()</code>, {stoppingLine(lastSampled)}.
+                {base.ended > strongest.ended && sampled[0].ended > lastSampled.ended && <> Without a penalty {pct(base.ended)} of the greedy replies end and {pct(sampled[0].ended)} of the sampled ones. {Math.min(broughtBack(strongest, base), broughtBack(lastSampled, sampled[0])) >= 0.9
+                  ? <>Sparing the end marker brings both back to about where they were, so nearly all of what this penalty does to stopping is done by holding the end marker down, and little by what it does to the rest of the text.</>
+                  : <>Of the replies that this penalty kept from ending, sparing the end marker brings back {pct(Math.min(1, broughtBack(strongest, base)))} in greedy mode and {pct(Math.min(1, broughtBack(lastSampled, sampled[0])))} with the defaults. That share is what the penalty does by holding the end marker down, and the remainder is what it does to the rest of the text.</>}</>}
+                {' '}At the mildest penalty, in greedy mode {stoppingLine(g[1])}, and with the
+                defaults, {stoppingLine(sampled[1])}. A difference smaller than about twice its standard
+                error is not established by this many questions.
               </p>
               <p>
                 These {d.stopping.prompts} questions were picked because their reference reply is short, so
@@ -639,52 +759,85 @@ export default function Decoding() {
         result="decoding.json"
         what={<>The {data?.stopping.prompts ?? ''} questions that were picked for a short reference reply, no penalty, and a cap of {data?.stopping.cap ?? 128} tokens. Because of how the questions were picked, the table says whether a reply ends, and nothing about how long it should be.</>}
       >
-        {d => (
-          <>
-            <div className="table-wrap">
-              <table className="data data--long">
-                <thead><tr><th>Way of choosing</th><th>Replies</th><th>End before the cap</th></tr></thead>
-                <tbody>
-                  {d.stopping.rows.map(r => <tr key={r.name}><td>{r.name}</td><td>{r.replies}</td><td>{pct(r.ended)}</td></tr>)}
-                </tbody>
-              </table>
-            </div>
-            <p>
-              Between {pct(Math.min(...d.stopping.rows.map(r => r.ended)))} and {pct(Math.max(...d.stopping.rows.map(r => r.ended)))} of
-              the replies stop by themselves, depending on the setting. The rest reach the cap and are cut
-              wherever they are. As the repository ships, the cap is not what stops a
-              reply: <code>generate()</code> allows {n(d.defaults.generate.max_new_tokens)} new tokens by default and so
-              does <code>eval_llm.py</code>, whose help text for the option adds a warning, in Chinese, that
-              the number is not the length of text the model can really handle. A reply that never draws
-              the end marker would run on well past the 768 tokens that fine-tuning cuts its conversations
-              to.
-            </p>
-          </>
-        )}
+        {d => {
+          const rows = d.stopping.rows;
+          const greedyRow = rows.find(r => r.name.startsWith('Greedy')) ?? rows[0];
+          const sampledRow = rows.find(r => r !== greedyRow) ?? rows[1];
+          const modes = paired(greedyRow.ended_by_prompt, sampledRow.ended_by_prompt);
+          const temperatures = d.strategies.filter(s => s.group === 'temperature');
+          const cold = temperatures[0], hot = temperatures[temperatures.length - 1];
+          const early = paired(hot.ended_by_prompt, cold.ended_by_prompt);
+          const atTheEnd = d.penalty.end_marker_at_the_end_of_a_reply;
+          const everywhere = atTheEnd.among_the_candidates.every(c => c.share === 1);
+          return (
+            <>
+              <div className="table-wrap">
+                <table className="data data--long">
+                  <thead><tr><th>Way of choosing</th><th>Replies</th><th>End before the cap</th><th>Median length in tokens</th></tr></thead>
+                  <tbody>
+                    {rows.map(r => <tr key={r.name}><td>{r.name}</td><td>{r.replies}</td><td>{pct(r.ended)}</td><td>{r.median_length}</td></tr>)}
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                Under every setting, between {pct(Math.min(...rows.map(r => r.ended)))} and {pct(Math.max(...rows.map(r => r.ended)))} of
+                the replies stop by themselves, and the rest reach the cap and are cut wherever they are.
+                The reference replies to these questions have a median of {d.stopping.reference_median_length} tokens.
+                The table does not show that the setting matters much: greedy decoding against the {short(sampledRow.name)} defaults is {gapPct(modes)} over
+                the {modes.prompts} questions{settled(modes) ? '' : ', which is inside what chance allows'}.
+              </p>
+              <p>
+                The opening paragraph made two claims that this table does not show. For the temperature
+                the evidence is in the earlier runs. On the questions with long reference replies, where
+                a reply that ends within {d.sizes.window} tokens has ended early, {pct(cold.ended, 1)} of
+                replies end at temperature {cold.value} and {pct(hot.ended, 1)} at {hot.value} ({gapPct(early)} over
+                the questions). For the filter the evidence is about the reference replies. At the true
+                end of the {atTheEnd.replies} short ones, the end marker is among the
+                candidates {listing(atTheEnd.among_the_candidates.map(c => `in ${pct(c.share)} of cases under the defaults of ${c.where}`))}{everywhere
+                  ? ', so on these replies no filter rules out ending where the reference ends'
+                  : ', so where it is missing a filter rules out ending exactly where the reference ends'}.
+              </p>
+              <p>
+                As the repository ships, the cap is not what stops a
+                reply: <code>generate()</code> allows {n(d.defaults.generate.max_new_tokens)} new tokens by default and so
+                does <code>eval_llm.py</code>, whose help text for the option adds a warning, in Chinese, that
+                the number is not the length of text the model can really handle. A reply that never draws
+                the end marker would run on well past the {TUNING_WINDOW} tokens that fine-tuning cuts its
+                conversations to.
+              </p>
+            </>
+          );
+        }}
       </Experiment>
 
-      <h2 id="defaults">Three sets of defaults</h2>
+      <h2 id="defaults">One function, several sets of defaults</h2>
       <p>
-        One more thing the code shows that no formula would. This repository calls <code>generate()</code> from
-        three places with three different sets of numbers:
+        One more thing the code shows that no formula would. Besides its own signature,
+        this repository calls <code>generate()</code> from {data ? data.defaults.sets.length - 1 + data.defaults.other_callers.length : 'several'} files,
+        and they do not pass the same numbers:
       </p>
       {data ? (
         <div className="table-wrap">
           <table className="data data--text">
-            <thead><tr><th>Where</th><th>Temperature</th><th>Top-k</th><th>Top-p</th><th>Repetition penalty</th></tr></thead>
+            <thead><tr><th>Where</th><th>Temperature</th><th>Top-k</th><th>Top-p</th><th>Repetition penalty</th><th>Measured in this lesson</th></tr></thead>
             <tbody>
-              {data.defaults.sets.map(s => <tr key={s.where}><td><code>{s.where}</code></td><td>{s.temperature}</td><td>{s.top_k}</td><td>{s.top_p}</td><td>{data.defaults.generate.repetition_penalty} (off)</td></tr>)}
+              {data.defaults.sets.map(s => <tr key={s.where}><td><code>{s.where}</code></td><td>{s.temperature}</td><td>{s.top_k}</td><td>{s.top_p}</td><td>{data.defaults.generate.repetition_penalty} (off)</td><td>yes</td></tr>)}
+              {data.defaults.other_callers.map(s => <tr key={s.where}><td><code>{s.where}</code></td><td>{s.temperature}</td><td>{s.top_k}</td><td>{s.top_p}</td><td>{data.defaults.generate.repetition_penalty} (off)</td><td>no</td></tr>)}
             </tbody>
           </table>
         </div>
       ) : <NeedsResult command={RUN} />}
       <p>
         The first row is the function’s signature. The second is the command-line chat script, which
-        passes its own temperature and top-p and inherits top-k. The third is the API server, which takes
-        temperature and top-p from the request and falls back to its own defaults. The first table of this
-        lesson has a row for each. The practical point is for lesson 14 and for any comparison between
-        models: a reply is a property of the weights and the decoding settings together, and a
-        comparison that does not fix the settings compares both at once.
+        passes its own temperature and top-p and inherits top-k. The third is the API server, which
+        calls the function in two places, once for a streamed reply and once for a whole one, takes
+        temperature and top-p from the request and falls back to its own defaults. The fourth is the
+        script that scores tool calls. The fifth is the function that writes replies for the
+        reinforcement-learning trainers of lessons 12 and 13, which pass it their own temperature. The
+        first table of this lesson has a row for each of the first three. The practical point is for
+        lesson 14 and for any comparison between models: a reply is a property of the weights and the
+        decoding settings together, and a comparison that does not fix the settings compares both at
+        once.
       </p>
 
       <Deeper title="What about beam search?">
@@ -738,13 +891,20 @@ export default function Decoding() {
         <p>
           They may have used different entry points with different defaults (the function, the chat script
           and the server do not agree). One may have sampled and the other decoded greedily, for example by
-          sending temperature 0 to the server. And with sampling, two runs differ by chance unless the
-          random seed is fixed, so one reply each is not a comparison.
+          sending temperature 0 to the server. And with sampling, two replies to one question differ by
+          chance (the last column of the tables showed how little two samples have in common), so one
+          reply each is not a comparison.
         </p>
       </Check>
 
       <Sources
         groups={[
+          {
+            title: 'Writing is not the task that was trained',
+            items: [
+              { id: 'bengio2015', why: 'States the mismatch this lesson starts from: in training the model is fed the true earlier tokens, and when writing it is fed its own. The paper proposes a remedy at training time, which this repository does not use.' },
+            ],
+          },
           {
             title: 'Why not the most probable text',
             items: [
