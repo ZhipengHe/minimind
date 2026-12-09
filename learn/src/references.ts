@@ -28,6 +28,11 @@ const REGISTRY = {
   zhang2019: { authors: 'Biao Zhang and Rico Sennrich', year: 2019, title: 'Root Mean Square Layer Normalization', venue: 'NeurIPS 2019', url: 'https://arxiv.org/abs/1910.07467' },
   xiong2020: { authors: 'Ruibin Xiong, Yunchang Yang, Di He, Kai Zheng, Shuxin Zheng, Chen Xing, Huishuai Zhang, Yanyan Lan, Liwei Wang and Tie-Yan Liu', year: 2020, title: 'On Layer Normalization in the Transformer Architecture', venue: 'ICML 2020', url: 'https://arxiv.org/abs/2002.04745' },
 
+  // reading the residual stream
+  elhage2021: { authors: 'Nelson Elhage, Neel Nanda, Catherine Olsson, Chris Olah and others', year: 2021, title: 'A Mathematical Framework for Transformer Circuits', venue: 'Transformer Circuits Thread (online article)', url: 'https://transformer-circuits.pub/2021/framework/index.html' },
+  nostalgebraist2020: { authors: 'nostalgebraist', year: 2020, title: 'interpreting GPT: the logit lens', venue: 'LessWrong (online article)', url: 'https://www.lesswrong.com/posts/AcKRB8wDpdaN6v6ru/interpreting-gpt-the-logit-lens' },
+  belrose2023: { authors: 'Nora Belrose, Igor Ostrovsky, Lev McKinney, Zach Furman, Logan Smith, Danny Halawi, Stella Biderman and Jacob Steinhardt', year: 2023, title: 'Eliciting Latent Predictions from Transformers with the Tuned Lens', venue: 'arXiv preprint 2303.08112', url: 'https://arxiv.org/abs/2303.08112' },
+
   // training on sequences
   williams1989: { authors: 'Ronald J. Williams and David Zipser', year: 1989, title: 'A Learning Algorithm for Continually Running Fully Recurrent Neural Networks', venue: 'Neural Computation 1(2), 270–280', url: 'https://doi.org/10.1162/neco.1989.1.2.270' },
   bengio2015: { authors: 'Samy Bengio, Oriol Vinyals, Navdeep Jaitly and Noam Shazeer', year: 2015, title: 'Scheduled Sampling for Sequence Prediction with Recurrent Neural Networks', venue: 'NeurIPS 2015', url: 'https://arxiv.org/abs/1506.03099' },

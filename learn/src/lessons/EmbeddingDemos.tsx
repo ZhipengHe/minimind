@@ -10,16 +10,21 @@ export interface LensPrompt {
   text: string;
   gloss: string | null;
   last_token: string;
+  last_token_row_norm: number;
+  depth_zero_own_logit: number;
+  depth_zero_runner_up_logit: number;
   answer: string;
-  rows: { after_block: number; top: { piece: string; p: number }[]; answer_p: number; answer_rank: number; entropy_bits: number }[];
+  answer_id: number;
+  rows: { after_block: number; top: { id: number; piece: string; p: number }[]; answer_p: number; answer_rank: number; entropy_bits: number }[];
 }
 
 /** The output layer applied to the stream after every block: watch the answer form. */
-export function LogitLens({ prompts }: { prompts: LensPrompt[] }) {
+export function LogitLens({ prompts, vocabulary }: { prompts: LensPrompt[]; vocabulary: number }) {
   const [which, setWhich] = useState(0);
   const prompt = prompts[which];
   const last = prompt.rows.length - 1;
-  const [depth, setDepth] = useState(0);
+  const [depthChosen, setDepth] = useState(0);
+  const depth = Math.min(depthChosen, last);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const timer = useRef<number | undefined>(undefined);
@@ -36,7 +41,7 @@ export function LogitLens({ prompts }: { prompts: LensPrompt[] }) {
     depth === 0
       ? `Before any block, the output layer applied to the embedding returns the token that was just read, “${visible(best.piece)}”, with probability ${best.p.toFixed(2)}. Input and output share one matrix.`
       : depth < last
-        ? `After block ${depth} the top guess is “${visible(best.piece)}” (${best.p.toFixed(2)}). The model’s final answer, “${visible(prompt.answer)}”, has probability ${row.answer_p.toFixed(2)} and is ranked ${row.answer_rank.toLocaleString('en')} of 6,400.`
+        ? `After block ${depth} the top guess is “${visible(best.piece)}” (${best.p.toFixed(2)}). The model’s final answer, “${visible(prompt.answer)}”, has probability ${row.answer_p.toFixed(2)} and is ranked ${row.answer_rank.toLocaleString('en')} of ${vocabulary.toLocaleString('en')}.`
         : `After the last block the model’s answer is “${visible(prompt.answer)}” with probability ${row.answer_p.toFixed(2)}. This is the prediction the model actually makes.`;
   return (
     <Stage title="Reading the stream after every block" status={depth === 0 ? 'Embeddings only' : `After block ${depth} of ${last}`} label="The output layer applied to the residual stream at each depth">
@@ -56,7 +61,7 @@ export function LogitLens({ prompts }: { prompts: LensPrompt[] }) {
         <h4>Five most probable next tokens at this depth</h4>
         <ol>
           {row.top.map(t => (
-            <li className={`rk${t.piece === prompt.answer ? ' rk--next' : ''}`} key={t.piece}>
+            <li className={`rk${t.id === prompt.answer_id ? ' rk--next' : ''}`} key={t.id}>
               <span className="rk__name">{visible(t.piece)}</span>
               <span className="rk__bar"><i style={{ inlineSize: `${Math.max(1, t.p * 100)}%` }} /></span>
               <span className="rk__n">{t.p.toFixed(2)}</span>
@@ -68,7 +73,7 @@ export function LogitLens({ prompts }: { prompts: LensPrompt[] }) {
       <div className="lab__player">
         <PlayerKeys
           playing={playing}
-          onPlay={() => { if (depth >= last) setDepth(0); setPlaying(true); }}
+          onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
           onRestart={() => { setPlaying(false); setDepth(0); }}
           onBack={() => { setPlaying(false); setDepth(Math.max(0, depth - 1)); }}
@@ -95,6 +100,7 @@ export function LogitLens({ prompts }: { prompts: LensPrompt[] }) {
 }
 
 export interface StreamRow { layer: number; stream_rms: number; attention_update_rms: number; feed_forward_update_rms: number }
+const Hidden = ({ children }: { children: string }) => <span className="visually-hidden">{children}</span>;
 
 /** Per block: how large the stream is on entry and how much each sub-layer writes into it. */
 export function StreamLedger({ rows, finalRms }: { rows: StreamRow[]; finalRms: number }) {
@@ -113,20 +119,20 @@ export function StreamLedger({ rows, finalRms }: { rows: StreamRow[]; finalRms: 
             <div className="ledger__row" role="row" key={r.layer}>
               <span className="ledger__name" role="rowheader">Block {r.layer}</span>
               <span className="ledger__bars" role="cell">
-                <span className="ledger__bar ledger__bar--stream"><i style={bar(r.stream_rms)} /><b>{r.stream_rms.toFixed(2)}</b></span>
-                <span className="ledger__bar ledger__bar--attn"><i style={bar(r.attention_update_rms)} /><b>{r.attention_update_rms.toFixed(2)}</b></span>
-                <span className="ledger__bar ledger__bar--ff"><i style={bar(r.feed_forward_update_rms)} /><b>{r.feed_forward_update_rms.toFixed(2)}</b></span>
+                <span className="ledger__bar ledger__bar--stream"><i style={bar(r.stream_rms)} /><b><Hidden>stream on entry </Hidden>{r.stream_rms.toFixed(2)}</b></span>
+                <span className="ledger__bar ledger__bar--attn"><i style={bar(r.attention_update_rms)} /><b><Hidden>attention adds </Hidden>{r.attention_update_rms.toFixed(2)}</b></span>
+                <span className="ledger__bar ledger__bar--ff"><i style={bar(r.feed_forward_update_rms)} /><b><Hidden>feed-forward adds </Hidden>{r.feed_forward_update_rms.toFixed(2)}</b></span>
               </span>
             </div>
           ))}
           <div className="ledger__row" role="row">
             <span className="ledger__name" role="rowheader">Out</span>
             <span className="ledger__bars" role="cell">
-              <span className="ledger__bar ledger__bar--stream"><i style={bar(finalRms)} /><b>{finalRms.toFixed(2)}</b></span>
+              <span className="ledger__bar ledger__bar--stream"><i style={bar(finalRms)} /><b><Hidden>stream reaching the final norm </Hidden>{finalRms.toFixed(2)}</b></span>
             </span>
           </div>
         </div>
-        <p className="lab__hint">Each number is a root mean square over all positions and all 768 dimensions, averaged over the texts. “Out” is the stream as it reaches the final norm.</p>
+        <p className="lab__hint">Each number is a root mean square over every position except the first of each text, and over all dimensions. “Out” is the stream as it reaches the final norm.</p>
       </div>
     </Stage>
   );
@@ -149,7 +155,8 @@ function Bars({ values, scale, label }: { values: number[]; scale: number; label
 /** Scale and shift a vector and compare what RMSNorm and LayerNorm return. */
 export function NormPlayground() {
   const [scaleStep, setScaleStep] = useState(0);
-  const [shift, setShift] = useState(0);
+  const [shiftStep, setShiftStep] = useState(0);
+  const shift = shiftStep / 10;
   const a = useId(), b = useId();
   const factor = 2 ** (scaleStep / 10);
   const x = INPUT.map(v => v * factor + shift);
@@ -158,8 +165,6 @@ export function NormPlayground() {
   const rmsNorm = x.map(v => v / rmsOf(x));
   const centred = x.map(v => v - mean);
   const layerNorm = centred.map(v => v / (rmsOf(centred) || 1));
-  const base = INPUT.map(v => v / rmsOf(INPUT));
-  const moved = Math.max(...rmsNorm.map((v, i) => Math.abs(v - base[i])));
   const inputScale = Math.max(2.5, ...x.map(Math.abs));
   return (
     <Stage title="Scale it, shift it: what each norm removes" status={`× ${factor.toFixed(2)}, + ${shift.toFixed(1)}`} label="A vector under scaling and shifting, with its RMSNorm and LayerNorm outputs">
@@ -168,7 +173,7 @@ export function NormPlayground() {
           <label htmlFor={a}>Multiply the vector by <b>{factor.toFixed(2)}</b></label>
           <input id={a} type="range" min={-20} max={20} step={1} value={scaleStep} onChange={e => setScaleStep(Number(e.target.value))} />
           <label htmlFor={b}>Add <b>{shift.toFixed(1)}</b> to every entry</label>
-          <input id={b} type="range" min={-20} max={20} step={1} value={shift * 10} onChange={e => setShift(Number(e.target.value) / 10)} />
+          <input id={b} type="range" min={-20} max={20} step={1} value={shiftStep} onChange={e => setShiftStep(Number(e.target.value))} />
         </div>
         <div className="norm__grid">
           <div>
@@ -179,7 +184,7 @@ export function NormPlayground() {
           <div>
             <h4>After RMSNorm</h4>
             <Bars values={rmsNorm} scale={2.5} label="After RMSNorm" />
-            <p className="lab__hint">mean {(rmsNorm.reduce((s, v) => s + v, 0) / 8).toFixed(2)}, RMS 1.00</p>
+            <p className="lab__hint">mean {(rmsNorm.reduce((s, v) => s + v, 0) / x.length).toFixed(2)}, RMS 1.00</p>
           </div>
           <div>
             <h4>After LayerNorm</h4>
@@ -188,11 +193,9 @@ export function NormPlayground() {
           </div>
         </div>
         <p className="lab__caption norm__verdict" role="status" aria-live="polite">
-          {shift === 0
+          {shiftStep === 0
             ? 'Scaling alone changes neither output: both norms divide the scale back out.'
-            : moved < 0.005
-              ? 'RMSNorm’s output is where it started.'
-              : 'The shift changes RMSNorm’s output and leaves LayerNorm’s alone: LayerNorm subtracts the mean first, RMSNorm does not.'}
+            : 'The shift changes RMSNorm’s output and leaves LayerNorm’s alone: LayerNorm subtracts the mean first, RMSNorm does not.'}
         </p>
       </div>
     </Stage>

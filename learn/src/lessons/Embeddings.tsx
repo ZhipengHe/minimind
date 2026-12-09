@@ -7,12 +7,23 @@ import { LogitLens, NormPlayground, StreamLedger, type LensPrompt, type StreamRo
 import './embeddings.css';
 
 interface ResidualResult {
-  parameters: { total: number; groups: { name: string; count: number; share: number }[]; tied: boolean; hidden_size: number; layers: number };
-  residual: { texts: number; tokens_each: number; layers: (StreamRow & { mean_share: number })[]; final_stream_rms: number };
+  parameters: {
+    total: number; groups: { name: string; count: number; share: number }[]; tied: boolean; hidden_size: number; layers: number;
+    intermediate_size: number; attention_heads: number; key_value_heads: number;
+  };
+  initial: { entry_std: number; mean_row_norm: number };
+  residual: {
+    texts: number; positions: number; final_stream_rms: number; final_start_marker_stream_rms: number;
+    layers: (StreamRow & { mean_share: number; attention_cosine: number; feed_forward_cosine: number; start_marker_stream_rms: number })[];
+  };
   lens: LensPrompt[];
-  norms: { scale_change: number; tiny_scale_change: number; shift_change: number; layer_norm_shift_change: number; unit_gain_output_rms: number; eps: number; gains: { name: string; mean: number; min: number; max: number }[] };
+  lens_all_positions: { positions: number; by_depth: { after_block: number; agrees_with_final: number; mean_log_prob_of_final: number }[] };
+  norms: { scale_up_change: number; scale_down_change: number; tiny_scale_change: number; shift_change: number; layer_norm_shift_change: number; unit_gain_output_rms: number; eps: number; gains: { name: string; mean: number; min: number; max: number }[] };
   embedding: {
     rows: number; width: number; lines_counted: number; tokens_counted: number; never_seen: number; mean_norm: number; norm_frequency_spearman: number;
+    norm_frequency_spearman_all_tokens: number; shortest_row_norm: number; never_seen_mean_norm: number;
+    most_frequent: { piece: string; occurrences: number; row_norm: number }[];
+    depth_zero: { tokens_returning_themselves: number; lowest_self_probability: number };
     bands: { ranks: [number, number]; tokens: number; mean_norm: number; occurrences_min: number; occurrences_max: number }[];
     neighbours: { token: string; id: number; nearest: { piece: string; cosine: number }[] }[];
   };
@@ -20,7 +31,8 @@ interface ResidualResult {
 
 const RUN = 'uv run --python .venv python learn/lab/residual.py';
 const { Cite, Sources } = makeReferences(pickReferences([
-  'bengio2003', 'mikolov2013', 'press2017', 'he2016', 'he2016identity', 'vaswani2017', 'ba2016', 'zhang2019', 'xiong2020',
+  'bengio2003', 'mikolov2013', 'press2017', 'he2016', 'he2016identity', 'vaswani2017', 'radford2019', 'ba2016', 'zhang2019', 'xiong2020',
+  'elhage2021', 'nostalgebraist2020', 'belrose2023',
 ]));
 
 // English readings of the Chinese tokens that appear in the neighbour table.
@@ -30,10 +42,12 @@ const GLOSS: Record<string, string> = {
 };
 const shown = (piece: string) => piece.replace(/ /g, '␣');
 const pct = (share: number) => (share * 100).toFixed(1);
+const listed = (items: (string | number)[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
 
 export default function Embeddings() {
   const data = useResult<ResidualResult>('residual.json');
   const finalGain = data?.norms.gains.find(g => g.name === 'norm')?.mean;
+  const share = (group: string) => data?.parameters.groups.find(g => g.name.startsWith(group))?.share ?? 0;
   return (
     <>
       <header className="head">
@@ -41,7 +55,7 @@ export default function Embeddings() {
         <div className="head__meta">
           <span>Lesson <b>3 of 14</b></span>
           <span>Reads <b>model/model_minimind.py</b></span>
-          <span>Needs <b>the released pretrained weights</b></span>
+          <span>Needs <b>the released pretrained weights and the pretraining file</b></span>
         </div>
       </header>
       <p className="lede">
@@ -69,7 +83,7 @@ export default function Embeddings() {
         notes={[
           { at: 'nn.Embedding(config.vocab_size, config.hidden_size)', text: 'A table of 6,400 rows and 768 columns. Each row is the learned vector of one token.' },
           { at: 'self.dropout(self.embed_tokens(input_ids))', text: 'The start of the stream. Dropout is 0 by default, so this is the row itself. Note what is absent: nothing about position is added here. Position enters inside attention, in lesson 4.' },
-          { at: 'self.model.embed_tokens.weight = self.lm_head.weight', text: 'The input table and the output layer are made the same tensor. One set of 4.9 million numbers does both jobs and receives gradients from both.' },
+          { at: 'self.model.embed_tokens.weight = self.lm_head.weight', text: 'The input table and the output layer are made the same tensor. One set of numbers does both jobs and receives gradients from both.' },
         ]}
       />
       {data ? (
@@ -79,11 +93,19 @@ export default function Embeddings() {
           answer={{ kind: 'choice', options: ['The embedding table', 'The attention layers', 'The feed-forward layers', 'They are split about equally'], correct: 2 }}
         >
           <p>
-            The feed-forward layers, with {pct(data.parameters.groups[0].share)}% of the total. Attention has{' '}
-            {pct(data.parameters.groups[1].share)}% and the embedding table {pct(data.parameters.groups[2].share)}%.
-            All the norms together are a rounding error. Attention gets most of the attention in
-            descriptions of the Transformer, but most of what this model has learned is stored in its
-            feed-forward layers, which lesson 5 opens up.
+            The feed-forward layers, with {pct(share('Feed-forward'))}% of the total. Attention has{' '}
+            {pct(share('Attention projections'))}% and the embedding table {pct(share('Token embedding'))}%. All the
+            norms together are a rounding error (they include a third use of RMSNorm, on attention's queries
+            and keys, which lesson 4 covers). Attention gets most of the attention in descriptions of the
+            Transformer, but most of this model's parameters, and so most of its capacity, sit in its
+            feed-forward layers.
+          </p>
+          <p>
+            The split is more lopsided here than in the original design, for two reasons that later lessons
+            explain. The feed-forward layer has three weight matrices of {data.parameters.hidden_size} ×{' '}
+            {data.parameters.intermediate_size.toLocaleString('en')} where the classic one has two (lesson 5). And
+            keys and values use {data.parameters.key_value_heads} heads against {data.parameters.attention_heads} for
+            queries, which halves two of attention's four matrices (lesson 4).
           </p>
         </Predict>
       ) : <NeedsResult command={RUN} />}
@@ -95,7 +117,7 @@ export default function Embeddings() {
       <Experiment<ResidualResult>
         command={RUN}
         result="residual.json"
-        what="The script loads the released pretrained weights and probes them with hooks. This first table takes the embedding row of a token and lists the six rows with the highest cosine similarity to it."
+        what="The script loads the released pretrained weights and probes them with hooks. This first table takes the embedding row of a token and lists the rows with the highest cosine similarity to it, leaving out pieces that are not printable on their own."
       >
         {d => (
           <div className="table-wrap">
@@ -118,13 +140,21 @@ export default function Embeddings() {
         )}
       </Experiment>
       <p>
-        Lesson 1 argued that rare tokens get little training signal. The embedding table lets you check:
-        if a row is rarely updated it should stay near its small random starting value.
+        Read the rows one by one when you load the table. The Chinese tokens and the numerals behave as the
+        claim says: their neighbours are related words. Not every row is that good. The neighbours of the English
+        word “ cat” are unrelated fragments at low similarity, although other English words in the table do
+        well. A row can only be as good as the contexts its token was seen in, and English is a small
+        minority of this model's training text.
+      </p>
+      <p>
+        Lesson 1 argued that rare tokens receive little informative training signal. It is tempting to look
+        for that in the table directly: a row that is rarely updated should stay close to its small random
+        starting value. The next measurement shows why that test fails here, and what it finds instead.
       </p>
       <Experiment<ResidualResult>
         command={RUN}
         result="residual.json"
-        what="The same script counts how often each token occurs in 5,000 lines of pretraining text, sorts the vocabulary from most to least frequent, and reports the average length of the embedding rows in each band."
+        what="The same script counts how often each token occurs in a sample of pretraining text, sorts the vocabulary from most to least frequent, and reports the average length of the embedding rows in each band. It also builds a fresh, untrained model to see how long rows are before training."
       >
         {d => (
           <>
@@ -139,14 +169,29 @@ export default function Embeddings() {
                       <td>{b.mean_norm.toFixed(2)}</td>
                     </tr>
                   ))}
+                  <tr><td>Any row before training</td><td>n/a</td><td>{d.initial.mean_row_norm.toFixed(2)}</td></tr>
                 </tbody>
               </table>
             </div>
             <p>
-              The rarest band has the shortest rows, and across the vocabulary the rank correlation between
-              frequency and row length is {d.embedding.norm_frequency_spearman.toFixed(2)}: a real effect,
-              not a strong one. {d.embedding.never_seen.toLocaleString('en')} of the {d.embedding.rows.toLocaleString('en')} tokens
-              did not occur at all in {d.embedding.tokens_counted.toLocaleString('en')} tokens of text.
+              Before training every entry is drawn with a standard deviation of {d.initial.entry_std.toFixed(2)} (the
+              transformers library's default, applied when the model calls <code>post_init()</code>), which
+              makes every row about {d.initial.mean_row_norm.toFixed(2)} long. No row is still there. The shortest
+              is {d.embedding.shortest_row_norm.toFixed(2)}, and the {d.embedding.never_seen.toLocaleString('en')} tokens
+              that never occur in {d.embedding.tokens_counted.toLocaleString('en')} tokens of text
+              average {d.embedding.never_seen_mean_norm.toFixed(2)}, about twice their starting length.
+            </p>
+            <p>
+              The reason is the tied matrix. In its output role every row receives a gradient at every
+              position, whether or not its token occurs: the push term of lesson 1. So row length cannot tell
+              trained rows from untrained ones. It does vary with frequency, with a rank correlation
+              of {d.embedding.norm_frequency_spearman.toFixed(2)} over the tokens that occur, but not in a simple
+              way: the two most frequent tokens of all,{' '}
+              {d.embedding.most_frequent.slice(0, 2).map((t, i) => <span key={i}>{i > 0 && ' and '}“{t.piece}” ({t.row_norm.toFixed(2)})</span>)},
+              have rows as short as the never-seen ones. Row length, then, is not a measure of how
+              well a token has been learned. What a rare row lacks is not movement but informative
+              movement: it is pushed at every position and pulled towards its own contexts only on the few
+              occasions its token occurs.
             </p>
           </>
         )}
@@ -172,27 +217,60 @@ export default function Embeddings() {
       <p>Writing <Tex>{'h_\\ell'}</Tex> for the stream after block <Tex>{'\\ell'}</Tex>, the whole model is a sum:</p>
       <Tex block>{'h_L \\;=\\; \\underbrace{e_{x}}_{\\text{embedding}} \\;+\\; \\sum_{\\ell=1}^{L} \\Big( \\mathrm{Attn}_\\ell\\big(\\mathrm{N}(h_{\\ell-1})\\big) + \\mathrm{FF}_\\ell\\big(\\mathrm{N}(h_{\\ell-1} + \\mathrm{Attn}_\\ell)\\big) \\Big)'}</Tex>
       <p>
-        Sixteen sub-layers each contribute one term, and the output layer reads the total. This is why the
-        vector is called a stream: later blocks see everything earlier blocks wrote, and nothing is ever
-        overwritten, only added to.
+        Here <Tex>{'\\mathrm{N}'}</Tex> stands for each sub-layer's own norm (two per block, each with its own
+        gain; one more, the final norm, is applied to the total before the output layer), and <Tex>{'\\mathrm{Attn}_\\ell'}</Tex> inside the second term abbreviates the attention
+        update just computed. Two sub-layers per block each contribute one term, and the output layer reads
+        the total. Interpretability researchers call this running sum the residual
+        stream<Cite id="elhage2021" />: every sub-layer reads from it and writes to it, and later blocks see
+        everything earlier ones wrote. Nothing is overwritten in place, although a later update can cancel
+        an earlier one by writing its opposite.
       </p>
-      <Predict
-        id="embeddings-stream-growth"
-        question="Every sub-layer reads a normalised copy of the stream. What happens to the size of the stream itself as it passes through the eight blocks?"
-        answer={{ kind: 'choice', options: ['It stays about constant: the norms hold it in place', 'It grows from block to block', 'It shrinks towards zero'], correct: 1 }}
-      >
-        <p>
-          It grows. The norms sit on the branches, not on the stream, so nothing ever scales the stream
-          back down, and each block adds to it. The figure below measures it on real text.
-        </p>
-      </Predict>
-      {data ? <StreamLedger rows={data.residual.layers} finalRms={data.residual.final_stream_rms} /> : <NeedsResult command={RUN} />}
-      <p>
-        Read the figure from the top. The embedding is a small vector. By the last block the stream is
-        many times larger, and the final feed-forward layer writes an update about as large as everything
-        that came before it. The numbers are averages over {data ? data.residual.texts : 'a set of'} real
-        texts.
-      </p>
+      {data ? (
+        <Predict
+          id="embeddings-stream-growth"
+          question="Every sub-layer reads a normalised copy of the stream. What happens to the size of the stream itself as it passes through the blocks?"
+          answer={{ kind: 'choice', options: ['It stays about constant: the norms hold it in place', 'It grows from block to block', 'It shrinks towards zero'], correct: 1 }}
+          after={<StreamLedger rows={data.residual.layers} finalRms={data.residual.final_stream_rms} />}
+        >
+          <p>
+            It grows. The norms sit on the branches, not on the stream, so nothing holds the stream at a
+            fixed size. Growth is still not automatic, since an update could cancel what is there. The
+            figure that has opened below measures what happens on real text.
+          </p>
+        </Predict>
+      ) : <NeedsResult command={RUN} />}
+      {data && (
+        <>
+          <p>
+            Read the figure from the top once it is open. The embedding is a small vector. By the last block
+            the stream is about {Math.round(data.residual.layers[data.residual.layers.length - 1].stream_rms / data.residual.layers[0].stream_rms)} times
+            larger, and the final feed-forward layer writes an update larger than the stream it reads. The
+            numbers are root mean squares over {data.residual.positions.toLocaleString('en')} positions
+            of {data.residual.texts} real texts. The first position of each text is left out: it always holds the
+            start marker, and its stream behaves differently, growing
+            to {data.residual.final_start_marker_stream_rms.toFixed(1)} by the end.
+          </p>
+          <p>
+            Why does the stream grow? Because the updates point mostly sideways to it. The cosine between
+            an update and the stream it is added to lies
+            between {Math.min(...data.residual.layers.flatMap(l => [l.attention_cosine, l.feed_forward_cosine])).toFixed(2).replace('-', '−')} and{' '}
+            {Math.max(...data.residual.layers.flatMap(l => [l.attention_cosine, l.feed_forward_cosine])).toFixed(2)} across
+            all the sub-layers, and for exactly perpendicular vectors (cosine 0) squared sizes add. Several cosines are clearly
+            negative: the feed-forward layers of
+            blocks {listed(data.residual.layers.filter(l => l.feed_forward_cosine < -0.1).map(l => l.layer))} partly
+            remove what is already there.
+          </p>
+          <p>
+            And why do the updates themselves grow with depth? Every reader of the stream looks at a
+            normalised copy, so an update matters to later readers only in proportion to the stream's
+            current size. In a stream that has grown, a block must write more to be heard. Measured against
+            the stream it reads, each feed-forward layer after the first writes
+            between {Math.min(...data.residual.layers.slice(1).map(l => l.feed_forward_update_rms / l.stream_rms)).toFixed(1)} and{' '}
+            {Math.max(...data.residual.layers.slice(1).map(l => l.feed_forward_update_rms / l.stream_rms)).toFixed(1)} times
+            its size.
+          </p>
+        </>
+      )}
       <Deeper title="Why an identity path keeps a deep network trainable">
         <p>
           Unroll the sum from any block <Tex>{'\\ell'}</Tex> to the end:{' '}
@@ -202,8 +280,8 @@ export default function Embeddings() {
         <Tex block>{'\\frac{\\partial \\mathcal{L}}{\\partial h_\\ell} \\;=\\; \\frac{\\partial \\mathcal{L}}{\\partial h_L}\\left( I \\;+\\; \\frac{\\partial}{\\partial h_\\ell} \\sum_{k > \\ell} F_k(h_{k-1}) \\right)'}</Tex>
         <p>
           The identity term means the gradient at the output reaches every block unchanged, in addition to
-          whatever arrives through the later blocks. Without the skip, the gradient would be a product of
-          eight Jacobians and could shrink or blow up with depth. This is the analysis of the follow-up
+          whatever arrives through the later blocks. Without the skip, the gradient would be a product with
+          one Jacobian per later block and could shrink or blow up with depth. This is the analysis of the follow-up
           residual-network paper, which showed that signals propagate directly between any two blocks
           provided the skip path is a pure identity<Cite id="he2016identity" />.
         </p>
@@ -211,8 +289,10 @@ export default function Embeddings() {
           “Pure identity” is the reason the norms are inside the branches. The original residual network
           applied a nonlinearity after each addition, and the original Transformer applied its norm there:
           each sub-layer was followed by “layer normalization” of the sum<Cite id="vaswani2017" />. Both
-          put something on the skip path. Moving the norm to the input of each branch, as this repository
-          does, leaves the stream untouched from embedding to output.
+          put something on the skip path. Moving the norm to the input of each branch leaves the stream
+          untouched from embedding to output. GPT-2 made that move for language models, describing it as
+          “similar to a pre-activation residual network”, and added one more norm after the last
+          block<Cite id="radford2019" />. This repository has the same arrangement.
         </p>
       </Deeper>
 
@@ -236,7 +316,7 @@ export default function Embeddings() {
       />
       <NormPlayground />
       <p>
-        The stage shows the trade. Both norms are unaffected by multiplying the vector, which is the
+        The stage shows the trade. Both norms are unaffected by multiplying the vector by a positive number, which is the
         property that matters for a growing stream. Only LayerNorm is also unaffected by adding a constant
         to every entry. Whether that second invariance is worth its cost is an empirical question.
       </p>
@@ -249,9 +329,13 @@ export default function Embeddings() {
           <p>
             Between {(Math.min(...data.residual.layers.map(l => l.mean_share)) * 100).toFixed(2)}% and{' '}
             {(Math.max(...data.residual.layers.map(l => l.mean_share)) * 100).toFixed(2)}%, depending on the
-            block. A vector in 768 dimensions with no reason to favour one sign has a mean close to zero
-            already, so subtracting it would change almost nothing. This is the bet RMSNorm makes: the
-            paper’s hypothesis is that the re-centring part of LayerNorm is dispensable.
+            block. That is what chance alone gives. The mean of a vector is its component along one
+            particular direction out of {data.parameters.hidden_size}, the one with all entries equal, and a
+            vector with no preference for that direction carries 1/{data.parameters.hidden_size}, or{' '}
+            {(100 / data.parameters.hidden_size).toFixed(2)}%, of its squared size there. LayerNorm is RMSNorm
+            applied after removing that single component, so on these vectors the two would agree almost
+            exactly. Whether training also does as well without re-centring is a separate question; it is
+            the RMSNorm paper's hypothesis, which its experiments support<Cite id="zhang2019" />.
           </p>
         </Predict>
       ) : <NeedsResult command={RUN} />}
@@ -266,7 +350,8 @@ export default function Embeddings() {
               <table className="data">
                 <thead><tr><th>Change to the input</th><th>Largest change in the output</th></tr></thead>
                 <tbody>
-                  <tr><td>RMSNorm, input multiplied by 0.1 or 10</td><td>{d.norms.scale_change.toExponential(1)}</td></tr>
+                  <tr><td>RMSNorm, input multiplied by 10</td><td>{d.norms.scale_up_change.toExponential(1)}</td></tr>
+                  <tr><td>RMSNorm, input multiplied by 0.1</td><td>{d.norms.scale_down_change.toExponential(1)}</td></tr>
                   <tr><td>RMSNorm, 3 added to every entry</td><td>{d.norms.shift_change.toFixed(2)}</td></tr>
                   <tr><td>LayerNorm, 3 added to every entry</td><td>{d.norms.layer_norm_shift_change.toExponential(1)}</td></tr>
                   <tr><td>RMSNorm, input multiplied by 0.001</td><td>{d.norms.tiny_scale_change.toFixed(2)}</td></tr>
@@ -276,7 +361,9 @@ export default function Embeddings() {
             <p>
               The last row is the small print. The ε inside the square root, {d.norms.eps.toExponential(0)} here,
               stops a division by zero, and it also means a vector whose entries are around a thousandth is
-              no longer scaled all the way up to RMS 1. The learned gains stay close to 1 inside the blocks
+              no longer scaled all the way up to RMS 1. Its trace is already visible in the second row:
+              shrinking the input tenfold moves the output in the fourth decimal, where enlarging it tenfold
+              moves nothing beyond rounding. The learned gains stay close to 1 inside the blocks
               (from {Math.min(...d.norms.gains.filter(g => g.name !== 'norm').map(g => g.mean)).toFixed(2)} to{' '}
               {Math.max(...d.norms.gains.filter(g => g.name !== 'norm').map(g => g.mean)).toFixed(2)} on average),
               and the final norm, the one feeding the output layer, learned a larger
@@ -285,7 +372,7 @@ export default function Embeddings() {
           </>
         )}
       </Experiment>
-      <Deeper title="Where the norm sits, and why this repository needs no warm-up">
+      <Deeper title="Where the norm sits, and why this repository gets away without a warm-up">
         <p>
           The original Transformer normalised after each addition (post-norm). This repository normalises
           before each sub-layer (pre-norm) and once more at the very end, since nothing else would bring the
@@ -305,7 +392,16 @@ export default function Embeddings() {
           that with post-norm the expected gradients near the output are large at initialisation, which is
           why such models need a learning-rate warm-up, and that with pre-norm the gradients are
           well-behaved from the start, so the warm-up can be removed<Cite id="xiong2020" />. The
-          repository’s learning-rate schedule agrees with that: it begins at its maximum on the first step.
+          repository’s learning-rate schedule is consistent with that: it begins at its maximum on the first
+          step. That is weaker than showing pre-norm is what makes it safe. This trainer also clips
+          gradients (lesson 7), the model is only eight blocks deep, and warm-up remains common practice in
+          larger pre-norm models, partly for the optimiser's sake.
+        </p>
+        <p>
+          One more thing the repository leaves out: GPT-2 shrinks the initial weights of the layers that
+          write to the stream by <Tex>{'1/\\sqrt{N}'}</Tex>, with <Tex>{'N'}</Tex> the number of such
+          layers, to account for how their contributions pile up<Cite id="radford2019" />. Here the model
+          defines no initialisation of its own and takes the library default for every weight matrix.
         </p>
         <Code
           source={utilsSource}
@@ -319,28 +415,70 @@ export default function Embeddings() {
       <p>
         If the output layer can read the stream after block 8, it can be pointed at the stream after any
         other block too: apply the final norm and the output layer to an intermediate vector and see which
-        tokens it favours. Interpretability researchers call this the logit lens. It is a diagnostic, not
-        something the model does, but it makes the sum from earlier visible one term at a time.
+        tokens it favours. Interpretability researchers call this the logit
+        lens<Cite id="nostalgebraist2020" />. It is a diagnostic, not something the model does, but it makes
+        the sum from earlier visible one term at a time.
       </p>
-      <Predict
-        id="embeddings-lens-zero"
-        question="Point the output layer at the embedding itself, before any block has run. For the prompt “The capital of France is”, what does it predict?"
-        answer={{ kind: 'choice', options: ['A very common token, such as “the”', 'The token it was just given, “is”', 'Nothing in particular: a nearly flat spread over the vocabulary'], correct: 1 }}
-      >
-        <p>
-          The token it was just given, with a probability that rounds to 1. The embedding of “is” is a row of
-          the shared matrix, and the output layer scores every token by its dot product with that row. A
-          row’s dot product with itself is its squared length, which beats its dot product with any other
-          row by a wide margin, because rows in 768 dimensions are far from parallel. Everything the model
-          knows about what comes <em>next</em> has to be added by the blocks.
-        </p>
-      </Predict>
-      {data ? <LogitLens prompts={data.lens} /> : <NeedsResult command={RUN} />}
+      {data ? (
+        <Predict
+          id="embeddings-lens-zero"
+          question="Point the output layer at the embedding itself, before any block has run. For the prompt “The capital of France is”, what does it predict?"
+          answer={{ kind: 'choice', options: ['A very common token, such as “the”', 'The token it was just given, “is”', 'Nothing in particular: a nearly flat spread over the vocabulary'], correct: 1 }}
+          after={<LogitLens prompts={data.lens} vocabulary={data.embedding.rows} />}
+        >
+          <p>
+            The token it was just given, with a probability that rounds to 1. The embedding of “is” is a row of
+            the shared matrix, and the output layer scores every token by its dot product with that row. A
+            row’s dot product with itself is its squared length. Another row could beat that only by being
+            both close in direction and longer, and in this model none is: the script tries
+            all {data.embedding.rows.toLocaleString('en')} tokens,
+            and {data.embedding.depth_zero.tokens_returning_themselves.toLocaleString('en')} come back as themselves,
+            the least certain with probability {data.embedding.depth_zero.lowest_self_probability.toFixed(3)}.
+            Everything the model knows about what comes <em>next</em> has to be added by the blocks.
+          </p>
+        </Predict>
+      ) : <NeedsResult command={RUN} />}
       <p>
-        Play each prompt. The answer does not build up gradually from the first block. For most of the depth
-        the favoured tokens are generic continuations, and the specific answer arrives in the last one or
-        two blocks. Compare that with the stream figure above: those are the same blocks whose updates were
-        largest.
+        Play each prompt in the stage that opens under the prediction. In all four, the token the model
+        finally chooses takes the lead late, within the last three blocks, and before that the lens favours
+        generic continuations. Late is not the same as sudden, though: in the Sunset and Seasons prompts the
+        answer's probability climbs over three blocks.
+      </p>
+      {data && (
+        <>
+          <p>
+            Four prompts prove little, so the script also applies the lens at
+            all {data.lens_all_positions.positions.toLocaleString('en')} positions of the texts used for the stream
+            figure and compares each depth with the model's final choice:
+          </p>
+          <div className="table-wrap">
+            <table className="data">
+              <thead><tr><th>Stream read after</th><th>Lens already agrees with the final choice</th><th>Average log-probability of the final choice</th></tr></thead>
+              <tbody>
+                {data.lens_all_positions.by_depth.map(d => (
+                  <tr key={d.after_block}>
+                    <td>{d.after_block === 0 ? 'the embedding' : `block ${d.after_block}`}</td>
+                    <td>{(d.agrees_with_final * 100).toFixed(0)}%</td>
+                    <td>{d.mean_log_prob_of_final.toFixed(1).replace('-', '−')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Both readings hold at once. The final choice becomes the lens's favourite late: two blocks
+            before the end it leads at only {(data.lens_all_positions.by_depth[data.lens_all_positions.by_depth.length - 3].agrees_with_final * 100).toFixed(0)}%
+            of positions. Yet its log-probability rises at every single block, so the answer is being
+            assembled all the way through.
+          </p>
+        </>
+      )}
+      <p>
+        One caution applies to everything in this section. The lens can only show what is already expressed
+        in the output layer's coordinates. An intermediate stream may hold the same information in another
+        form that later blocks translate, so a late arrival in the lens is not proof that the model had not
+        worked the answer out earlier. A later study found the plain lens unreliable for this reason and
+        proposed training a small translating map for each layer<Cite id="belrose2023" />.
       </p>
       {data && finalGain !== undefined && (
         <Deeper title="Why the lens returns the input token at depth zero, with numbers">
@@ -351,11 +489,13 @@ export default function Embeddings() {
           <Tex block>{'z_j \\;=\\; e_j \\cdot \\Big( g \\odot \\frac{e_i}{\\mathrm{rms}(e_i)} \\Big) \\;\\approx\\; \\bar{g}\\, \\sqrt{d}\\; \\lVert e_j \\rVert \\cos(e_i, e_j)'}</Tex>
           <p>
             using <Tex>{'\\mathrm{rms}(e_i) = \\lVert e_i \\rVert / \\sqrt{d}'}</Tex> and treating the gain as its
-            average <Tex>{'\\bar g'}</Tex>. For this model the rows have average
-            length {data.embedding.mean_norm.toFixed(2)}, the final gain averages {finalGain.toFixed(2)}, and{' '}
-            <Tex>{'\\sqrt{768} = 27.7'}</Tex>, so the token’s own score
-            is about {(finalGain * Math.sqrt(768) * data.embedding.mean_norm).toFixed(0)}, while a token whose
-            row has cosine 0.5 with it scores about half that. A gap of that size in the exponent of a
+            average <Tex>{'\\bar g'}</Tex>. For “{shown(data.lens[0].last_token)}” the row has
+            length {data.lens[0].last_token_row_norm.toFixed(2)}, the final gain averages {finalGain.toFixed(2)},
+            and <Tex>{`\\sqrt{${data.parameters.hidden_size}} = ${Math.sqrt(data.parameters.hidden_size).toFixed(1)}`}</Tex>,
+            so the formula puts the token’s own score
+            at {(finalGain * Math.sqrt(data.parameters.hidden_size) * data.lens[0].last_token_row_norm).toFixed(1)}. The
+            measured score is {data.lens[0].depth_zero_own_logit.toFixed(1)}, and the runner-up
+            scores {data.lens[0].depth_zero_runner_up_logit.toFixed(1)}. A gap of that size in the exponent of a
             softmax leaves nothing for any other token.
           </p>
           <p>
@@ -378,7 +518,7 @@ export default function Embeddings() {
       </Check>
       <Check question="What would break if the final norm before the output layer were removed?">
         <p>
-          The output layer would see a stream whose scale depends on depth and on the input. Since scores
+          The output layer would see a stream whose scale varies with the position and the input. Since scores
           are dot products, a larger stream means sharper probabilities for no good reason, and the scale
           the output layer was trained for would no longer hold.
         </p>
@@ -392,16 +532,17 @@ export default function Embeddings() {
       </Check>
       <Check question="Input and output embeddings are tied. Give one benefit and one constraint that follow.">
         <p>
-          Benefit: the vocabulary is paid for once, 4.9 million parameters in place of 9.8 million, and
-          every row is trained by both roles. Constraint: a token’s input vector and its output direction
+          Benefit: the vocabulary is paid for once, not twice, and every row is trained by both roles. Constraint: a token’s input vector and its output direction
           must be the same, which is exactly why the lens at depth zero predicts the input token.
         </p>
       </Check>
-      <Check question="Why can this repository start training at the full learning rate?">
+      <Check question="The repository’s schedule starts at the full learning rate. What makes that plausible, and what does it not prove?">
         <p>
           With the norm before each sub-layer the skip path is a pure identity and gradients are
           well-behaved at initialisation. The warm-up used with the original post-norm Transformer guards
-          against large early gradients near the output, which this arrangement does not have.
+          against large early gradients near the output, which this arrangement does not have. It does not
+          prove that pre-norm removes every need for a warm-up: the trainer also clips gradients, the model
+          is shallow, and larger pre-norm models commonly still warm up.
         </p>
       </Check>
 
@@ -428,9 +569,18 @@ export default function Embeddings() {
             title: 'Normalisation and where to put it',
             items: [
               { id: 'vaswani2017', why: 'The original Transformer, with its norm after each addition. Section 3.1 describes the arrangement this repository departs from.' },
+              { id: 'radford2019', why: 'GPT-2. One sentence of Section 2.3 describes the arrangement used here: the norm moved to the input of each sub-block, and one more norm after the last block.' },
               { id: 'ba2016', why: 'Layer normalisation: statistics from one example’s own activations, so it works for sequences of any length and at batch size one.' },
               { id: 'zhang2019', why: 'RMSNorm: drops the mean subtraction on the hypothesis that only the rescaling matters. Short, with the invariance analysis in Section 4.' },
               { id: 'xiong2020', why: 'Shows why the original placement needs warm-up and the pre-norm placement does not. The theory is at initialisation; the experiments carry it through training.' },
+            ],
+          },
+          {
+            title: 'Reading the stream (recent, and not from journals)',
+            items: [
+              { id: 'elhage2021', why: 'The source of the “residual stream” picture: layers that read from and write to one shared sum. An online article, and the standard reference for the term.' },
+              { id: 'nostalgebraist2020', why: 'The blog post that introduced the logit lens, on GPT-2. Cited because it is where the method comes from.' },
+              { id: 'belrose2023', why: 'Shows where the plain lens misleads and proposes a trained correction for each layer. Read it before drawing conclusions from any lens plot, this lesson’s included.' },
             ],
           },
         ]}

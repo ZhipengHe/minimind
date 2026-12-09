@@ -29,7 +29,7 @@ This file is the working record for building the 14 lessons. Read it first when 
 |---|---|---|---|
 | 1 | Tokenizer | `trainer/train_tokenizer.py` | done: written, reviewed, findings applied (`reviews/01-tokenizer.md`) |
 | 2 | Data and the objective | `dataset/lm_dataset.py` | done: written, reviewed, findings applied (`reviews/02-data.md`) |
-| 3 | Embeddings, norms and the residual stream | `model/model_minimind.py` | written, committed; independent review in progress |
+| 3 | Embeddings, norms and the residual stream | `model/model_minimind.py` | done: written, reviewed, findings applied (`reviews/03-embeddings.md`) |
 | 4 | Attention and RoPE | `model/model_minimind.py` | not started |
 | 5 | Feed-forward and MoE | `model/model_minimind.py` | not started |
 | 6 | Decoding and sampling | `model/model_minimind.py` | not started |
@@ -52,7 +52,20 @@ This file is the working record for building the 14 lessons. Read it first when 
 - [x] Previous/next links and the done button generated from the lesson index (`src/main.tsx`)
 - [x] Every trainer smoke-tested on this machine (all eight run unmodified; `train_agent.py` needs `--num_workers 0` on Windows, and the three RL trainers need `--reward_model_path ../out/reward/internlm2-1_8b-reward`)
 
+## Runs on this machine
+
+Trainers are launched through `learn/lab/run_trainer.py`, which runs them unmodified from `trainer/`, logs to `out/runs/<name>/train.log`, copies the weights at chosen steps to `out/runs/<name>/step_<n>.pth`, and writes `run.json` when the trainer exits. Nothing announces the end of a run, so look at the log at every lesson commit.
+
+- Pretraining, one epoch of `pretrain_t2t_mini.jsonl` (39,695 steps, about two hours), started 2026-12-09 16:32 as `local_pretrain`. Check: last lines of `out/runs/local_pretrain/train.log`, and `out/runs/local_pretrain/run.json` once it has ended. Final weights: `out/local_pretrain_768.pth`.
+- If it died, restart from the repository root with
+  `.venv\Scripts\python.exe learn/lab/run_trainer.py local_pretrain --keep 500,1000,2000,4000,8000,16000,32000 -- train_pretrain.py --epochs 1 --save_weight local_pretrain --save_interval 500 --from_resume 1`
+- While the GPU is training, do not record wall-clock figures (cache timing in lesson 4, speed in lessons 6 and 14): time on the CPU or wait. A CPU lab script running beside the trainer also slows its data loading.
+- The launcher has only been exercised with `train_pretrain.py`. Before queueing the runs for lessons 8 to 13, run it once with each of the other trainers on the 20-step subsets in `out/data/`: LoRA, PPO and distillation may save under different file names.
+
 ## Open facts to keep true
+
+- Lesson 1 leftovers: `tokenizer.json` carries `pieces` that the page does not read while the prose types "four pieces"; the Cover and Thomas chapter claims and the Schuster and Nakajima description were entered from metadata and should be checked or softened.
+- The final whole-course review should be pointed at the diffs of `f2e5615` and `a3eb7c5` and of the lesson 3 review commit, which no reviewer has read.
 
 - The home page says which lessons need downloads and how large the files are. Re-check those claims once the lessons are written (`sft_t2t_mini.jsonl` is 1.74 GB; the RL lessons need a 3.4 GB reward model).
 - Lesson titles appear in `learn/index.html` (twice) and `learn/src/lessons/index.ts`. Lesson 12 covers CISPO as well, which is the default loss in `train_grpo.py` and `train_agent.py`.
@@ -94,3 +107,4 @@ Lessons 2 to 6:
 - 2026-12-09: Lesson 2 written (`lab/data.py`, three demos on the shared stage). Shared demo pieces are in `src/stage.tsx`; `BpeLab.tsx` still has its own copies until the Lesson 1 review returns.
 - 2026-12-09: Lesson 3 written (`lab/residual.py`: parameter ledger, stream sizes per block, logit lens on the released weights; three demos). Lesson 1 review saved to `reviews/01-tokenizer.md`.
 - 2026-12-09: reviews of lessons 1 and 2 applied. Lessons learned for later ones: a quantity quoted per byte or per token must use the same tokens in numerator and denominator; explain a measured number only with a mechanism that a control measurement supports; a demo that shows an excerpt must say so; a prediction must not sit below the code or demo that answers it (`Predict` takes an `after` prop for that).
+- 2026-12-09: review of lesson 3 applied. Lessons learned: with tied weights every embedding row is updated at every position, so row length says nothing about how often a token was seen; pool positions only when they behave alike (the start-marker position has a stream several times larger than the rest); when a few showcase prompts carry a claim, measure it over all positions as well; a lens-style readout shows only what is expressed in the output layer's coordinates; do not read a parameter share as "where the knowledge is", or "does not use X" as "does not need X".

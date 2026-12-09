@@ -18,6 +18,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
+sys.stdout.reconfigure(encoding="utf-8")  # the summary prints Chinese text
 
 import torch  # noqa: E402
 import torch.nn.functional as F  # noqa: E402
@@ -33,7 +34,7 @@ LENS_PROMPTS = [
     {"label": "France", "text": "The capital of France is", "gloss": None},
     {"label": "Sunset", "text": "太阳从东方升起，从西方", "gloss": "The sun rises in the east and, in the west, it"},
     {"label": "Beijing", "text": "中国的首都是", "gloss": "The capital of China is"},
-    {"label": "1 + 1", "text": "1 + 1 =", "gloss": None},
+    {"label": "Seasons", "text": "一年有四个季节：春、夏、秋、", "gloss": "A year has four seasons: spring, summer, autumn,"},
 ]
 NEIGHBOUR_TOKENS = [" cat", "猫", " China", "北京", " two", "3", " good", "苹果"]
 
@@ -74,13 +75,28 @@ def main():
         "tied": model.model.embed_tokens.weight is model.lm_head.weight,
         "hidden_size": model.config.hidden_size,
         "layers": len(layers),
+        "intermediate_size": model.config.intermediate_size,
+        "attention_heads": model.config.num_attention_heads,
+        "key_value_heads": model.config.num_key_value_heads,
     }
+
+    # What the weights looked like before training: a fresh model built the same way.
+    torch.manual_seed(0)
+    fresh = MiniMindForCausalLM(MiniMindConfig())
+    fresh_emb = fresh.model.embed_tokens.weight.detach()
+    initial = {"entry_std": fresh_emb.std().item(), "mean_row_norm": fresh_emb.norm(dim=-1).mean().item()}
+    del fresh
 
     # ---- the residual stream on real text -----------------------------------------------
     with open(DATA, encoding="utf-8") as f:
         texts = [json.loads(line)["text"] for line in islice(f, 5000)]
-    stream, attn_upd, mlp_upd, mean_share = [[] for _ in layers], [[] for _ in layers], [[] for _ in layers], [[] for _ in layers]
-    final_in = []
+    # Position 0 always holds the start marker and behaves unlike every other position (its
+    # stream grows several times larger), so it is measured apart from the rest.
+    keys = ("stream", "attention", "feed_forward", "mean_share", "attention_cosine", "feed_forward_cosine", "start_marker_stream")
+    sums = [{k: 0.0 for k in keys} for _ in layers]
+    final_sq, final_start, positions, n_texts = 0.0, 0.0, 0, 32
+    lens_agree = [0] * (len(layers) + 1)
+    lens_logp = [0.0] * (len(layers) + 1)
     captured = {}
 
     def before(i):
@@ -94,27 +110,58 @@ def main():
         hooks.append(layer.self_attn.register_forward_hook(lambda m, a, out, i=i: captured.__setitem__(("attn", i), out[0].detach().clone())))
         hooks.append(layer.mlp.register_forward_hook(lambda m, a, out, i=i: captured.__setitem__(("mlp", i), out.detach().clone())))
     hooks.append(model.model.norm.register_forward_pre_hook(lambda m, a: captured.__setitem__("final", a[0].detach().clone())))
-    for text in texts[:32]:
+    for text in texts[:n_texts]:
         ids = torch.tensor([[tok.bos_token_id] + tok(text, add_special_tokens=False).input_ids[:127]])
         with torch.no_grad():
-            model(ids)
+            final_logits = model(ids).logits[0, 1:]
+        n = ids.size(1) - 1
+        positions += n
         for i in range(len(layers)):
-            h = captured[("in", i)]
-            stream[i].append(rms(h))
-            attn_upd[i].append(rms(captured[("attn", i)]))
-            mlp_upd[i].append(rms(captured[("mlp", i)]))
-            # how much of a hidden vector's size is its mean over the 768 dimensions
-            mean_share[i].append((h.mean(-1).pow(2).mean() / h.pow(2).mean()).item())
-        final_in.append(rms(captured["final"]))
+            h, attn, mlp = captured[("in", i)][0], captured[("attn", i)][0], captured[("mlp", i)][0]
+            rest, a_rest, m_rest = h[1:], attn[1:], mlp[1:]
+            sums[i]["stream"] += rest.pow(2).sum().item()
+            sums[i]["attention"] += a_rest.pow(2).sum().item()
+            sums[i]["feed_forward"] += m_rest.pow(2).sum().item()
+            # how much of a hidden vector's squared size is its mean over the 768 dimensions
+            sums[i]["mean_share"] += (rest.mean(-1).pow(2) / rest.pow(2).mean(-1)).sum().item()
+            # the direction of each update against the stream it is added to
+            sums[i]["attention_cosine"] += F.cosine_similarity(a_rest, rest, dim=-1).sum().item()
+            sums[i]["feed_forward_cosine"] += F.cosine_similarity(m_rest, rest + a_rest, dim=-1).sum().item()
+            sums[i]["start_marker_stream"] += rms(h[:1])
+        final = captured["final"][0]
+        final_sq += final[1:].pow(2).sum().item()
+        final_start += rms(final[:1])
+        # The output layer applied to the stream after every block, at every position.
+        final_top = final_logits.argmax(-1)
+        states = [captured[("in", i)][0][1:] for i in range(len(layers))] + [final[1:]]
+        for depth, state in enumerate(states):
+            with torch.no_grad():
+                log_p = F.log_softmax(model.lm_head(model.model.norm(state)), -1)
+            lens_agree[depth] += int((log_p.argmax(-1) == final_top).sum())
+            lens_logp[depth] += log_p.gather(1, final_top[:, None]).sum().item()
     for h in hooks:
         h.remove()
-    avg = lambda xs: sum(xs) / len(xs)
+    width = model.config.hidden_size
     residual = {
-        "texts": 32,
-        "tokens_each": 128,
-        "layers": [{"layer": i + 1, "stream_rms": avg(stream[i]), "attention_update_rms": avg(attn_upd[i]),
-                    "feed_forward_update_rms": avg(mlp_upd[i]), "mean_share": avg(mean_share[i])} for i in range(len(layers))],
-        "final_stream_rms": avg(final_in),
+        "texts": n_texts,
+        "positions": positions,
+        "layers": [{
+            "layer": i + 1,
+            "stream_rms": math.sqrt(sums[i]["stream"] / (positions * width)),
+            "attention_update_rms": math.sqrt(sums[i]["attention"] / (positions * width)),
+            "feed_forward_update_rms": math.sqrt(sums[i]["feed_forward"] / (positions * width)),
+            "mean_share": sums[i]["mean_share"] / positions,
+            "attention_cosine": sums[i]["attention_cosine"] / positions,
+            "feed_forward_cosine": sums[i]["feed_forward_cosine"] / positions,
+            "start_marker_stream_rms": sums[i]["start_marker_stream"] / n_texts,
+        } for i in range(len(layers))],
+        "final_stream_rms": math.sqrt(final_sq / (positions * width)),
+        "final_start_marker_stream_rms": final_start / n_texts,
+    }
+    lens_all = {
+        "positions": positions,
+        "by_depth": [{"after_block": d, "agrees_with_final": lens_agree[d] / positions,
+                      "mean_log_prob_of_final": lens_logp[d] / positions} for d in range(len(layers) + 1)],
     }
 
     # ---- reading the stream early: the output layer applied after every block -----------
@@ -136,20 +183,27 @@ def main():
             top = torch.topk(p, 5)
             rows.append({
                 "after_block": depth,
-                "top": [{"piece": tok.decode([int(i)]), "p": round(float(v), 4)} for v, i in zip(top.values, top.indices)],
+                "top": [{"id": int(i), "piece": tok.decode([int(i)]), "p": round(float(v), 4)} for v, i in zip(top.values, top.indices)],
                 "answer_p": round(float(p[answer]), 4),
                 "answer_rank": int((p > p[answer]).sum()) + 1,
                 "entropy_bits": round(float(-(p * torch.log2(p.clamp_min(1e-12))).sum()), 3),
             })
-        lens.append({"label": prompt["label"], "text": prompt["text"], "gloss": prompt["gloss"], "last_token": tok.decode([int(ids[0, -1])]),
-                     "answer": tok.decode([answer]), "rows": rows})
+        last_id = int(ids[0, -1])
+        with torch.no_grad():
+            zero_logits = model.lm_head(model.model.norm(states[0]))[0]
+        lens.append({"label": prompt["label"], "text": prompt["text"], "gloss": prompt["gloss"], "last_token": tok.decode([last_id]),
+                     "last_token_row_norm": model.model.embed_tokens.weight[last_id].norm().item(),
+                     "depth_zero_own_logit": zero_logits[last_id].item(),
+                     "depth_zero_runner_up_logit": torch.topk(zero_logits, 2).values[1].item(),
+                     "answer": tok.decode([answer]), "answer_id": answer, "rows": rows})
 
     # ---- what the norm does -------------------------------------------------------------
     norm = layers[0].input_layernorm
     x = torch.randn(4, 768)
     with torch.no_grad():
         y = norm(x)
-        scale_change = max((norm(a * x) - y).abs().max().item() for a in (0.1, 10.0))
+        scale_up_change = (norm(10.0 * x) - y).abs().max().item()
+        scale_down_change = (norm(0.1 * x) - y).abs().max().item()
         # a vector so small that the epsilon inside the square root is no longer negligible
         tiny_scale_change = (norm(1e-3 * x) - y).abs().max().item()
         shift_change = (norm(x + 3.0) - y).abs().max().item()
@@ -162,7 +216,8 @@ def main():
             w = module.weight.detach()
             gains.append({"name": name.replace("model.", ""), "mean": w.mean().item(), "min": w.min().item(), "max": w.max().item()})
     norms = {
-        "scale_change": scale_change,
+        "scale_up_change": scale_up_change,
+        "scale_down_change": scale_down_change,
         "tiny_scale_change": tiny_scale_change,
         "shift_change": shift_change,
         "layer_norm_shift_change": layer_norm_shift,
@@ -195,17 +250,41 @@ def main():
         bands.append({"ranks": [a + 1, b], "tokens": len(ids), "mean_norm": row_norm[ids].mean().item(),
                       "occurrences_min": min(counts[i] for i in ids), "occurrences_max": max(counts[i] for i in ids)})
     seen = [i for i in range(emb.size(0)) if counts[i] > 0]
-    logf = torch.tensor([math.log(counts[i]) for i in seen])
-    n = row_norm[seen]
-    rank = lambda t: t.argsort().argsort().float()
-    spearman = torch.corrcoef(torch.stack([rank(logf), rank(n)]))[0, 1].item()
+    unseen = [i for i in range(emb.size(0)) if counts[i] == 0]
+
+    def spearman_over(ids):
+        """Rank correlation between how often a token occurs and the length of its row."""
+        def rank(values):  # average ranks for ties
+            order_ = sorted(range(len(values)), key=values.__getitem__)
+            ranks, k = [0.0] * len(values), 0
+            while k < len(order_):
+                j = k
+                while j + 1 < len(order_) and values[order_[j + 1]] == values[order_[k]]:
+                    j += 1
+                for m in range(k, j + 1):
+                    ranks[order_[m]] = (k + j) / 2
+                k = j + 1
+            return torch.tensor(ranks)
+        return torch.corrcoef(torch.stack([rank([counts[i] for i in ids]), rank(row_norm[ids].tolist())]))[0, 1].item()
+
+    spearman = spearman_over(seen)
+    # At depth zero the output layer is applied to an embedding row. Does every token come back?
+    with torch.no_grad():
+        zero = F.log_softmax(model.lm_head(model.model.norm(emb)), -1)
+    self_p = zero.diagonal().exp()
     embedding = {
         "rows": emb.size(0), "width": emb.size(1), "lines_counted": len(texts), "tokens_counted": sum(counts.values()),
-        "never_seen": emb.size(0) - len(seen), "mean_norm": row_norm.mean().item(),
-        "norm_frequency_spearman": spearman, "bands": bands, "neighbours": neighbours,
+        "never_seen": len(unseen), "mean_norm": row_norm.mean().item(),
+        "norm_frequency_spearman": spearman, "norm_frequency_spearman_all_tokens": spearman_over(list(range(emb.size(0)))),
+        "shortest_row_norm": row_norm.min().item(), "never_seen_mean_norm": row_norm[unseen].mean().item(),
+        "most_frequent": [{"piece": tok.decode([i]), "occurrences": counts[i], "row_norm": row_norm[i].item()} for i in order[:5]],
+        "depth_zero": {"tokens_returning_themselves": int((zero.argmax(-1) == torch.arange(emb.size(0))).sum()),
+                       "lowest_self_probability": self_p.min().item()},
+        "bands": bands, "neighbours": neighbours,
     }
 
-    result = {"parameters": parameters, "residual": residual, "lens": lens, "norms": norms, "embedding": embedding}
+    result = {"parameters": parameters, "initial": initial, "residual": residual, "lens": lens, "lens_all_positions": lens_all,
+              "norms": norms, "embedding": embedding}
     OUT.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
 
     for g in parameters["groups"]:
@@ -215,7 +294,15 @@ def main():
               f"feed-forward writes {row['feed_forward_update_rms']:.2f}, mean share {row['mean_share']:.4f}")
     for item in lens:
         print(f"{item['text']!r} -> {item['answer']!r}: " + " ".join(f"{r['answer_p']:.2f}" for r in item["rows"]))
-    print(f"norm: scaling changes the output by {scale_change:.1e}, shifting by {shift_change:.2f}")
+        print("   top after each block: " + " | ".join(r["top"][0]["piece"] for r in item["rows"]))
+    for row in residual["layers"]:
+        print(f"block {row['layer']}: cosines {row['attention_cosine']:+.2f} {row['feed_forward_cosine']:+.2f}, "
+              f"start marker stream {row['start_marker_stream_rms']:.2f}")
+    print("lens over all positions:", [(round(d["agrees_with_final"], 2), round(d["mean_log_prob_of_final"], 1)) for d in lens_all["by_depth"]])
+    print("initial:", initial, "| shortest row", embedding["shortest_row_norm"], "| never seen", embedding["never_seen_mean_norm"])
+    print("most frequent:", embedding["most_frequent"])
+    print("depth zero:", embedding["depth_zero"], "| spearman all", embedding["norm_frequency_spearman_all_tokens"])
+    print(f"norm: scaling changes the output by {scale_up_change:.1e} (x10) and {scale_down_change:.1e} (x0.1), shifting by {shift_change:.2f}")
     print(f"embedding norm against frequency: Spearman {spearman:.2f}")
     print(f"wrote {OUT.relative_to(REPO)}")
 
