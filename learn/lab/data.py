@@ -23,7 +23,7 @@ import torch  # noqa: E402
 import torch.nn.functional as F  # noqa: E402
 from transformers import AutoTokenizer  # noqa: E402
 
-from dataset.lm_dataset import PretrainDataset, SFTDataset  # noqa: E402
+from dataset.lm_dataset import PretrainDataset, SFTDataset, post_processing_chat, pre_processing_chat  # noqa: E402
 from model.model_minimind import MiniMindConfig, MiniMindForCausalLM  # noqa: E402
 
 OUT = REPO / "learn" / "public" / "results" / "data.json"
@@ -51,9 +51,11 @@ def reservoir(path, k, seed):
 
 
 def histogram(values, width, top):
+    """Bin k holds lengths from k * width + 1 to (k + 1) * width, so a maximum length
+    on a bin edge separates exactly the examples it keeps whole from those it cuts."""
     bins = [0] * (top // width + 1)
     for v in values:
-        bins[min(v // width, len(bins) - 1)] += 1
+        bins[min((v - 1) // width, len(bins) - 1)] += 1
     return {"width": width, "top": top, "counts": bins}
 
 
@@ -91,6 +93,8 @@ def main():
         "length_p90": percentile(raw_len, 0.9),
         "length_max": max(raw_len),
         "truncated_share": sum(n > PRETRAIN_LEN for n in raw_len) / len(raw_len),
+        # Tokens beyond the maximum length are never seen by the model at all.
+        "tokens_lost_share": sum(max(0, n - PRETRAIN_LEN) for n in raw_len) / sum(raw_len),
         "padding_share": sum(pad_share) / len(pad_share),
         "histogram": histogram(raw_len, 20, 800),
     }
@@ -102,6 +106,9 @@ def main():
     pretrain["example"] = {
         "text": texts[short],
         "length": raw_len[short],
+        # Counts over the whole example; only its start is stored below.
+        "graded_positions": int((labels[1:] != -100).sum()),
+        "padding_positions": int((labels[1:] == -100).sum()),
         "tokens": [{"id": int(i), "piece": tok.decode([int(i)]), "label": int(l)}
                    for i, l in zip(ids[:keep], labels[:keep])],
     }
@@ -113,15 +120,19 @@ def main():
     convs = [json.loads(line)["conversations"] for line in lines]
     random.seed(SEED)  # SFTDataset adds a system prompt and drops empty think blocks at random
     sft = SFTDataset(str(sft_path), tok, max_length=SFT_LEN)
-    real, supervised, truncated, raw_sft = [], [], 0, []
+    real, supervised, truncated, raw_sft, unedited_len = [], [], 0, [], []
     for i in range(len(sft)):
-        full = len(tok(sft.create_chat_prompt(convs[i])).input_ids)
-        raw_sft.append(full)
-        truncated += full > SFT_LEN
-        ids, labels = sft[i]
-        n_real = int((ids != pad).sum())
-        real.append(n_real)
-        supervised.append(int((labels != -100).sum()))
+        unedited_len.append(len(tok(sft.create_chat_prompt(convs[i])).input_ids))
+        # The same four steps as SFTDataset.__getitem__, kept apart so that the length
+        # before truncation can be recorded.
+        prompt = post_processing_chat(sft.create_chat_prompt(pre_processing_chat(sft.samples[i]["conversations"])))
+        full_ids = tok(prompt).input_ids
+        raw_sft.append(len(full_ids))
+        truncated += len(full_ids) > SFT_LEN
+        kept = full_ids[:SFT_LEN]
+        labels = sft.generate_labels(kept + [pad] * (SFT_LEN - len(kept)))
+        real.append(len(kept))
+        supervised.append(sum(l != -100 for l in labels))
     fine_tuning = {
         "file_lines": sft_total,
         "sample": len(convs),
@@ -135,7 +146,7 @@ def main():
         "with_tools_share": sum(any(m.get("tools") for m in c) for c in convs) / len(convs),
         "with_reasoning_share": sum(any(m.get("reasoning_content") for m in c) for c in convs) / len(convs),
         "multi_turn_share": sum(sum(m["role"] == "assistant" for m in c) > 1 for c in convs) / len(convs),
-        "histogram": histogram(raw_sft, 40, 1600),
+        "histogram": histogram(raw_sft, 32, 1600),
     }
 
     # One short conversation with its labels, for the page's mask view: the shortest one
@@ -144,7 +155,7 @@ def main():
         return (sum(m["role"] == "assistant" for m in c) == 2
                 and not any(m.get("tools") or m.get("reasoning_content") or m.get("tool_calls") for m in c))
     plain = [i for i, c in enumerate(convs) if is_plain(c)]
-    pick = min(plain, key=lambda i: raw_sft[i])
+    pick = min(plain, key=lambda i: unedited_len[i])
     random.seed(SEED + 1)
     ids, labels = sft[pick]
     n = int((ids != pad).sum()) + 3
@@ -169,18 +180,51 @@ def main():
     by_hand = F.cross_entropy(logits[:, :-1].reshape(-1, v), labels[:, 1:].reshape(-1), ignore_index=-100)
     no_shift = F.cross_entropy(logits.reshape(-1, v), labels.reshape(-1), ignore_index=-100)
     with_padding = F.cross_entropy(logits[:, :-1].reshape(-1, v), ids[:, 1:].reshape(-1))
-    counted = int((labels[:, 1:] != -100).sum())
-    n_bytes = sum(len(texts[i].encode("utf-8")) for i in range(16))
+    targets = labels[:, 1:]
+    real = targets != -100
+    counted = int(real.sum())
+    per_position = F.cross_entropy(logits[:, :-1].reshape(-1, v), targets.reshape(-1), ignore_index=-100,
+                                   reduction="none").view_as(targets)
+    total_nats = per_position.sum().item()
+
+    # A wrong target chosen with no reference to the text: a uniformly random token.
+    random_targets = torch.randint(0, v, targets.shape, generator=torch.Generator().manual_seed(SEED))
+    random_target = F.cross_entropy(logits[:, :-1][real], random_targets[real])
+    # How concentrated the model's predictions are, as the entropy of each one.
+    log_p = F.log_softmax(logits[:, :-1][real], dim=-1)
+    entropy = -(log_p.exp() * log_p).sum(-1).mean()
+    # The padding targets on their own: what the model says when asked to predict padding.
+    padding_only = F.cross_entropy(logits[:, :-1][~real], ids[:, 1:][~real])
+
+    # The bytes of the text the model was actually graded on. A ByteLevel token is spelled
+    # with one character per byte, so its length is its byte count; markers have no bytes.
+    n_bytes = 0
+    for row in ids:
+        text_ids = [int(i) for i in row if int(i) not in (pad, tok.bos_token_id, tok.eos_token_id)]
+        n_bytes += sum(len(t) for t in tok.convert_ids_to_tokens(text_ids))
+
+    # The end marker is appended whether or not the text was cut. Compare what it costs.
+    cut = torch.tensor([raw_len[i] > PRETRAIN_LEN for i in range(16)])
+    is_end = targets == tok.eos_token_id
+    end_loss = lambda rows: per_position[rows][is_end[rows]].mean().item()  # noqa: E731
+
     shift = {
         "examples": 16,
+        "examples_truncated": int(cut.sum()),
         "model_loss": round(out.loss.item(), 4),
         "by_hand_loss": round(by_hand.item(), 4),
         "no_shift_loss": round(no_shift.item(), 4),
+        "random_target_loss": round(random_target.item(), 4),
         "padding_counted_loss": round(with_padding.item(), 4),
-        "positions_total": int(labels[:, 1:].numel()),
+        "padding_only_loss": round(padding_only.item(), 4),
+        "per_example_mean_loss": round((per_position.sum(1) / real.sum(1)).mean().item(), 4),
+        "prediction_entropy": round(entropy.item(), 4),
+        "end_marker_loss": {"after_a_cut": round(end_loss(cut), 2), "at_a_real_ending": round(end_loss(~cut), 2)},
+        "positions_total": int(targets.numel()),
         "positions_counted": counted,
         "perplexity": round(math.exp(out.loss.item()), 2),
-        "bits_per_byte": round(out.loss.item() * counted / (n_bytes * math.log(2)), 3),
+        "text_bytes": n_bytes,
+        "bits_per_byte": round(total_nats / (n_bytes * math.log(2)), 3),
         "uniform_loss": round(math.log(v), 4),
     }
 
@@ -194,6 +238,8 @@ def main():
           f"{fine_tuning['supervised_share_of_real_tokens']:.1%} of real tokens carry loss")
     print(f"loss on 16 examples: model {shift['model_loss']}, by hand {shift['by_hand_loss']}, "
           f"without the shift {shift['no_shift_loss']}, counting padding {shift['padding_counted_loss']}")
+    print({k: v for k, v in shift.items()})
+    print(f"pretraining tokens lost to truncation: {pretrain['tokens_lost_share']:.1%}")
     print(f"wrote {OUT.relative_to(REPO)}")
 
 

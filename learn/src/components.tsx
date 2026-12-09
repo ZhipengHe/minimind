@@ -165,10 +165,12 @@ interface PredictProps {
   /** A number to guess, or a list of options with the index of the right one. */
   answer: { kind: 'number'; value: number; tolerance: number; unit?: string } | { kind: 'choice'; options: string[]; correct: number };
   children: ReactNode;
+  /** Shown under the block once a prediction is committed: a demo that would give the answer away. */
+  after?: ReactNode;
 }
 
 /** A question answered before the result is shown. The answer is kept, right or wrong. */
-export function Predict({ id, question, answer, children }: PredictProps) {
+export function Predict({ id, question, answer, children, after }: PredictProps) {
   const [committed, setCommitted] = useStored<string | null>(`predict:${id}`, null);
   const [draft, setDraft] = useState('');
   const name = useId();
@@ -181,6 +183,7 @@ export function Predict({ id, question, answer, children }: PredictProps) {
   const truth = answer.kind === 'number' ? `${answer.value.toLocaleString('en')}${answer.unit ?? ''}` : answer.options[answer.correct];
   const yours = committed === null ? '' : answer.kind === 'number' ? `${Number(committed).toLocaleString('en')}${answer.unit ?? ''}` : answer.options[Number(committed)];
   return (
+    <>
     <section className="block" aria-label="Prediction">
       <div className="block__head">
         <span className="block__kind">Predict first</span>
@@ -235,6 +238,8 @@ export function Predict({ id, question, answer, children }: PredictProps) {
         )}
       </div>
     </section>
+    {committed !== null && after}
+    </>
   );
 }
 

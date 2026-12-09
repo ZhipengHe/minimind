@@ -28,7 +28,7 @@ This file is the working record for building the 14 lessons. Read it first when 
 | # | Lesson | Reads | State |
 |---|---|---|---|
 | 1 | Tokenizer | `trainer/train_tokenizer.py` | done: written, reviewed, findings applied (`reviews/01-tokenizer.md`) |
-| 2 | Data and the objective | `dataset/lm_dataset.py` | written, committed; review returned (`reviews/02-data.md`), findings still to apply |
+| 2 | Data and the objective | `dataset/lm_dataset.py` | done: written, reviewed, findings applied (`reviews/02-data.md`) |
 | 3 | Embeddings, norms and the residual stream | `model/model_minimind.py` | written, committed; independent review in progress |
 | 4 | Attention and RoPE | `model/model_minimind.py` | not started |
 | 5 | Feed-forward and MoE | `model/model_minimind.py` | not started |
@@ -93,3 +93,4 @@ Lessons 2 to 6:
 - 2026-12-09: all eight trainers smoke-tested. Trainers always load base weights from `out/<name>_768.pth`, so the released weights are copied there under their own names and this machine's runs use other `--save_weight` names. There is no step limit option; shorter runs use a subset file passed as `--data_path`.
 - 2026-12-09: Lesson 2 written (`lab/data.py`, three demos on the shared stage). Shared demo pieces are in `src/stage.tsx`; `BpeLab.tsx` still has its own copies until the Lesson 1 review returns.
 - 2026-12-09: Lesson 3 written (`lab/residual.py`: parameter ledger, stream sizes per block, logit lens on the released weights; three demos). Lesson 1 review saved to `reviews/01-tokenizer.md`.
+- 2026-12-09: reviews of lessons 1 and 2 applied. Lessons learned for later ones: a quantity quoted per byte or per token must use the same tokens in numerator and denominator; explain a measured number only with a mechanism that a control measurement supports; a demo that shows an excerpt must say so; a prediction must not sit below the code or demo that answers it (`Predict` takes an `after` prop for that).

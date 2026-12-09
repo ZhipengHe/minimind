@@ -8,6 +8,7 @@ const REGISTRY = {
   // information theory and statistics of language
   shannon1948: { authors: 'Claude E. Shannon', year: 1948, title: 'A Mathematical Theory of Communication', venue: 'Bell System Technical Journal 27(3), 379–423', url: 'https://doi.org/10.1002/j.1538-7305.1948.tb01338.x' },
   shannon1951: { authors: 'Claude E. Shannon', year: 1951, title: 'Prediction and Entropy of Printed English', venue: 'Bell System Technical Journal 30(1), 50–64', url: 'https://doi.org/10.1002/j.1538-7305.1951.tb01366.x' },
+  cover2006: { authors: 'Thomas M. Cover and Joy A. Thomas', year: 2006, title: 'Elements of Information Theory', venue: 'Wiley, 2nd edition (book)', url: 'https://doi.org/10.1002/047174882X' },
   zipf1949: { authors: 'George Kingsley Zipf', year: 1949, title: 'Human Behavior and the Principle of Least Effort', venue: 'Addison-Wesley Press (book)' },
 
   // language models and the Transformer

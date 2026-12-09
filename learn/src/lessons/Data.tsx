@@ -9,8 +9,8 @@ import './data.css';
 interface DataResult {
   pretraining: {
     file_lines: number; sample: number; max_length: number; length_median: number; length_p90: number; length_max: number;
-    truncated_share: number; padding_share: number; histogram: Histogram;
-    example: { text: string; length: number; tokens: LabelledToken[] };
+    truncated_share: number; tokens_lost_share: number; padding_share: number; histogram: Histogram;
+    example: { text: string; length: number; graded_positions: number; padding_positions: number; tokens: LabelledToken[] };
   };
   fine_tuning: {
     file_lines: number; sample: number; max_length: number; length_median: number; length_p90: number;
@@ -19,14 +19,16 @@ interface DataResult {
     example: { conversation: { role: string; content: string }[]; tokens: LabelledToken[] };
   };
   shift: {
-    examples: number; model_loss: number; by_hand_loss: number; no_shift_loss: number; padding_counted_loss: number;
-    positions_total: number; positions_counted: number; perplexity: number; bits_per_byte: number; uniform_loss: number;
+    examples: number; examples_truncated: number; model_loss: number; by_hand_loss: number; no_shift_loss: number;
+    random_target_loss: number; padding_counted_loss: number; padding_only_loss: number; per_example_mean_loss: number;
+    prediction_entropy: number; end_marker_loss: { after_a_cut: number; at_a_real_ending: number };
+    positions_total: number; positions_counted: number; perplexity: number; text_bytes: number; bits_per_byte: number; uniform_loss: number;
   };
 }
 
 const RUN = 'uv run --python .venv python learn/lab/data.py';
 const { Cite, Sources } = makeReferences(pickReferences([
-  'shannon1948', 'shannon1951', 'bengio2003', 'vaswani2017', 'williams1989', 'bengio2015', 'radford2018',
+  'shannon1948', 'cover2006', 'shannon1951', 'bengio2003', 'vaswani2017', 'williams1989', 'bengio2015', 'radford2018',
 ]));
 
 const pct = (share: number) => Math.round(share * 1000) / 10;
@@ -53,8 +55,8 @@ export default function Data() {
         </div>
       </header>
       <p className="lede">
-        Every stage of training in this repository minimises the same quantity: how surprised the model is by
-        the next token. What changes from stage to stage is which text it sees and which positions are
+        Every training stage up to lesson 10 minimises the same quantity: how surprised the model is by the
+        next token. What changes from stage to stage is which text it sees and which positions are
         counted. This lesson follows one line of a data file until it becomes a number in the loss.
       </p>
 
@@ -76,7 +78,12 @@ export default function Data() {
         sum runs over those positions only. Almost everything in this lesson is about which positions those
         are. The loss is in nats per token, the unit lesson 1 converted to bits per byte.
       </p>
-      <Deeper title="Why maximum likelihood is the right thing to minimise">
+      <p>
+        One term of the product is never trained. The first token has no prefix, so nothing predicts it and{' '}
+        <Tex>{'p(x_1)'}</Tex> is not modelled. That costs nothing here, because every example starts with the
+        same start marker.
+      </p>
+      <Deeper title="Why maximum likelihood is the right objective">
         <p>
           Suppose text comes from some true distribution <Tex>{'p^\\ast'}</Tex>. The expected loss of a model{' '}
           <Tex>{'p_\\theta'}</Tex> splits into two parts:
@@ -84,17 +91,25 @@ export default function Data() {
         <Tex block>{'\\mathbb{E}_{x \\sim p^\\ast}\\big[-\\log p_\\theta(x)\\big] \\;=\\; \\underbrace{H(p^\\ast)}_{\\text{entropy of the language}} \\;+\\; \\underbrace{\\mathrm{KL}(p^\\ast \\,\\|\\, p_\\theta)}_{\\ge\\, 0}'}</Tex>
         <p>
           The first term does not depend on the model, so minimising cross-entropy is exactly minimising the
-          KL divergence from the truth to the model. The same split says the loss has a floor: no model can
-          go below the entropy of the language itself<Cite id="shannon1948" />. Shannon's estimate for
+          KL divergence from the truth to the model<Cite id="cover2006" />. The same split says the loss has
+          a floor: no model's expected loss on new text can go below the entropy of the language itself, a
+          limit that goes back to Shannon's source-coding theorem<Cite id="shannon1948" />. His estimate for
           printed English, about one bit per letter given long context<Cite id="shannon1951" />, is an
           estimate of that floor.
         </p>
         <p>
-          The direction of the KL matters. <Tex>{'\\mathrm{KL}(p^\\ast \\| p_\\theta)'}</Tex> is infinite if
-          the model gives zero probability to something that occurs, and only mildly penalises probability
-          spent on text that never occurs. A model trained this way therefore prefers to cover everything
-          plausible over being sharp, which is one reason raw samples from a language model wander, and why
-          lesson 6 reshapes the distribution at decoding time.
+          The words “on new text” matter. On a finite training file there is no floor: a model that memorises
+          the file drives its loss there towards zero. Every loss this repository prints is measured on
+          training data (the trainers have no held-out set), so the floor describes what those numbers would
+          be on fresh text, not the numbers themselves.
+        </p>
+        <p>
+          The direction of the KL matters whenever the model cannot match the truth exactly, which in
+          practice is always. <Tex>{'\\mathrm{KL}(p^\\ast \\| p_\\theta)'}</Tex> grows without bound as the
+          model's probability for something that does occur approaches zero, and penalises only mildly the
+          probability it spends on text that never occurs. Forced to choose, a model trained this way
+          spreads its probability over everything plausible in preference to committing to a few sharp
+          modes. Lesson 6 looks at what that means for sampling.
         </p>
         <p>
           Exponentiating the loss gives <em>perplexity</em>, <Tex>{'e^{\\mathcal{L}}'}</Tex>: the size of a
@@ -112,10 +127,13 @@ export default function Data() {
       <Code
         source={datasetSource}
         file="dataset/lm_dataset.py"
-        show={[{ from: 'def __getitem__(self, index):', to: 'return input_ids, labels' }]}
+        show={[
+          { from: 'class PretrainDataset(Dataset):' },
+          { from: 'def __getitem__(self, index):', to: 'return input_ids, labels' },
+        ]}
         notes={[
           { at: 'max_length=self.max_length - 2', text: 'Long texts are cut. Two places are held back for the markers added on the next line, so the result never exceeds the maximum length.' },
-          { at: '[self.tokenizer.bos_token_id] + tokens', text: 'A start and an end marker are added. They are the chat markers <|im_start|> (id 1) and <|im_end|> (id 2), reused here. A text that was cut still gets an end marker, so the model sometimes sees an ending in the middle of a sentence.' },
+          { at: '[self.tokenizer.bos_token_id] + tokens', text: 'A start and an end marker are added. They are the chat markers <|im_start|> (id 1) and <|im_end|> (id 2), reused here. A text that was cut still gets an end marker, which for that text is a wrong label. The section on length measures how often that happens and what it costs.' },
           { at: 'self.tokenizer.pad_token_id] * (self.max_length - len(tokens))', text: 'Short texts are padded on the right, with id 0, up to the maximum length. Every example in every batch has the same length; there is no grouping by length.' },
           { at: 'labels[input_ids == self.tokenizer.pad_token_id] = -100', text: 'The labels are a copy of the inputs, with padding replaced by −100. That value is the “ignore” index of PyTorch’s cross-entropy, so padding never counts towards the loss.' },
         ]}
@@ -124,7 +142,12 @@ export default function Data() {
         Notice what is missing. The labels are the same tokens as the inputs, not the inputs moved along by
         one, and no attention mask is built. Both are handled elsewhere, and both are worth understanding.
       </p>
-      {data ? <ShiftView tokens={data.pretraining.example.tokens} /> : <NeedsResult command={RUN} />}
+      {data ? (
+        <ShiftView
+          tokens={data.pretraining.example.tokens}
+          whole={{ graded: data.pretraining.example.graded_positions, padding: data.pretraining.example.padding_positions }}
+        />
+      ) : <NeedsResult command={RUN} />}
       <p>
         The example in the stage is a real line from the file, a Chinese sentence followed by its English
         translation. Step through it: at every position the model has a different prefix and a different
@@ -150,7 +173,7 @@ export default function Data() {
       <p>
         One forward pass can grade every position because of the attention mask inside each layer: position{' '}
         <Tex>t</Tex> is only allowed to look at positions up to <Tex>t</Tex>. The original Transformer paper
-        states the two ingredients together: the mask, “combined with the fact that the output embeddings are
+        states the two ingredients together: the mask, “combined with fact that the output embeddings are
         offset by one position, ensures that the predictions for position <Tex>i</Tex> can depend only on the
         known outputs at positions less than <Tex>i</Tex>”<Cite id="vaswani2017" />. Lesson 4 opens up that
         mask.
@@ -169,17 +192,23 @@ export default function Data() {
           <p>
             On {data.shift.examples} examples the released pretrained model scores {data.shift.model_loss.toFixed(2)} with
             the shift and {data.shift.no_shift_loss.toFixed(2)} without it. A blind guess over 6,400 tokens
-            would score {data.shift.uniform_loss.toFixed(2)}. The model was trained to put its probability
-            on what comes <em>next</em>, and the next token is rarely a repeat of the current one, so the
-            current token gets less probability than chance. It cannot “copy” because nothing in training
-            ever rewarded copying.
+            would score {data.shift.uniform_loss.toFixed(2)}.
+          </p>
+          <p>
+            The reason is not that the token just read is specially unlikely. A trained model is sharp: it
+            puts nearly all of its probability on a handful of plausible continuations (its predictions here
+            have an average entropy of {data.shift.prediction_entropy.toFixed(2)} nats, the spread of an even
+            choice among about {Math.round(Math.exp(data.shift.prediction_entropy))} tokens). Any token outside
+            that handful gets far less than 1 in 6,400, and the token just read is usually outside it. A
+            token picked at random does worse still, {data.shift.random_target_loss.toFixed(2)}. The model
+            cannot “copy” because nothing in training ever rewarded copying.
           </p>
         </Predict>
       ) : <NeedsResult command={RUN} />}
       <Experiment<DataResult>
         command={RUN}
         result="data.json"
-        what="The script takes 16 pretraining examples, runs the released pretrained model on them, and computes the loss four ways: as the model reports it, by hand with the two slices, without the shift, and with padding counted."
+        what="The script takes a small batch of pretraining examples, runs the released pretrained model on them, and computes the loss several ways: as the model reports it, by hand with the two slices, without the shift, against a random target, and with padding counted."
       >
         {d => (
           <>
@@ -189,7 +218,8 @@ export default function Data() {
                 <tbody>
                   <tr><td>By the model’s own forward</td><td>{d.shift.model_loss.toFixed(4)}</td></tr>
                   <tr><td>By hand: predictions [:-1] against labels [1:], −100 ignored</td><td>{d.shift.by_hand_loss.toFixed(4)}</td></tr>
-                  <tr><td>Without the shift</td><td>{d.shift.no_shift_loss.toFixed(4)}</td></tr>
+                  <tr><td>Without the shift: the target is the token just read</td><td>{d.shift.no_shift_loss.toFixed(4)}</td></tr>
+                  <tr><td>With a random token as the target</td><td>{d.shift.random_target_loss.toFixed(4)}</td></tr>
                   <tr><td>With padding counted as a target</td><td>{d.shift.padding_counted_loss.toFixed(4)}</td></tr>
                   <tr><td>A blind guess, ln 6400</td><td>{d.shift.uniform_loss.toFixed(4)}</td></tr>
                 </tbody>
@@ -197,11 +227,26 @@ export default function Data() {
             </div>
             <p>
               {d.shift.positions_counted.toLocaleString('en')} of the {d.shift.positions_total.toLocaleString('en')} positions
-              in these examples are counted; the rest are padding. The correct loss is a perplexity
-              of {d.shift.perplexity.toFixed(2)} and {d.shift.bits_per_byte.toFixed(2)} bits per byte. Counting
-              padding changes the number a great deal, because the model was never trained on what follows an
-              end marker and its guesses there are poor. A loss curve from a run that counted padding is not
-              comparable with one that did not.
+              in these {d.shift.examples} examples are counted; the rest are padding. The correct loss is a perplexity
+              of {d.shift.perplexity.toFixed(2)}. In lesson 1's unit it is {d.shift.bits_per_byte.toFixed(2)} bits per
+              byte, over the {d.shift.text_bytes.toLocaleString('en')} bytes of text the model was graded on (the cost
+              of predicting each end marker is included; tails cut off by the maximum length are not, since the
+              model never saw them).
+            </p>
+            <p>
+              Counting padding changes the number a great deal. Padding is never a target in training, so the
+              model gives it roughly chance probability: {d.shift.padding_only_loss.toFixed(2)} nats on the padding
+              targets alone. A run that trained with padding counted would drift the other way, because
+              padding after padding is trivially easy to learn and would pull the average down. Either way,
+              a loss curve from a run that counted padding is not comparable with one that did not.
+            </p>
+            <p>
+              Three things about this number are easy to miss. The average is over tokens, not over examples:
+              every counted position weighs the same, so long examples weigh more (averaging within each
+              example first gives {d.shift.per_example_mean_loss.toFixed(2)}). It is measured on lines of the
+              training file, and the repository's trainers print nothing else. And it comes from{' '}
+              {d.shift.examples} examples, so its last decimals carry no meaning; what the table establishes is
+              that its first two rows agree exactly.
             </p>
           </>
         )}
@@ -233,12 +278,25 @@ export default function Data() {
       <p>
         Fine-tuning data is conversations. A conversation becomes text through the chat template from
         lesson 1, and the text becomes tokens as before. The objective does not change. The only new idea is
-        in the labels: the model is graded on the assistant’s words and on nothing else.
+        in the labels: the model is graded on the assistant’s turns and on nothing else.
       </p>
+      <Predict
+        id="data-header-graded"
+        question="Each assistant turn is wrapped as “<|im_start|>assistant”, the reply, then “<|im_end|>”. Which of the two markers does the loss count?"
+        answer={{ kind: 'choice', options: ['Both markers', 'Only the end marker', 'Neither marker'], correct: 1 }}
+      >
+        <p>
+          Only the end marker. Grading starts after the header and runs through “&lt;|im_end|&gt;” and the
+          newline that follows it. The asymmetry mirrors how the model is used: the template writes the
+          header to ask for a reply, and the model must produce the end marker itself to say the reply is
+          over. A model fine-tuned without the end marker in its labels would not know when to stop.
+        </p>
+      </Predict>
       <Code
         source={datasetSource}
         file="dataset/lm_dataset.py"
         show={[
+          { from: 'class SFTDataset(Dataset):' },
           { from: "self.bos_id = tokenizer(f'{tokenizer.bos_token}assistant\\n'", lines: 2 },
           { from: 'def generate_labels(self, input_ids):', to: 'return labels' },
         ]}
@@ -256,7 +314,7 @@ export default function Data() {
           <summary>The conversation in English</summary>
           <div>
             {GLOSS.map(([role, text], i) => <p key={i}><b>{role}:</b> {text}</p>)}
-            <p className="empty">A reading added for this course. The first line is a system prompt the dataset class inserted at random: “You are minimind, a small but useful language model.”</p>
+            <p className="empty">A reading added for this course. The first line is a system prompt inserted at random by the code shown further down: “You are minimind, a small but useful language model.”</p>
           </div>
         </details>
       )}
@@ -264,31 +322,23 @@ export default function Data() {
         Switch the stage between the two rules. Under the fine-tuning rule the user’s question is context
         only: the model conditions on it and is graded on the answer, so what is being fitted is{' '}
         <Tex>{'p_\\theta(\\text{answer} \\mid \\text{conversation so far})'}</Tex>. If user turns were graded
-        too, the model would also be trained to write the user’s side of the conversation.
+        too, the model would also be trained to write the user’s side of the conversation. Tool use, the
+        subject of lesson 13, follows the same rule: tool definitions and tool results arrive inside system
+        and user turns and are context only, while the assistant's tool calls are graded.
       </p>
-      <Predict
-        id="data-header-graded"
-        question="Each assistant turn is wrapped as “<|im_start|>assistant”, the reply, then “<|im_end|>”. Which of the two markers does the loss count?"
-        answer={{ kind: 'choice', options: ['Both markers', 'Only the end marker', 'Neither marker'], correct: 1 }}
-      >
-        <p>
-          Only the end marker. Grading starts after the header and runs through “&lt;|im_end|&gt;” and the
-          newline that follows it. The asymmetry mirrors how the model is used: the template writes the
-          header to ask for a reply, and the model must produce the end marker itself to say the reply is
-          over. A model fine-tuned without the end marker in its labels would not know when to stop.
-        </p>
-      </Predict>
-      <p>Two more lines of the dataset class change the text at random before it is tokenised:</p>
+      <p>Two functions in the same file change the text at random before it is tokenised:</p>
       <Code
         source={datasetSource}
         file="dataset/lm_dataset.py"
         show={[
+          { from: 'def pre_processing_chat(', lines: 3 },
           { from: "if conversations[0].get('role') != 'system':", to: "return [{'role': 'system'" },
           { from: 'def post_processing_chat(', to: 'return prompt_content' },
         ]}
         notes={[
-          { at: 'if random.random() < add_system_ratio:', text: 'One conversation in five gets a system prompt drawn from a list of ten, so the model learns to cope with a system turn being present or absent.' },
-          { at: 'remove_empty_think = random.random() > empty_think_ratio', text: 'The template always writes a think block, empty when there is no reasoning. Four times in five the empty block is deleted, so the model sees replies both with and without it.' },
+          { at: "if any(conv.get('tools') for conv in conversations)", text: 'Conversations that define tools are returned untouched.' },
+          { at: 'if random.random() < add_system_ratio:', text: 'Of the rest, one in five (the 0.2 in the signature above) gets a system prompt drawn from a list of ten, five in Chinese and five in English, so the model learns to cope with a system turn being present or absent.' },
+          { at: 'remove_empty_think = random.random() > empty_think_ratio', text: 'The template always writes a think block, empty when there is no reasoning. Four times in five the empty block is deleted. The fifth is kept for a reason: at inference the template ends the prompt with an empty think block unless thinking is switched on, so the model must have seen replies that follow one.' },
         ]}
       />
       {data ? (
@@ -299,7 +349,7 @@ export default function Data() {
         >
           <p>
             {pct(data.fine_tuning.supervised_share_of_real_tokens)}% in a random sample of {data.fine_tuning.sample.toLocaleString('en')} conversations.
-            Most people guess lower. The assistant’s replies are much longer than the questions, and about{' '}
+            The assistant’s replies are much longer than the questions, and about{' '}
             {Math.round(data.fine_tuning.with_reasoning_share * 100)}% of the conversations carry a written-out
             reasoning section that is graded as well. Masking the user’s side removes a small share of the
             training signal; its purpose is what the model learns to do, not efficiency.
@@ -316,27 +366,28 @@ export default function Data() {
       {data ? (
         <Predict
           id="data-padding-share"
-          question="Pretraining uses a maximum length of 340 tokens. What percentage of the positions in a batch is padding?"
+          question={`Pretraining uses a maximum length of ${data.pretraining.max_length} tokens. What percentage of the positions in a batch is padding?`}
           answer={{ kind: 'number', value: pct(data.pretraining.padding_share), tolerance: 8, unit: '%' }}
+          after={
+            <LengthExplorer
+              pretraining={data.pretraining.histogram}
+              fineTuning={data.fine_tuning.histogram}
+              defaults={{ pretraining: data.pretraining.max_length, fineTuning: data.fine_tuning.max_length }}
+            />
+          }
         >
           <p>
             {pct(data.pretraining.padding_share)}%, measured on {data.pretraining.sample.toLocaleString('en')} random
             lines. At the same setting {pct(data.pretraining.truncated_share)}% of the examples are longer than
-            340 tokens and are cut. Both costs are being paid at once, which is what a fixed length does to a
+            {data.pretraining.max_length} tokens and are cut. Both costs are being paid at once, which is what a fixed length does to a
             wide length distribution. The explorer below lets you move the limit.
           </p>
         </Predict>
       ) : <NeedsResult command={RUN} />}
-      {data ? (
-        <LengthExplorer
-          pretraining={data.pretraining.histogram}
-          fineTuning={data.fine_tuning.histogram}
-          defaults={{ pretraining: data.pretraining.max_length, fineTuning: data.fine_tuning.max_length }}
-        />
-      ) : <NeedsResult command={RUN} />}
       <p>
-        The explorer estimates both numbers from the histogram’s bins, so they are approximate; the exact
-        values at the trainers’ defaults are in the table below.
+        The explorer that opens under the prediction counts the cut examples exactly and estimates the
+        padding share from the histogram's bins; the exact values at the trainers' defaults are in the table
+        below.
       </p>
       <Experiment<DataResult>
         command={RUN}
@@ -364,20 +415,38 @@ export default function Data() {
           </div>
         )}
       </Experiment>
+      {data && (
+        <p>
+          Truncation costs more than the count of cut examples suggests. The long examples are very long, so
+          at a limit of {data.pretraining.max_length} about {Math.round(data.pretraining.tokens_lost_share * 100)}%
+          of all the tokens in the pretraining sample lie beyond it and are never seen. And each cut example
+          ends in an end marker it did not earn. In the batch from the earlier experiment,{' '}
+          {data.shift.examples_truncated} of the {data.shift.examples} examples were cut, and predicting the end
+          marker cost {data.shift.end_marker_loss.after_a_cut.toFixed(1)} nats on those against{' '}
+          {data.shift.end_marker_loss.at_a_real_ending.toFixed(1)} at a real ending. The model is right to be
+          surprised by an ending in mid-sentence, and training on that label teaches it something false.
+        </p>
+      )}
       <p>
         Padding to one fixed length is the simplest scheme and the easiest to read, which suits a
-        repository meant for learning. The usual ways to waste less are to pad each batch only to its own
+        repository meant for learning. Two common ways to waste less are to pad each batch only to its own
         longest example, or to group examples of similar length into the same batch. Neither changes the
-        loss; both change how much of the GPU’s work is thrown away.
+        loss; both change how much of the GPU’s work is thrown away. For pretraining on plain text the usual
+        scheme avoids both costs at once: join all the documents into one long token stream and cut it into
+        blocks of equal length, so nothing is padded and no tail is lost, at the price of blocks that begin
+        and end in mid-document.
       </p>
 
-      <h2 id="stages">The same loss at every stage</h2>
+      <h2 id="stages">One loss, four stages</h2>
       <p>
         The two dataset classes differ only in which labels are −100. Everything downstream is shared: the
         same <code>forward</code>, the same shift, the same cross-entropy. This two-stage recipe, a
         language-modelling objective on plain text followed by further training on the task, is the one
         set out in the first GPT paper<Cite id="radford2018" />, whose pretraining objective is the formula
-        at the top of this page.
+        at the top of this page. The second stage differs, though. That paper trained a new classification
+        layer on labelled examples and kept the language-modelling loss only as an auxiliary term. Here the
+        second stage keeps next-token prediction itself and changes only the text and the positions that
+        count.
       </p>
       <div className="table-wrap">
         <table className="data data--text">
@@ -439,9 +508,10 @@ export default function Data() {
           {
             title: 'The objective',
             items: [
-              { id: 'shannon1948', why: 'Entropy and cross-entropy as code lengths. The reason the loss has a floor that no model can go below.' },
+              { id: 'shannon1948', why: 'Entropy as the smallest average code length a source allows. The reason expected loss on new text has a floor.' },
+              { id: 'cover2006', why: 'The standard textbook. Chapter 2 defines entropy and relative entropy (the KL divergence); chapter 5 shows that coding with the wrong distribution costs the entropy plus the divergence, the split used on this page.' },
               { id: 'shannon1951', why: 'An estimate of that floor for English, obtained by having people predict the next letter.' },
-              { id: 'bengio2003', why: 'Next-word prediction by maximum likelihood with a neural network. The objective on this page, in its first neural form.' },
+              { id: 'bengio2003', why: 'Next-word prediction by maximum likelihood with a neural network, in its best-known early form. The paper conditions on a fixed window of previous words and adds a weight penalty; otherwise its objective is the one on this page.' },
               { id: 'vaswani2017', why: 'Section 3.1 states in one sentence why one forward pass can grade every position: the mask, together with outputs offset by one.' },
             ],
           },

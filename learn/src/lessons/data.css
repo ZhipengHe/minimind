@@ -10,8 +10,10 @@
 .mask__bar .lab__hint b { color: var(--paper); font-weight: 500; font-variant-numeric: tabular-nums; }
 .mask { gap: 4px 3px; min-block-size: 0; }
 .mask .bt { background: transparent; box-shadow: inset 0 0 0 1px var(--rule); color: var(--soft); transition: background-color 0.3s, color 0.3s; }
-.mask .bt--graded { background: color-mix(in oklab, var(--blue) 42%, var(--tile)); box-shadow: none; color: var(--paper); }
+/* graded tokens are filled and underlined, so the mark does not rest on colour alone */
+.mask .bt--graded { background: color-mix(in oklab, var(--blue) 42%, var(--tile)); box-shadow: inset 0 -2px 0 var(--blue); color: var(--paper); }
 .mask .bt--control { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.45); }
+.mask .bt--graded.bt--control { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.45), inset 0 -2px 0 var(--blue); }
 .mask__break { flex-basis: 100%; block-size: 0; }
 .hist { position: relative; display: flex; align-items: flex-end; gap: 2px; block-size: 170px; padding-block-start: 26px; border-bottom: 1px solid var(--rule); }
 .hist__bar { flex: 1 1 0; min-block-size: 1px; border-radius: 3px 3px 0 0; background: var(--blue); transition: background-color 0.2s; }

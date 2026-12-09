@@ -8,29 +8,31 @@ Each finding below was checked again before it was acted on. Status is filled in
 
 | # | Finding | Evidence given | Status |
 |---|---|---|---|
-| 1 | Bits per byte is understated (0.49 shown, about 0.69 correct): the numerator is the loss on the kept tokens, the denominator the bytes of the full untruncated text. | 6 of 16 examples are truncated; 18,295 bytes in full, 12,880 kept. | open |
-| 2 | The explanation of the no-shift loss is wrong. The current token is not specially suppressed; it is the least penalised wrong target. Any non-continuation scores far below 1/6400 because the model is sharp. | Mean loss in nats: next token 1.71, current 11.47, previous 12.20, 20 back 12.79, random 18.17. | open |
-| 3 | The position view describes a 32-token excerpt as the whole example ("Of the 31 positions in this example, 27 are graded and 4 are padding"). The trainer receives 339 positions, 312 of them padding. | `data.py` keeps `raw_len + 4` tokens. | open |
+| 1 | Bits per byte is understated (0.49 shown, about 0.69 correct): the numerator is the loss on the kept tokens, the denominator the bytes of the full untruncated text. | 6 of 16 examples are truncated; 18,295 bytes in full, 12,880 kept. | fixed |
+| 2 | The explanation of the no-shift loss is wrong. The current token is not specially suppressed; it is the least penalised wrong target. Any non-continuation scores far below 1/6400 because the model is sharp. | Mean loss in nats: next token 1.71, current 11.47, previous 12.20, 20 back 12.79, random 18.17. | fixed |
+| 3 | The position view describes a 32-token excerpt as the whole example ("Of the 31 positions in this example, 27 are graded and 4 are padding"). The trainer receives 339 positions, 312 of them padding. | `data.py` keeps `raw_len + 4` tokens. | fixed |
 
 ## Weak
 
 | # | Finding | Status |
 |---|---|---|
-| 4 | "What follows an end marker" explains 10 of 1,887 padding targets; nearly all are padding after padding, which scores about chance (7.6 nats). | open |
-| 5 | The "floor" on the loss is about expected loss on new text. Every loss on the page is measured on training-file lines, and the trainers have no held-out loop. | open |
-| 6 | Shannon 1948 is credited with cross-entropy and the entropy-plus-KL split; neither is in the paper. Cite Kullback and Leibler (1951) or Cover and Thomas for the split. | open |
-| 7 | "In its first neural form" is contradicted by Bengio et al. 2003 itself, which names earlier neural language models. Also: a fixed window and a regulariser. | open |
-| 8 | GPT-1's second stage trains a classification head with the language-model loss as an auxiliary term; it is not "the same loss". | open |
-| 9 | The fine-tuning explorer opens at 760 while the marker says 768, and shows "about 6%" next to a table that says 5.0%. | open |
-| 10 | Two predictions are answered on the page before the reader commits (padding share by the explorer below it; the end-marker question by the code notes above it). | open |
-| 11 | The lede says every stage minimises the same quantity; the closing section says the loss changes from lesson 11. | open |
-| 12 | The system-prompt excerpt does not show the 0.2 default, the list, or the early return for tool conversations that its note asserts. | open |
-| 13 | Not told: the mean is over tokens, not examples; what truncation costs (about a fifth of pretraining tokens never seen; the appended end marker after a cut is a wrong label); document packing as the usual alternative; the first token is never a target; why 20% of empty think blocks are kept (inference prefills one); tool definitions and responses are not graded. | open |
-| 14 | The KL-direction paragraph claims more than the math: mass-covering holds when the model cannot match the truth, and the link to wandering samples is a conjecture. | open |
-| 15 | Excerpt anchors that could fail silently: `def __getitem__` and the `bos_id` line occur in several classes; the excerpt relies on order. | open |
-| 16 | The mask view marks graded tokens by colour only. | open |
+| 4 | "What follows an end marker" explains 10 of 1,887 padding targets; nearly all are padding after padding, which scores about chance (7.6 nats). | fixed |
+| 5 | The "floor" on the loss is about expected loss on new text. Every loss on the page is measured on training-file lines, and the trainers have no held-out loop. | fixed |
+| 6 | Shannon 1948 is credited with cross-entropy and the entropy-plus-KL split; neither is in the paper. Cite Kullback and Leibler (1951) or Cover and Thomas for the split. | fixed |
+| 7 | "In its first neural form" is contradicted by Bengio et al. 2003 itself, which names earlier neural language models. Also: a fixed window and a regulariser. | fixed |
+| 8 | GPT-1's second stage trains a classification head with the language-model loss as an auxiliary term; it is not "the same loss". | fixed |
+| 9 | The fine-tuning explorer opens at 760 while the marker says 768, and shows "about 6%" next to a table that says 5.0%. | fixed |
+| 10 | Two predictions are answered on the page before the reader commits (padding share by the explorer below it; the end-marker question by the code notes above it). | fixed |
+| 11 | The lede says every stage minimises the same quantity; the closing section says the loss changes from lesson 11. | fixed |
+| 12 | The system-prompt excerpt does not show the 0.2 default, the list, or the early return for tool conversations that its note asserts. | fixed |
+| 13 | Not told: the mean is over tokens, not examples; what truncation costs (about a fifth of pretraining tokens never seen; the appended end marker after a cut is a wrong label); document packing as the usual alternative; the first token is never a target; why 20% of empty think blocks are kept (inference prefills one); tool definitions and responses are not graded. | fixed |
+| 14 | The KL-direction paragraph claims more than the math: mass-covering holds when the model cannot match the truth, and the link to wandering samples is a conjecture. | fixed |
+| 15 | Excerpt anchors that could fail silently: `def __getitem__` and the `bos_id` line occur in several classes; the excerpt relies on order. | fixed |
+| 16 | The mask view marks graded tokens by colour only. | fixed |
 
 ## Small
+
+All fixed, except that the length slider still has an unused leftmost stop (its value is clamped to one bin).
 
 - The Vaswani quotation is not verbatim (the original lacks "the" before "fact").
 - Mask view, pretraining rule: counts the first token as graded; nothing predicts it.

@@ -5,10 +5,15 @@ export interface LabelledToken { id: number; piece: string; label: number }
 export interface Histogram { width: number; top: number; counts: number[] }
 
 const IGNORED = -100;
-const visible = (piece: string) => piece.replace(/\n/g, '↵').replace(/ /g, '␣') || '·';
+// A token holding only part of a multi-byte character has no printable form.
+const visible = (piece: string) =>
+  piece.includes('�') ? '(bytes)' : piece.replace(/\n/g, '↵').replace(/ /g, '␣') || '·';
 
-/** One pretraining example, read the way the model is graded: position by position. */
-export function ShiftView({ tokens }: { tokens: LabelledToken[] }) {
+/**
+ * One pretraining example, read the way the model is graded: position by position. Only the
+ * start of the example is passed in; `whole` gives the counts over all of it.
+ */
+export function ShiftView({ tokens, whole }: { tokens: LabelledToken[]; whole: { graded: number; padding: number } }) {
   const last = tokens.length - 2; // the final token has no target after it
   const [at, setAt] = useState(3);
   const [playing, setPlaying] = useState(false);
@@ -23,7 +28,6 @@ export function ShiftView({ tokens }: { tokens: LabelledToken[] }) {
 
   const target = tokens[at + 1];
   const counted = target.label !== IGNORED;
-  const graded = tokens.slice(1).filter(t => t.label !== IGNORED).length;
   return (
     <Stage title="One pretraining example, one position at a time" status={`Position ${at + 1} of ${last + 1}`} label="One pretraining example, position by position">
       <div className="lab__spot">
@@ -39,7 +43,7 @@ export function ShiftView({ tokens }: { tokens: LabelledToken[] }) {
         </p>
       </div>
       <div className="lab__text">
-        <h4>The example as the trainer receives it</h4>
+        <h4>The start of the example as the trainer receives it</h4>
         <div className="lab__para strip">
           {tokens.map((t, i) => (
             <span
@@ -51,14 +55,15 @@ export function ShiftView({ tokens }: { tokens: LabelledToken[] }) {
           ))}
         </div>
         <p className="lab__hint">
-          Blue tokens are what the model can see at this position. The amber token is its target. Of the {tokens.length - 1} positions
-          in this example, {graded} are graded and {tokens.length - 1 - graded} are padding.
+          Blue tokens are what the model can see at this position. The amber token is its target. The whole example
+          has {whole.graded + whole.padding} positions: {whole.graded} are graded and {whole.padding} are padding, of
+          which the first {tokens.length - 1 - whole.graded} are shown.
         </p>
       </div>
       <div className="lab__player">
         <PlayerKeys
           playing={playing}
-          onPlay={() => { if (at >= last) setAt(0); setPlaying(true); }}
+          onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
           onRestart={() => { setPlaying(false); setAt(0); }}
           onBack={() => { setPlaying(false); setAt(Math.max(0, at - 1)); }}
@@ -86,7 +91,8 @@ export function ShiftView({ tokens }: { tokens: LabelledToken[] }) {
 export function MaskView({ tokens }: { tokens: LabelledToken[] }) {
   const [rule, setRule] = useState<'fine' | 'pre'>('fine');
   const isPad = (t: LabelledToken) => t.piece === '<|endoftext|>';
-  const counts = (t: LabelledToken) => (rule === 'fine' ? t.label !== IGNORED : !isPad(t));
+  // Under the pretraining rule every real token is a target except the first, which nothing predicts.
+  const counts = (t: LabelledToken, i: number) => (rule === 'fine' ? t.label !== IGNORED : !isPad(t) && i > 0);
   const real = tokens.filter(t => !isPad(t)).length;
   const graded = tokens.filter(counts).length;
   return (
@@ -101,13 +107,13 @@ export function MaskView({ tokens }: { tokens: LabelledToken[] }) {
           />
           <p className="lab__hint" role="status">
             {rule === 'fine'
-              ? 'Fine-tuning grades only what the assistant says, including the marker that ends its turn.'
-              : 'Under the pretraining rule every real token would be graded, the user’s words included.'}
+              ? 'Fine-tuning grades only what the assistant says. Graded tokens are filled and underlined.'
+              : 'Under the pretraining rule every real token after the first would be graded, the user’s words included.'}
           </p>
         </div>
         <div className="lab__para mask">
           {tokens.map((t, i) => (
-            <span key={i} className={`bt${counts(t) ? ' bt--graded' : ''}${isPad(t) ? ' bt--pad' : ''}${t.id < 36 && !isPad(t) ? ' bt--control' : ''}`} title={`id ${t.id}`}>
+            <span key={i} className={`bt${counts(t, i) ? ' bt--graded' : ''}${isPad(t) ? ' bt--pad' : ''}${t.id < 36 && !isPad(t) ? ' bt--control' : ''}`} title={`id ${t.id}, ${counts(t, i) ? 'graded' : 'not graded'}`}>
               {visible(t.piece)}
             </span>
           )).flatMap((el, i) => (tokens[i].piece === '\n' ? [el, <span className="mask__break" key={`br${i}`} />] : [el]))}
@@ -128,7 +134,8 @@ export function LengthExplorer({ pretraining, fineTuning, defaults }: { pretrain
   const maxLength = Math.max(hist.width, bin * hist.width);
   const total = hist.counts.reduce((a, b) => a + b, 0);
   const peak = Math.max(...hist.counts);
-  // Estimated from the bins: an example in a bin is taken to sit at the bin's middle.
+  // Bin i holds lengths from i * width + 1 to (i + 1) * width, so the count of cut examples is
+  // exact; the padding share takes each example to sit at the middle of its bin.
   let truncated = 0, kept = 0;
   hist.counts.forEach((n, i) => {
     const middle = (i + 0.5) * hist.width;
@@ -141,14 +148,14 @@ export function LengthExplorer({ pretraining, fineTuning, defaults }: { pretrain
       <div className="lab__text">
         <div className="mask__bar">
           <Choice legend="Dataset" value={which} onChange={setWhich} options={[{ value: 'pre', label: 'Pretraining' }, { value: 'fine', label: 'Fine-tuning' }]} />
-          <p className="lab__hint" role="status">
-            About <b>{(100 * truncated / total).toFixed(0)}%</b> of examples are longer and lose their tail. About{' '}
+          <p className="lab__hint">
+            <b>{(100 * truncated / total).toFixed(0)}%</b> of examples are longer and lose their tail. About{' '}
             <b>{(100 * padding).toFixed(0)}%</b> of the positions in a batch are padding.
           </p>
         </div>
         <div className="hist" role="img" aria-label={`Histogram of example lengths in tokens. With a maximum length of ${maxLength}, about ${(100 * truncated / total).toFixed(0)} percent of examples are truncated and about ${(100 * padding).toFixed(0)} percent of positions are padding.`}>
           {hist.counts.map((n, i) => (
-            <span key={i} className={`hist__bar${(i + 0.5) * hist.width > maxLength ? ' hist__bar--cut' : ''}`} style={{ blockSize: `${(n / peak) * 100}%` }} title={`${i * hist.width} to ${(i + 1) * hist.width - 1} tokens${i === steps ? ' or more' : ''}: ${n} examples`} />
+            <span key={i} className={`hist__bar${(i + 0.5) * hist.width > maxLength ? ' hist__bar--cut' : ''}`} style={{ blockSize: `${(n / peak) * 100}%` }} title={`${i === steps ? `More than ${i * hist.width}` : `${i * hist.width + 1} to ${(i + 1) * hist.width}`} tokens: ${n} examples`} />
           ))}
           <span className="hist__mark" style={{ insetInlineStart: `${(standard / (hist.width * hist.counts.length)) * 100}%` }}>trainer default {standard}</span>
         </div>
