@@ -1,0 +1,24 @@
+/* Several training runs on one chart (lessons 9 and 10). */
+.runlines { --ramp-1: color-mix(in oklab, var(--blue) 30%, var(--paper)); --ramp-2: color-mix(in oklab, var(--blue) 55%, var(--paper)); --ramp-3: color-mix(in oklab, var(--blue) 80%, var(--paper)); --ramp-4: var(--blue); }
+.runlines__chart { block-size: 240px; }
+.runlines__line { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; transition: opacity 0.2s; }
+.runlines__line--dim { opacity: 0.18; }
+.runlines__line--ramp1 { stroke: var(--ramp-1); }
+.runlines__line--ramp2 { stroke: var(--ramp-2); }
+.runlines__line--ramp3 { stroke: var(--ramp-3); }
+.runlines__line--again { stroke: var(--ramp-3); stroke-dasharray: 5 4; }
+.runlines__line--ramp4 { stroke: var(--ramp-4); stroke-width: 2.5; }
+.runlines__line--contrast { stroke: var(--hot); stroke-width: 2.5; }
+.runlines__runs { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 6px 18px; }
+.runlines__runs button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; inline-size: 100%; padding: 7px 9px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--soft); font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
+.runlines__runs button:hover, .runlines__runs button[aria-pressed='true'] { border-color: var(--rule); color: var(--paper); }
+.runlines__runs button:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+.runlines__runs b { color: var(--paper); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.runlines__swatch { display: inline-block; inline-size: 16px; block-size: 3px; border-radius: 2px; }
+.runlines__swatch--ramp1 { background: var(--ramp-1); }
+.runlines__swatch--ramp2 { background: var(--ramp-2); }
+.runlines__swatch--ramp3 { background: var(--ramp-3); }
+.runlines__swatch--again { background: repeating-linear-gradient(90deg, var(--ramp-3) 0 5px, transparent 5px 8px); }
+.runlines__swatch--ramp4 { background: var(--ramp-4); }
+.runlines__swatch--contrast { background: var(--hot); }
+@media (prefers-reduced-motion: reduce) { .runlines__line { transition: none; } }

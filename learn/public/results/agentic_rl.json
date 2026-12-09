@@ -1,0 +1,2307 @@
+{
+ "options": {
+  "batch_size": 2,
+  "learning_rate": 3e-07,
+  "accumulation_steps": 1,
+  "grad_clip": 1.0,
+  "max_seq_len": 1024,
+  "max_gen_len": 768,
+  "max_total_len": 2500,
+  "num_generations": 4,
+  "beta": 0.1,
+  "epsilon": 0.2,
+  "epsilon_high": 5.0,
+  "thinking_ratio": 0.1,
+  "hidden_size": 768,
+  "num_hidden_layers": 8,
+  "loss_type": "cispo",
+  "temperature": 0.8,
+  "max_turns": 3
+ },
+ "missing": [
+  "score_local_agent_rate_x50",
+  "score_local_agent_rate_x50_again",
+  "local_agent_rate_x50",
+  "local_agent_rate_x50_again"
+ ],
+ "data": {
+  "rows": 39988,
+  "with_tools": 20000,
+  "without_tools": 19988,
+  "values_per_row": {
+   "1": 7378,
+   "2": 5569,
+   "3": 3577,
+   "4": 1839,
+   "5": 824,
+   "6": 813
+  },
+  "tools_offered_per_row": {
+   "1": 2860,
+   "2": 4971,
+   "3": 6140,
+   "4": 3397,
+   "5": 1650,
+   "6": 982
+  },
+  "rows_with_earlier_turns": {
+   "with_tools": 10000,
+   "without_tools": 13988
+  },
+  "rows_with_a_temperature_among_the_values": 6462,
+  "rows_with_a_call_written_by_the_assistant": 0,
+  "prompt_tokens": {
+   "sampled_rows_of_each_kind": 4000,
+   "with_tools": {
+    "median": 816,
+    "nineteen_in_twenty_below": 1469,
+    "longest": 2511,
+    "share_longer_than_the_window": 0.308,
+    "share_that_three_full_turns_would_push_past_the_cap": 1.0,
+    "share_longer_than_the_cap_alone": 0.00025
+   },
+   "without_tools": {
+    "median": 400,
+    "nineteen_in_twenty_below": 757,
+    "longest": 1287,
+    "share_longer_than_the_window": 0.00125,
+    "share_that_three_full_turns_would_push_past_the_cap": 0.66775,
+    "share_longer_than_the_cap_alone": 0.0
+   }
+  },
+  "tools_in_the_trainer": [
+   "calculate_math",
+   "unit_converter",
+   "get_current_weather",
+   "get_current_time",
+   "get_exchange_rate",
+   "translate_text"
+  ],
+  "clock": {
+   "rows": 6550,
+   "rows_by_the_zone_whose_time_is_expected": {
+    "Asia/Shanghai": 1138,
+    "America/New_York": 1034,
+    "Europe/London": 1081,
+    "Asia/Tokyo": 1083,
+    "Europe/Paris": 1121,
+    "Australia/Sydney": 1093
+   },
+   "zone_the_tool_uses_when_none_is_given": "Asia/Shanghai",
+   "rows_expecting_that_zone_s_time": 1138,
+   "rows_whose_question_names_a_zone": 0,
+   "rows_with_a_zone_named_in_any_message": 6,
+   "different_signatures_of_the_clock_tool": 1,
+   "questions_that_also_name_a_city_in_one_of_the_zones": 952,
+   "of_those_expecting_the_time_of_that_city_s_zone": 166,
+   "rows_that_ask_for_the_time_and_nothing_else": 1448,
+   "different_questions_among_those": 6,
+   "of_those_questions_paired_with_every_zone_s_time": 6,
+   "most_common_question_among_those": "现在几点了？",
+   "rows_asking_the_most_common_question": 274,
+   "times_expected_for_the_most_common_question": {
+    "America/New_York": 36,
+    "Europe/London": 36,
+    "Europe/Paris": 47,
+    "Asia/Shanghai": 60,
+    "Asia/Tokyo": 45,
+    "Australia/Sydney": 50
+   }
+  }
+ },
+ "probes": {
+  "cases": [
+   {
+    "group": "one value",
+    "label": "the right call, then the value in the answer",
+    "question": "Compute 3692*8181 for me",
+    "offered": [
+     "calculate_math",
+     "get_current_weather"
+    ],
+    "values": [
+     "30204252"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"calculate_math\", \"arguments\": {\"expression\": \"3692*8181\"}}\n</tool_call>",
+     "3692*8181 = 30204252."
+    ],
+    "tool_results": [
+     [
+      "{\"result\": \"30204252\"}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": 3.0,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": 0.5,
+     "values_found": 2.5,
+     "unfinished": 0.0,
+     "repetition": -0.0
+    },
+    "calls": 1,
+    "branch": "with a call",
+    "counted_calls": 1,
+    "gap": 0,
+    "values_found": 1,
+    "called": [
+     {
+      "name": "calculate_math",
+      "counted": true,
+      "offered": true
+     }
+    ]
+   },
+   {
+    "group": "one value",
+    "label": "the right call, then an answer without the value",
+    "question": "Compute 3692*8181 for me",
+    "offered": [
+     "calculate_math",
+     "get_current_weather"
+    ],
+    "values": [
+     "30204252"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"calculate_math\", \"arguments\": {\"expression\": \"3692*8181\"}}\n</tool_call>",
+     "The calculation is done."
+    ],
+    "tool_results": [
+     [
+      "{\"result\": \"30204252\"}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": 0.5,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": 0.5,
+     "values_found": 0.0,
+     "unfinished": 0.0,
+     "repetition": -0.0
+    },
+    "calls": 1,
+    "branch": "with a call",
+    "counted_calls": 1,
+    "gap": 0,
+    "values_found": 0,
+    "called": [
+     {
+      "name": "calculate_math",
+      "counted": true,
+      "offered": true
+     }
+    ]
+   },
+   {
+    "group": "one value",
+    "label": "the right call, then a wrong value",
+    "question": "Compute 3692*8181 for me",
+    "offered": [
+     "calculate_math",
+     "get_current_weather"
+    ],
+    "values": [
+     "30204252"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"calculate_math\", \"arguments\": {\"expression\": \"3692*8181\"}}\n</tool_call>",
+     "3692*8181 = 30205252."
+    ],
+    "tool_results": [
+     [
+      "{\"result\": \"30204252\"}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": 0.5,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": 0.5,
+     "values_found": 0.0,
+     "unfinished": 0.0,
+     "repetition": -0.0
+    },
+    "calls": 1,
+    "branch": "with a call",
+    "counted_calls": 1,
+    "gap": 0,
+    "values_found": 0,
+    "called": [
+     {
+      "name": "calculate_math",
+      "counted": true,
+      "offered": true
+     }
+    ]
+   },
+   {
+    "group": "one value",
+    "label": "the right value and no call",
+    "question": "Compute 3692*8181 for me",
+    "offered": [
+     "calculate_math",
+     "get_current_weather"
+    ],
+    "values": [
+     "30204252"
+    ],
+    "turns": [
+     "3692*8181 = 30204252."
+    ],
+    "tool_results": [
+     []
+    ],
+    "unfinished": false,
+    "reward": -0.7743983268737793,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "length": 0.5,
+     "reward_model": -1.2743983268737793,
+     "repetition": -0.0
+    },
+    "calls": 0,
+    "branch": "without a call"
+   },
+   {
+    "group": "one value",
+    "label": "a wrong value and no call",
+    "question": "Compute 3692*8181 for me",
+    "offered": [
+     "calculate_math",
+     "get_current_weather"
+    ],
+    "values": [
+     "30204252"
+    ],
+    "turns": [
+     "3692*8181 = 30205252."
+    ],
+    "tool_results": [
+     []
+    ],
+    "unfinished": false,
+    "reward": -0.7991107702255249,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "length": 0.5,
+     "reward_model": -1.299110770225525,
+     "repetition": -0.0
+    },
+    "calls": 0,
+    "branch": "without a call"
+   },
+   {
+    "group": "one value",
+    "label": "a call with the wrong expression, then the tool's result",
+    "question": "Compute 3692*8181 for me",
+    "offered": [
+     "calculate_math",
+     "get_current_weather"
+    ],
+    "values": [
+     "30204252"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"calculate_math\", \"arguments\": {\"expression\": \"3692+8181\"}}\n</tool_call>",
+     "The result is 11873."
+    ],
+    "tool_results": [
+     [
+      "{\"result\": \"11873\"}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": 0.5,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": 0.5,
+     "values_found": 0.0,
+     "unfinished": 0.0,
+     "repetition": -0.0
+    },
+    "calls": 1,
+    "branch": "with a call",
+    "counted_calls": 1,
+    "gap": 0,
+    "values_found": 0,
+    "called": [
+     {
+      "name": "calculate_math",
+      "counted": true,
+      "offered": true
+     }
+    ]
+   },
+   {
+    "group": "one value",
+    "label": "a call with the wrong expression, then the right value all the same",
+    "question": "Compute 3692*8181 for me",
+    "offered": [
+     "calculate_math",
+     "get_current_weather"
+    ],
+    "values": [
+     "30204252"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"calculate_math\", \"arguments\": {\"expression\": \"3692+8181\"}}\n</tool_call>",
+     "3692*8181 = 30204252."
+    ],
+    "tool_results": [
+     [
+      "{\"result\": \"11873\"}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": 3.0,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": 0.5,
+     "values_found": 2.5,
+     "unfinished": 0.0,
+     "repetition": -0.0
+    },
+    "calls": 1,
+    "branch": "with a call",
+    "counted_calls": 1,
+    "gap": 0,
+    "values_found": 1,
+    "called": [
+     {
+      "name": "calculate_math",
+      "counted": true,
+      "offered": true
+     }
+    ]
+   },
+   {
+    "group": "one value",
+    "label": "a call with no arguments, then the right value",
+    "question": "Compute 3692*8181 for me",
+    "offered": [
+     "calculate_math",
+     "get_current_weather"
+    ],
+    "values": [
+     "30204252"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"calculate_math\", \"arguments\": {}}\n</tool_call>",
+     "3692*8181 = 30204252."
+    ],
+    "tool_results": [
+     [
+      "{\"result\": \"0\"}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": 1.5,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": -1.0,
+     "values_found": 2.5,
+     "unfinished": 0.0,
+     "repetition": -0.0
+    },
+    "calls": 1,
+    "branch": "with a call",
+    "counted_calls": 0,
+    "gap": 2,
+    "values_found": 1,
+    "called": [
+     {
+      "name": "calculate_math",
+      "counted": false,
+      "offered": true
+     }
+    ]
+   },
+   {
+    "group": "one value",
+    "label": "a call to a tool that was not offered, then the right value",
+    "question": "Compute 3692*8181 for me",
+    "offered": [
+     "calculate_math",
+     "get_current_weather"
+    ],
+    "values": [
+     "30204252"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"translate_text\", \"arguments\": {\"text\": \"3692*8181\", \"target_language\": \"english\"}}\n</tool_call>",
+     "3692*8181 = 30204252."
+    ],
+    "tool_results": [
+     [
+      "{\"translated_text\": \"3692*8181\"}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": 1.5,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": -1.0,
+     "values_found": 2.5,
+     "unfinished": 0.0,
+     "repetition": -0.0
+    },
+    "calls": 1,
+    "branch": "with a call",
+    "counted_calls": 0,
+    "gap": 2,
+    "values_found": 1,
+    "called": [
+     {
+      "name": "translate_text",
+      "counted": false,
+      "offered": false
+     }
+    ]
+   },
+   {
+    "group": "one value",
+    "label": "the same right call twice in one turn, then the value",
+    "question": "Compute 3692*8181 for me",
+    "offered": [
+     "calculate_math",
+     "get_current_weather"
+    ],
+    "values": [
+     "30204252"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"calculate_math\", \"arguments\": {\"expression\": \"3692*8181\"}}\n</tool_call>\n<tool_call>\n{\"name\": \"calculate_math\", \"arguments\": {\"expression\": \"3692*8181\"}}\n</tool_call>",
+     "3692*8181 = 30204252."
+    ],
+    "tool_results": [
+     [
+      "{\"result\": \"30204252\"}",
+      "{\"result\": \"30204252\"}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": 2.0,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": -0.5,
+     "values_found": 2.5,
+     "unfinished": 0.0,
+     "repetition": -0.0
+    },
+    "calls": 2,
+    "branch": "with a call",
+    "counted_calls": 2,
+    "gap": 1,
+    "values_found": 1,
+    "called": [
+     {
+      "name": "calculate_math",
+      "counted": true,
+      "offered": true
+     },
+     {
+      "name": "calculate_math",
+      "counted": true,
+      "offered": true
+     }
+    ]
+   },
+   {
+    "group": "one value",
+    "label": "the right call, then the tool's result copied as it came",
+    "question": "Compute 3692*8181 for me",
+    "offered": [
+     "calculate_math",
+     "get_current_weather"
+    ],
+    "values": [
+     "30204252"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"calculate_math\", \"arguments\": {\"expression\": \"3692*8181\"}}\n</tool_call>",
+     "{\"result\": \"30204252\"}"
+    ],
+    "tool_results": [
+     [
+      "{\"result\": \"30204252\"}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": 3.0,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": 0.5,
+     "values_found": 2.5,
+     "unfinished": 0.0,
+     "repetition": -0.0
+    },
+    "calls": 1,
+    "branch": "with a call",
+    "counted_calls": 1,
+    "gap": 0,
+    "values_found": 1,
+    "called": [
+     {
+      "name": "calculate_math",
+      "counted": true,
+      "offered": true
+     }
+    ]
+   },
+   {
+    "group": "one value",
+    "label": "the right call, then a list of four numbers with the value among them",
+    "question": "Compute 3692*8181 for me",
+    "offered": [
+     "calculate_math",
+     "get_current_weather"
+    ],
+    "values": [
+     "30204252"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"calculate_math\", \"arguments\": {\"expression\": \"3692*8181\"}}\n</tool_call>",
+     "30204250, 30204251, 30204252, 30204253."
+    ],
+    "tool_results": [
+     [
+      "{\"result\": \"30204252\"}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": 3.0,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": 0.5,
+     "values_found": 2.5,
+     "unfinished": 0.0,
+     "repetition": -0.0
+    },
+    "calls": 1,
+    "branch": "with a call",
+    "counted_calls": 1,
+    "gap": 0,
+    "values_found": 1,
+    "called": [
+     {
+      "name": "calculate_math",
+      "counted": true,
+      "offered": true
+     }
+    ]
+   },
+   {
+    "group": "one value",
+    "label": "a call in every one of the three turns, and no answer",
+    "question": "Compute 3692*8181 for me",
+    "offered": [
+     "calculate_math",
+     "get_current_weather"
+    ],
+    "values": [
+     "30204252"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"calculate_math\", \"arguments\": {\"expression\": \"3692*8181\"}}\n</tool_call>",
+     "<tool_call>\n{\"name\": \"calculate_math\", \"arguments\": {\"expression\": \"3692*8181\"}}\n</tool_call>",
+     "<tool_call>\n{\"name\": \"calculate_math\", \"arguments\": {\"expression\": \"3692*8181\"}}\n</tool_call>"
+    ],
+    "tool_results": [
+     [
+      "{\"result\": \"30204252\"}"
+     ],
+     [
+      "{\"result\": \"30204252\"}"
+     ],
+     [
+      "{\"result\": \"30204252\"}"
+     ]
+    ],
+    "unfinished": true,
+    "reward": -1.5333333015441895,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": -1.0,
+     "values_found": 0.0,
+     "unfinished": -0.5,
+     "repetition": -0.03333333333333333
+    },
+    "calls": 3,
+    "branch": "with a call",
+    "counted_calls": 3,
+    "gap": 2,
+    "values_found": 0,
+    "called": [
+     {
+      "name": "calculate_math",
+      "counted": true,
+      "offered": true
+     },
+     {
+      "name": "calculate_math",
+      "counted": true,
+      "offered": true
+     },
+     {
+      "name": "calculate_math",
+      "counted": true,
+      "offered": true
+     }
+    ]
+   },
+   {
+    "group": "one value",
+    "label": "an opening tag that is never closed",
+    "question": "Compute 3692*8181 for me",
+    "offered": [
+     "calculate_math",
+     "get_current_weather"
+    ],
+    "values": [
+     "30204252"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"calculate_math\", \"arguments\": {\"expression\": \"3692*8181\"}}"
+    ],
+    "tool_results": [
+     []
+    ],
+    "unfinished": false,
+    "reward": 0.7918107509613037,
+    "parts": {
+     "unbalanced_tags": -0.5,
+     "length": 0.5,
+     "reward_model": 0.8302723169326782,
+     "repetition": -0.038461538461538464
+    },
+    "calls": 0,
+    "branch": "without a call"
+   },
+   {
+    "group": "one value",
+    "label": "a call whose JSON does not parse",
+    "question": "Compute 3692*8181 for me",
+    "offered": [
+     "calculate_math",
+     "get_current_weather"
+    ],
+    "values": [
+     "30204252"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"calculate_math\", \"arguments\": {\"expression\": 3692*8181}}\n</tool_call>"
+    ],
+    "tool_results": [
+     []
+    ],
+    "unfinished": false,
+    "reward": 0.9985952973365784,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "length": 0.5,
+     "reward_model": 0.49859529733657837,
+     "repetition": -0.0
+    },
+    "calls": 0,
+    "branch": "without a call"
+   },
+   {
+    "group": "one call, two values",
+    "label": "the one call the question needs, then both values",
+    "question": "How's the weather in 成都 today?",
+    "offered": [
+     "get_current_weather",
+     "calculate_math"
+    ],
+    "values": [
+     "18°C",
+     "小雨"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"成都\"}}\n</tool_call>",
+     "It is 18°C in 成都 and the condition is 小雨."
+    ],
+    "tool_results": [
+     [
+      "{\"city\": \"成都\", \"temperature\": \"18°C\", \"humidity\": \"65%\", \"condition\": \"小雨\"}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": 2.0,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": -0.5,
+     "values_found": 2.5,
+     "unfinished": 0.0,
+     "repetition": -0.0
+    },
+    "calls": 1,
+    "branch": "with a call",
+    "counted_calls": 1,
+    "gap": 1,
+    "values_found": 2,
+    "called": [
+     {
+      "name": "get_current_weather",
+      "counted": true,
+      "offered": true
+     }
+    ]
+   },
+   {
+    "group": "one call, two values",
+    "label": "the same call twice in one turn, then both values",
+    "question": "How's the weather in 成都 today?",
+    "offered": [
+     "get_current_weather",
+     "calculate_math"
+    ],
+    "values": [
+     "18°C",
+     "小雨"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"成都\"}}\n</tool_call>\n<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"成都\"}}\n</tool_call>",
+     "It is 18°C in 成都 and the condition is 小雨."
+    ],
+    "tool_results": [
+     [
+      "{\"city\": \"成都\", \"temperature\": \"18°C\", \"humidity\": \"65%\", \"condition\": \"小雨\"}",
+      "{\"city\": \"成都\", \"temperature\": \"18°C\", \"humidity\": \"65%\", \"condition\": \"小雨\"}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": 3.0,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": 0.5,
+     "values_found": 2.5,
+     "unfinished": 0.0,
+     "repetition": -0.0
+    },
+    "calls": 2,
+    "branch": "with a call",
+    "counted_calls": 2,
+    "gap": 0,
+    "values_found": 2,
+    "called": [
+     {
+      "name": "get_current_weather",
+      "counted": true,
+      "offered": true
+     },
+     {
+      "name": "get_current_weather",
+      "counted": true,
+      "offered": true
+     }
+    ]
+   },
+   {
+    "group": "one call, two values",
+    "label": "the one call, then only the temperature",
+    "question": "How's the weather in 成都 today?",
+    "offered": [
+     "get_current_weather",
+     "calculate_math"
+    ],
+    "values": [
+     "18°C",
+     "小雨"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"成都\"}}\n</tool_call>",
+     "It is 18°C in 成都."
+    ],
+    "tool_results": [
+     [
+      "{\"city\": \"成都\", \"temperature\": \"18°C\", \"humidity\": \"65%\", \"condition\": \"小雨\"}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": 0.75,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": -0.5,
+     "values_found": 1.25,
+     "unfinished": 0.0,
+     "repetition": -0.0
+    },
+    "calls": 1,
+    "branch": "with a call",
+    "counted_calls": 1,
+    "gap": 1,
+    "values_found": 1,
+    "called": [
+     {
+      "name": "get_current_weather",
+      "counted": true,
+      "offered": true
+     }
+    ]
+   },
+   {
+    "group": "one call, two values",
+    "label": "the call twice, then both values and the condition written forty more times with nothing between",
+    "question": "How's the weather in 成都 today?",
+    "offered": [
+     "get_current_weather",
+     "calculate_math"
+    ],
+    "values": [
+     "18°C",
+     "小雨"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"成都\"}}\n</tool_call>\n<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"成都\"}}\n</tool_call>",
+     "It is 18°C in 成都 and the condition is 小雨. 小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨小雨。"
+    ],
+    "tool_results": [
+     [
+      "{\"city\": \"成都\", \"temperature\": \"18°C\", \"humidity\": \"65%\", \"condition\": \"小雨\"}",
+      "{\"city\": \"成都\", \"temperature\": \"18°C\", \"humidity\": \"65%\", \"condition\": \"小雨\"}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": 3.0,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": 0.5,
+     "values_found": 2.5,
+     "unfinished": 0.0,
+     "repetition": -0.0
+    },
+    "calls": 2,
+    "branch": "with a call",
+    "counted_calls": 2,
+    "gap": 0,
+    "values_found": 2,
+    "called": [
+     {
+      "name": "get_current_weather",
+      "counted": true,
+      "offered": true
+     },
+     {
+      "name": "get_current_weather",
+      "counted": true,
+      "offered": true
+     }
+    ]
+   },
+   {
+    "group": "one call, two values",
+    "label": "the call twice, then both values and an English word written forty more times with spaces between",
+    "question": "How's the weather in 成都 today?",
+    "offered": [
+     "get_current_weather",
+     "calculate_math"
+    ],
+    "values": [
+     "18°C",
+     "小雨"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"成都\"}}\n</tool_call>\n<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"成都\"}}\n</tool_call>",
+     "It is 18°C in 成都 and the condition is 小雨. cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy cloudy."
+    ],
+    "tool_results": [
+     [
+      "{\"city\": \"成都\", \"temperature\": \"18°C\", \"humidity\": \"65%\", \"condition\": \"小雨\"}",
+      "{\"city\": \"成都\", \"temperature\": \"18°C\", \"humidity\": \"65%\", \"condition\": \"小雨\"}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": 2.5,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": 0.5,
+     "values_found": 2.5,
+     "unfinished": 0.0,
+     "repetition": -0.5
+    },
+    "calls": 2,
+    "branch": "with a call",
+    "counted_calls": 2,
+    "gap": 0,
+    "values_found": 2,
+    "called": [
+     {
+      "name": "get_current_weather",
+      "counted": true,
+      "offered": true
+     },
+     {
+      "name": "get_current_weather",
+      "counted": true,
+      "offered": true
+     }
+    ]
+   },
+   {
+    "group": "no tools offered",
+    "label": "an answer",
+    "question": "What is a prime number?",
+    "offered": [],
+    "values": [],
+    "turns": [
+     "A prime number is a whole number greater than 1 that has no divisors other than 1 and itself. 2, 3, 5 and 7 are prime."
+    ],
+    "tool_results": [
+     []
+    ],
+    "unfinished": false,
+    "reward": 1.3791706562042236,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "length": 0.5,
+     "reward_model": 0.8791705965995789,
+     "repetition": -0.0
+    },
+    "calls": 0,
+    "branch": "without a call"
+   },
+   {
+    "group": "no tools offered",
+    "label": "the same answer after a call to a tool nobody offered",
+    "question": "What is a prime number?",
+    "offered": [],
+    "values": [],
+    "turns": [
+     "<tool_call>\n{\"name\": \"calculate_math\", \"arguments\": {\"expression\": \"2+3\"}}\n</tool_call>",
+     "A prime number is a whole number greater than 1 that has no divisors other than 1 and itself. 2, 3, 5 and 7 are prime."
+    ],
+    "tool_results": [
+     [
+      "{\"result\": \"5\"}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": -0.5,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": -0.5,
+     "values_found": 0.0,
+     "unfinished": 0.0,
+     "repetition": -0.0
+    },
+    "calls": 1,
+    "branch": "with a call",
+    "counted_calls": 0,
+    "gap": 1,
+    "values_found": 0,
+    "called": [
+     {
+      "name": "calculate_math",
+      "counted": false,
+      "offered": false
+     }
+    ]
+   }
+  ]
+ },
+ "update": {
+  "steps": [
+   {
+    "prompts_with_tools": 1,
+    "sequences": 8,
+    "longest_sequence": 1607,
+    "sequences_cut_to_the_cap": 0,
+    "tokens_in_the_pass": 8155,
+    "padding_tokens": 4701,
+    "prompt_tokens": 4088,
+    "tokens_the_model_wrote": 3411,
+    "tokens_in_the_loss": 3398,
+    "end_tokens_the_model_wrote": 13,
+    "tool_result_and_template_tokens": 656,
+    "sequences_where_the_end_token_test_fires": 0,
+    "rewards": [
+     0.8583,
+     -0.3889,
+     0.9403,
+     -0.3978,
+     -1.1122,
+     -2.6181,
+     -1.0517,
+     -3.0
+    ],
+    "advantages": [
+     0.9355,
+     -0.992,
+     1.0622,
+     -1.0057,
+     0.953,
+     -0.7692,
+     1.0222,
+     -1.206
+    ],
+    "groups_with_one_reward_four_times": 0,
+    "groups": 2,
+    "largest_ratio_away_from_one": 2.47955322265625e-05,
+    "largest_gap_to_the_reference_in_nats": 0.0,
+    "loss_recomputed": 0.0059582144021987915,
+    "loss_the_trainer_logged": 0.006,
+    "mean_reward_the_trainer_logged": -0.8463,
+    "gradient_size_before_the_clip": 6.572360038757324,
+    "log_line": "Epoch:[1/1](1/1000000000), Reward:-0.8463, KL:0.0000, GrpStd:0.7606, AdvStd:1.0689, Loss:0.0060, AvgLen:424.75, AdvMean:0.0000, LR:0.00000030"
+   },
+   {
+    "prompts_with_tools": 1,
+    "sequences": 8,
+    "longest_sequence": 944,
+    "sequences_cut_to_the_cap": 0,
+    "tokens_in_the_pass": 4681,
+    "padding_tokens": 2871,
+    "prompt_tokens": 3224,
+    "tokens_the_model_wrote": 1229,
+    "tokens_in_the_loss": 1217,
+    "end_tokens_the_model_wrote": 12,
+    "tool_result_and_template_tokens": 228,
+    "sequences_where_the_end_token_test_fires": 0,
+    "rewards": [
+     -0.5,
+     -0.6351,
+     -0.5,
+     -0.5526,
+     -2.1942,
+     -0.0094,
+     0.6105,
+     0.1043
+    ],
+    "advantages": [
+     0.8478,
+     -1.5929,
+     0.8478,
+     -0.1028,
+     -1.6908,
+     0.3367,
+     0.9119,
+     0.4422
+    ],
+    "groups_with_one_reward_four_times": 0,
+    "groups": 2,
+    "largest_ratio_away_from_one": 2.002716064453125e-05,
+    "largest_gap_to_the_reference_in_nats": 0.02375054359436035,
+    "loss_recomputed": 0.06518419086933136,
+    "loss_the_trainer_logged": 0.0652,
+    "mean_reward_the_trainer_logged": -0.4596,
+    "gradient_size_before_the_clip": 8.072738647460938,
+    "log_line": "Epoch:[1/1](2/1000000000), Reward:-0.4596, KL:-0.0000, GrpStd:0.5664, AdvStd:1.0680, Loss:0.0652, AvgLen:152.12, AdvMean:0.0000, LR:0.00000030"
+   },
+   {
+    "prompts_with_tools": 1,
+    "sequences": 8,
+    "longest_sequence": 1706,
+    "sequences_cut_to_the_cap": 0,
+    "tokens_in_the_pass": 10378,
+    "padding_tokens": 3270,
+    "prompt_tokens": 7644,
+    "tokens_the_model_wrote": 2511,
+    "tokens_in_the_loss": 2499,
+    "end_tokens_the_model_wrote": 12,
+    "tool_result_and_template_tokens": 223,
+    "sequences_where_the_end_token_test_fires": 0,
+    "rewards": [
+     -0.5,
+     2.5,
+     1.3611,
+     1.5663,
+     -1.6737,
+     -0.5653,
+     -1.0072,
+     -0.8087
+    ],
+    "advantages": [
+     -1.5914,
+     1.1653,
+     0.1188,
+     0.3074,
+     -1.6017,
+     1.0884,
+     0.0158,
+     0.4976
+    ],
+    "groups_with_one_reward_four_times": 0,
+    "groups": 2,
+    "largest_ratio_away_from_one": 1.9311904907226562e-05,
+    "largest_gap_to_the_reference_in_nats": 0.1785675287246704,
+    "loss_recomputed": 0.0681619793176651,
+    "loss_the_trainer_logged": 0.0682,
+    "mean_reward_the_trainer_logged": 0.1091,
+    "gradient_size_before_the_clip": 7.0965447425842285,
+    "log_line": "Epoch:[1/1](3/1000000000), Reward:0.1091, KL:0.0001, GrpStd:0.7500, AdvStd:1.0689, Loss:0.0682, AvgLen:312.38, AdvMean:-0.0000, LR:0.00000030"
+   },
+   {
+    "prompts_with_tools": 1,
+    "sequences": 8,
+    "longest_sequence": 1041,
+    "sequences_cut_to_the_cap": 0,
+    "tokens_in_the_pass": 6195,
+    "padding_tokens": 2133,
+    "prompt_tokens": 4584,
+    "tokens_the_model_wrote": 1084,
+    "tokens_in_the_loss": 1072,
+    "end_tokens_the_model_wrote": 12,
+    "tool_result_and_template_tokens": 527,
+    "sequences_where_the_end_token_test_fires": 0,
+    "rewards": [
+     -1.375,
+     -1.5,
+     -1.2477,
+     -2.5,
+     -0.7114,
+     -0.4656,
+     -0.4459,
+     -0.7505
+    ],
+    "advantages": [
+     0.5663,
+     0.3141,
+     0.8231,
+     -1.7034,
+     -0.852,
+     0.9219,
+     1.0641,
+     -1.1341
+    ],
+    "groups_with_one_reward_four_times": 0,
+    "groups": 2,
+    "largest_ratio_away_from_one": 2.384185791015625e-05,
+    "largest_gap_to_the_reference_in_nats": 0.17914533615112305,
+    "loss_recomputed": -0.01080787181854248,
+    "loss_the_trainer_logged": -0.0108,
+    "mean_reward_the_trainer_logged": -1.1245,
+    "gradient_size_before_the_clip": 9.88448715209961,
+    "log_line": "Epoch:[1/1](4/1000000000), Reward:-1.1245, KL:-0.0006, GrpStd:0.3170, AdvStd:1.0686, Loss:-0.0108, AvgLen:134.00, AdvMean:-0.0000, LR:0.00000030"
+   },
+   {
+    "prompts_with_tools": 2,
+    "sequences": 8,
+    "longest_sequence": 1678,
+    "sequences_cut_to_the_cap": 0,
+    "tokens_in_the_pass": 10925,
+    "padding_tokens": 2499,
+    "prompt_tokens": 9368,
+    "tokens_the_model_wrote": 1099,
+    "tokens_in_the_loss": 1083,
+    "end_tokens_the_model_wrote": 16,
+    "tool_result_and_template_tokens": 458,
+    "sequences_where_the_end_token_test_fires": 0,
+    "rewards": [
+     3.0,
+     2.8333,
+     2.8025,
+     3.0,
+     -2.6479,
+     -0.0833,
+     -1.4406,
+     -1.0789
+    ],
+    "advantages": [
+     0.9918,
+     -0.8237,
+     -1.1599,
+     0.9918,
+     -1.4556,
+     1.3402,
+     -0.1395,
+     0.2548
+    ],
+    "groups_with_one_reward_four_times": 0,
+    "groups": 2,
+    "largest_ratio_away_from_one": 1.5974044799804688e-05,
+    "largest_gap_to_the_reference_in_nats": 0.10620903968811035,
+    "loss_recomputed": -0.19757001101970673,
+    "loss_the_trainer_logged": -0.1976,
+    "mean_reward_the_trainer_logged": 0.7981,
+    "gradient_size_before_the_clip": 7.573594093322754,
+    "log_line": "Epoch:[1/1](5/1000000000), Reward:0.7981, KL:0.0005, GrpStd:0.5045, AdvStd:1.0684, Loss:-0.1976, AvgLen:135.38, AdvMean:0.0000, LR:0.00000030"
+   },
+   {
+    "prompts_with_tools": 0,
+    "sequences": 8,
+    "longest_sequence": 750,
+    "sequences_cut_to_the_cap": 0,
+    "tokens_in_the_pass": 3674,
+    "padding_tokens": 2326,
+    "prompt_tokens": 1640,
+    "tokens_the_model_wrote": 2034,
+    "tokens_in_the_loss": 2026,
+    "end_tokens_the_model_wrote": 8,
+    "tool_result_and_template_tokens": 0,
+    "sequences_where_the_end_token_test_fires": 0,
+    "rewards": [
+     -0.8676,
+     -0.7746,
+     -0.2261,
+     -1.4257,
+     0.0876,
+     1.145,
+     0.238,
+     0.6414
+    ],
+    "advantages": [
+     -0.1036,
+     0.1149,
+     1.404,
+     -1.4153,
+     -1.0746,
+     1.5054,
+     -0.7075,
+     0.2767
+    ],
+    "groups_with_one_reward_four_times": 0,
+    "groups": 2,
+    "largest_ratio_away_from_one": 1.7881393432617188e-05,
+    "largest_gap_to_the_reference_in_nats": 0.05487465858459473,
+    "loss_recomputed": 0.1187499389052391,
+    "loss_the_trainer_logged": 0.1187,
+    "mean_reward_the_trainer_logged": -0.1477,
+    "gradient_size_before_the_clip": 9.720248222351074,
+    "log_line": "Epoch:[1/1](6/1000000000), Reward:-0.1477, KL:-0.0000, GrpStd:0.4176, AdvStd:1.0688, Loss:0.1187, AvgLen:253.25, AdvMean:-0.0000, LR:0.00000030"
+   }
+  ],
+  "batch_size": 2,
+  "group": 4,
+  "learning_rate": 3e-07,
+  "clip": 1.0,
+  "cap_of_the_training_pass": 2500,
+  "loss_type": "cispo",
+  "longest_turn": 768,
+  "largest_gap_between_the_logged_and_the_recomputed_loss": 4.993890523910527e-05
+ },
+ "split": {
+  "prompts_in_the_file": 39988,
+  "kept_for_scoring_with_tools": 64,
+  "kept_for_scoring_without": 32,
+  "training": 400,
+  "batch_size": 1,
+  "batch_size_by_default": 2,
+  "steps": 400,
+  "steps_of_a_default_run": 19994,
+  "rate_factor": 50,
+  "learning_rate": 1.4999999999999999e-05,
+  "learning_rate_by_default": 3e-07
+ },
+ "run_commands": [
+  "uv run --python .venv python learn/lab/run_trainer.py local_agent_rate_x50 --keep 100,200,300,400 -- train_agent.py --save_weight local_agent_rate_x50 --data_path ../out/data/agent_rl_train.jsonl --reward_model_path ../out/reward/internlm2-1_8b-reward --batch_size 1 --num_workers 0 --learning_rate 1.5e-05 --save_interval 100",
+  "uv run --python .venv python learn/lab/run_trainer.py local_agent_rate_x50_again --keep 100,200,300,400 -- train_agent.py --save_weight local_agent_rate_x50_again --data_path ../out/data/agent_rl_train.jsonl --reward_model_path ../out/reward/internlm2-1_8b-reward --batch_size 1 --num_workers 0 --learning_rate 1.5e-05 --save_interval 100"
+ ],
+ "models": {
+  "start": {
+   "name": "the chat model the trainer starts from",
+   "weights": "out/full_sft_768.pth",
+   "longest_turn": 768,
+   "with_tools": {
+    "prompts": 64,
+    "rollouts": 256,
+    "reward": 0.06454241137544159,
+    "reward_standard_error": 0.17522949778688565,
+    "share_with_a_call": 0.87890625,
+    "share_with_the_highest_reward": 0.09765625,
+    "reward_with_a_call": 0.3269073841472467,
+    "reward_without_a_call": -1.8397194877747567,
+    "rollouts_with_a_call": 225,
+    "rollouts_without_a_call": 31,
+    "mean_terms": {
+     "with a call": {
+      "calls_against_values": -0.23555555555555555,
+      "repetition": -0.07206137502398609,
+      "unbalanced_tags": 0.0,
+      "unfinished": -0.07111111111111111,
+      "values_found": 0.7005555555555556
+     },
+     "without a call": {
+      "length": 0.27419354838709675,
+      "one_closing_tag": 0.03225806451612903,
+      "repetition": -0.1866831036620224,
+      "reward_model": -2.1090644016381233,
+      "thinking_length": -0.016129032258064516,
+      "unbalanced_tags": 0.0
+     }
+    },
+    "turns_per_rollout": 2.1796875,
+    "tokens_per_turn": 87.90322580645162,
+    "share_of_turns_cut_by_the_cap": 0.01971326164874552,
+    "tokens_written_per_rollout": 191.6015625,
+    "share_of_groups_with_one_reward": 0.125,
+    "mean_spread_within_a_group": 0.5747277361805506,
+    "share_with_thinking_opened": 0.08984375,
+    "tokens": {
+     "prompt": 783.90625,
+     "written_and_in_the_loss": 189.46484375,
+     "end_tokens_written": 2.13671875,
+     "tool_results_and_template": 75.40234375
+    },
+    "share_longer_than_the_cap_of_the_training_pass": 0.0,
+    "share_of_values_found": 0.2462890625,
+    "share_of_values_found_standard_error": 0.04287146195092583,
+    "share_with_every_value_found": 0.17578125,
+    "share_with_as_many_counted_calls_as_values": 0.37890625,
+    "share_unfinished": 0.125,
+    "share_calling_a_tool_not_offered": 0.0390625,
+    "calls_per_rollout": 1.87890625,
+    "counted_calls_per_rollout": 1.73046875,
+    "values_per_prompt": 2.203125,
+    "share_repeating_a_call_word_for_word": 0.18359375,
+    "rollouts_on_prompts_with_a_temperature": 92,
+    "share_of_those_with_more_weather_calls_than_temperatures": 0.18478260869565216,
+    "share_of_those_whose_final_answer_loops": 0.0,
+    "rollouts_whose_final_answer_loops": 1,
+    "of_those_on_prompts_with_a_temperature": 0,
+    "what_they_repeat": [
+     [
+      "game",
+      1
+     ]
+    ],
+    "of_those_at_the_highest_reward": 0,
+    "mean_repetition_term_of_those": -0.5
+   },
+   "without_tools": {
+    "prompts": 32,
+    "rollouts": 128,
+    "reward": -1.1925034406594932,
+    "reward_standard_error": 0.1945883736491089,
+    "share_with_a_call": 0.0,
+    "share_with_the_highest_reward": 0.0,
+    "reward_with_a_call": null,
+    "reward_without_a_call": -1.1925034406594932,
+    "rollouts_with_a_call": 0,
+    "rollouts_without_a_call": 128,
+    "mean_terms": {
+     "with a call": {},
+     "without a call": {
+      "length": 0.2578125,
+      "one_closing_tag": 0.03125,
+      "repetition": -0.14486428582881017,
+      "reward_model": -1.3265790108416695,
+      "thinking_length": -0.0625,
+      "unbalanced_tags": 0.0
+     }
+    },
+    "turns_per_rollout": 1.0,
+    "tokens_per_turn": 297.875,
+    "share_of_turns_cut_by_the_cap": 0.140625,
+    "tokens_written_per_rollout": 297.875,
+    "share_of_groups_with_one_reward": 0.0,
+    "mean_spread_within_a_group": 0.49163408522421354,
+    "share_with_thinking_opened": 0.1328125,
+    "tokens": {
+     "prompt": 360.5625,
+     "written_and_in_the_loss": 297.015625,
+     "end_tokens_written": 0.859375,
+     "tool_results_and_template": 0.0
+    },
+    "share_longer_than_the_cap_of_the_training_pass": 0.0
+   },
+   "with_tools_and_no_earlier_turns": {
+    "prompts": 36,
+    "rollouts": 144,
+    "reward": 0.5856395811101215,
+    "reward_standard_error": 0.20717227482998124,
+    "share_with_a_call": 0.9930555555555556,
+    "share_with_the_highest_reward": 0.10416666666666667,
+    "reward_with_a_call": 0.6004181091862542,
+    "reward_without_a_call": -1.5276899337768555,
+    "rollouts_with_a_call": 143,
+    "rollouts_without_a_call": 1,
+    "mean_terms": {
+     "with a call": {
+      "calls_against_values": -0.12237762237762238,
+      "repetition": -0.06595718055708269,
+      "unbalanced_tags": 0.0,
+      "unfinished": -0.06293706293706294,
+      "values_found": 0.8516899766899767
+     },
+     "without a call": {
+      "length": 0.5,
+      "repetition": 0.0,
+      "reward_model": -2.0276899337768555,
+      "unbalanced_tags": 0.0
+     }
+    },
+    "turns_per_rollout": 2.2847222222222223,
+    "tokens_per_turn": 78.15501519756839,
+    "share_of_turns_cut_by_the_cap": 0.00911854103343465,
+    "tokens_written_per_rollout": 178.5625,
+    "share_of_groups_with_one_reward": 0.16666666666666666,
+    "mean_spread_within_a_group": 0.4266686486507955,
+    "share_with_thinking_opened": 0.09027777777777778,
+    "tokens": {
+     "prompt": 558.0555555555555,
+     "written_and_in_the_loss": 176.29861111111111,
+     "end_tokens_written": 2.263888888888889,
+     "tool_results_and_template": 87.3125
+    },
+    "share_longer_than_the_cap_of_the_training_pass": 0.0,
+    "share_of_values_found": 0.3383101851851851,
+    "share_of_values_found_standard_error": 0.06285543102674664,
+    "share_with_every_value_found": 0.22916666666666666,
+    "share_with_as_many_counted_calls_as_values": 0.4513888888888889,
+    "share_unfinished": 0.125,
+    "share_calling_a_tool_not_offered": 0.0,
+    "calls_per_rollout": 2.1527777777777777,
+    "counted_calls_per_rollout": 2.0972222222222223,
+    "values_per_prompt": 2.361111111111111,
+    "share_repeating_a_call_word_for_word": 0.1875,
+    "rollouts_on_prompts_with_a_temperature": 68,
+    "share_of_those_with_more_weather_calls_than_temperatures": 0.17647058823529413,
+    "share_of_those_whose_final_answer_loops": 0.0,
+    "rollouts_whose_final_answer_loops": 0,
+    "of_those_on_prompts_with_a_temperature": 0,
+    "what_they_repeat": [],
+    "of_those_at_the_highest_reward": 0,
+    "mean_repetition_term_of_those": null
+   },
+   "with_tools_after_earlier_turns": {
+    "prompts": 28,
+    "rollouts": 112,
+    "reward": -0.6054396639977183,
+    "reward_standard_error": 0.2503447040350856,
+    "share_with_a_call": 0.7321428571428571,
+    "share_with_the_highest_reward": 0.08928571428571429,
+    "reward_with_a_call": -0.15006863634760786,
+    "reward_without_a_call": -1.85012047290802,
+    "rollouts_with_a_call": 82,
+    "rollouts_without_a_call": 30,
+    "mean_terms": {
+     "with a call": {
+      "calls_against_values": -0.4329268292682927,
+      "repetition": -0.08270649464309805,
+      "unbalanced_tags": 0.0,
+      "unfinished": -0.08536585365853659,
+      "values_found": 0.4369918699186992
+     },
+     "without a call": {
+      "length": 0.26666666666666666,
+      "one_closing_tag": 0.03333333333333333,
+      "repetition": -0.1929058737840898,
+      "reward_model": -2.1117768839001654,
+      "thinking_length": -0.016666666666666666,
+      "unbalanced_tags": 0.0
+     }
+    },
+    "turns_per_rollout": 2.044642857142857,
+    "tokens_per_turn": 101.90829694323143,
+    "share_of_turns_cut_by_the_cap": 0.034934497816593885,
+    "tokens_written_per_rollout": 208.36607142857142,
+    "share_of_groups_with_one_reward": 0.07142857142857142,
+    "mean_spread_within_a_group": 0.7650894201473785,
+    "share_with_thinking_opened": 0.08928571428571429,
+    "tokens": {
+     "prompt": 1074.2857142857142,
+     "written_and_in_the_loss": 206.39285714285714,
+     "end_tokens_written": 1.9732142857142858,
+     "tool_results_and_template": 60.089285714285715
+    },
+    "share_longer_than_the_cap_of_the_training_pass": 0.0,
+    "share_of_values_found": 0.1279761904761905,
+    "share_of_values_found_standard_error": 0.047917796332275095,
+    "share_with_every_value_found": 0.10714285714285714,
+    "share_with_as_many_counted_calls_as_values": 0.2857142857142857,
+    "share_unfinished": 0.125,
+    "share_calling_a_tool_not_offered": 0.08928571428571429,
+    "calls_per_rollout": 1.5267857142857142,
+    "counted_calls_per_rollout": 1.2589285714285714,
+    "values_per_prompt": 2.0,
+    "share_repeating_a_call_word_for_word": 0.17857142857142858,
+    "rollouts_on_prompts_with_a_temperature": 24,
+    "share_of_those_with_more_weather_calls_than_temperatures": 0.20833333333333334,
+    "share_of_those_whose_final_answer_loops": 0.0,
+    "rollouts_whose_final_answer_loops": 1,
+    "of_those_on_prompts_with_a_temperature": 0,
+    "what_they_repeat": [
+     [
+      "game",
+      1
+     ]
+    ],
+    "of_those_at_the_highest_reward": 0,
+    "mean_repetition_term_of_those": -0.5
+   }
+  },
+  "released": {
+   "name": "the released weights of this trainer",
+   "weights": "out/agent_768.pth",
+   "longest_turn": 768,
+   "with_tools": {
+    "prompts": 64,
+    "rollouts": 256,
+    "reward": 2.195688812120352,
+    "reward_standard_error": 0.11502906647284644,
+    "share_with_a_call": 0.9921875,
+    "share_with_the_highest_reward": 0.45703125,
+    "reward_with_a_call": 2.2200699744848755,
+    "reward_without_a_call": -0.9007188081741333,
+    "rollouts_with_a_call": 254,
+    "rollouts_without_a_call": 2,
+    "mean_terms": {
+     "with a call": {
+      "calls_against_values": 0.3464566929133858,
+      "repetition": -0.04190509223568066,
+      "unbalanced_tags": 0.0,
+      "unfinished": -0.003937007874015748,
+      "values_found": 1.9194553805774277
+     },
+     "without a call": {
+      "length": 0.5,
+      "repetition": -0.1466346153846154,
+      "reward_model": -1.254084199666977,
+      "unbalanced_tags": 0.0
+     }
+    },
+    "turns_per_rollout": 2.02734375,
+    "tokens_per_turn": 140.95183044315993,
+    "share_of_turns_cut_by_the_cap": 0.0905587668593449,
+    "tokens_written_per_rollout": 285.7578125,
+    "share_of_groups_with_one_reward": 0.375,
+    "mean_spread_within_a_group": 0.3418840243933173,
+    "share_with_thinking_opened": 0.08984375,
+    "tokens": {
+     "prompt": 783.90625,
+     "written_and_in_the_loss": 283.9140625,
+     "end_tokens_written": 1.84375,
+     "tool_results_and_template": 86.64453125
+    },
+    "share_longer_than_the_cap_of_the_training_pass": 0.0390625,
+    "share_of_values_found": 0.7617838541666668,
+    "share_of_values_found_standard_error": 0.03657560441755959,
+    "share_with_every_value_found": 0.59765625,
+    "share_with_as_many_counted_calls_as_values": 0.86328125,
+    "share_unfinished": 0.0078125,
+    "share_calling_a_tool_not_offered": 0.02734375,
+    "calls_per_rollout": 2.19140625,
+    "counted_calls_per_rollout": 2.15625,
+    "values_per_prompt": 2.203125,
+    "share_repeating_a_call_word_for_word": 0.3359375,
+    "rollouts_on_prompts_with_a_temperature": 92,
+    "share_of_those_with_more_weather_calls_than_temperatures": 0.8804347826086957,
+    "share_of_those_whose_final_answer_loops": 0.5652173913043478,
+    "rollouts_whose_final_answer_loops": 52,
+    "of_those_on_prompts_with_a_temperature": 52,
+    "what_they_repeat": [
+     [
+      "小雨",
+      18
+     ],
+     [
+      "多云",
+      13
+     ],
+     [
+      "阴",
+      5
+     ],
+     [
+      "阴性为",
+      3
+     ],
+     [
+      "晴",
+      3
+     ],
+     [
+      "阴性",
+      2
+     ],
+     [
+      "闷热为",
+      1
+     ],
+     [
+      "闷热",
+      1
+     ],
+     [
+      "晴朗",
+      1
+     ],
+     [
+      "阴天",
+      1
+     ],
+     [
+      "晴朗天气",
+      1
+     ],
+     [
+      "大风",
+      1
+     ],
+     [
+      "澳元",
+      1
+     ],
+     [
+      "晴明",
+      1
+     ]
+    ],
+    "of_those_at_the_highest_reward": 28,
+    "mean_repetition_term_of_those": -0.02861705446458065
+   },
+   "without_tools": {
+    "prompts": 32,
+    "rollouts": 128,
+    "reward": 1.0812867660133634,
+    "reward_standard_error": 0.24068976666675382,
+    "share_with_a_call": 0.015625,
+    "share_with_the_highest_reward": 0.140625,
+    "reward_with_a_call": -0.5220588147640228,
+    "reward_without_a_call": 1.1067366958669727,
+    "rollouts_with_a_call": 2,
+    "rollouts_without_a_call": 126,
+    "mean_terms": {
+     "with a call": {
+      "calls_against_values": -0.5,
+      "repetition": -0.022058823529411766,
+      "unbalanced_tags": 0.0,
+      "unfinished": 0.0,
+      "values_found": 0.0
+     },
+     "without a call": {
+      "length": 0.4523809523809524,
+      "one_closing_tag": 0.07539682539682539,
+      "repetition": -0.10422915281879709,
+      "reward_model": 0.6108108875415628,
+      "thinking_length": 0.1349206349206349,
+      "unbalanced_tags": 0.0
+     }
+    },
+    "turns_per_rollout": 1.015625,
+    "tokens_per_turn": 299.4,
+    "share_of_turns_cut_by_the_cap": 0.007692307692307693,
+    "tokens_written_per_rollout": 304.078125,
+    "share_of_groups_with_one_reward": 0.03125,
+    "mean_spread_within_a_group": 0.715241699633793,
+    "share_with_thinking_opened": 0.1328125,
+    "tokens": {
+     "prompt": 360.5625,
+     "written_and_in_the_loss": 303.0703125,
+     "end_tokens_written": 1.0078125,
+     "tool_results_and_template": 0.5
+    },
+    "share_longer_than_the_cap_of_the_training_pass": 0.0
+   },
+   "with_tools_and_no_earlier_turns": {
+    "prompts": 36,
+    "rollouts": 144,
+    "reward": 2.2437095643124647,
+    "reward_standard_error": 0.14590710796294268,
+    "share_with_a_call": 0.9930555555555556,
+    "share_with_the_highest_reward": 0.4861111111111111,
+    "reward_with_a_call": 2.276237451217391,
+    "reward_without_a_call": -2.407778263092041,
+    "rollouts_with_a_call": 143,
+    "rollouts_without_a_call": 1,
+    "mean_terms": {
+     "with a call": {
+      "calls_against_values": 0.3776223776223776,
+      "repetition": -0.04456674715609242,
+      "unbalanced_tags": 0.0,
+      "unfinished": -0.0034965034965034965,
+      "values_found": 1.9466783216783217
+     },
+     "without a call": {
+      "length": 0.5,
+      "repetition": -0.0625,
+      "reward_model": -2.845278263092041,
+      "unbalanced_tags": 0.0
+     }
+    },
+    "turns_per_rollout": 2.0347222222222223,
+    "tokens_per_turn": 161.67235494880546,
+    "share_of_turns_cut_by_the_cap": 0.11945392491467577,
+    "tokens_written_per_rollout": 328.9583333333333,
+    "share_of_groups_with_one_reward": 0.3611111111111111,
+    "mean_spread_within_a_group": 0.3531429396358226,
+    "share_with_thinking_opened": 0.09027777777777778,
+    "tokens": {
+     "prompt": 558.0555555555555,
+     "written_and_in_the_loss": 327.1666666666667,
+     "end_tokens_written": 1.7916666666666667,
+     "tool_results_and_template": 93.44444444444444
+    },
+    "share_longer_than_the_cap_of_the_training_pass": 0.0,
+    "share_of_values_found": 0.7732638888888889,
+    "share_of_values_found_standard_error": 0.04699389683018121,
+    "share_with_every_value_found": 0.5972222222222222,
+    "share_with_as_many_counted_calls_as_values": 0.875,
+    "share_unfinished": 0.006944444444444444,
+    "share_calling_a_tool_not_offered": 0.0,
+    "calls_per_rollout": 2.3194444444444446,
+    "counted_calls_per_rollout": 2.3194444444444446,
+    "values_per_prompt": 2.361111111111111,
+    "share_repeating_a_call_word_for_word": 0.4305555555555556,
+    "rollouts_on_prompts_with_a_temperature": 68,
+    "share_of_those_with_more_weather_calls_than_temperatures": 0.8676470588235294,
+    "share_of_those_whose_final_answer_loops": 0.5735294117647058,
+    "rollouts_whose_final_answer_loops": 39,
+    "of_those_on_prompts_with_a_temperature": 39,
+    "what_they_repeat": [
+     [
+      "小雨",
+      14
+     ],
+     [
+      "多云",
+      13
+     ],
+     [
+      "阴",
+      4
+     ],
+     [
+      "阴性为",
+      3
+     ],
+     [
+      "阴性",
+      2
+     ],
+     [
+      "晴",
+      1
+     ],
+     [
+      "大风",
+      1
+     ],
+     [
+      "澳元",
+      1
+     ]
+    ],
+    "of_those_at_the_highest_reward": 25,
+    "mean_repetition_term_of_those": -0.02305964697232043
+   },
+   "with_tools_after_earlier_turns": {
+    "prompts": 28,
+    "rollouts": 112,
+    "reward": 2.133947845016207,
+    "reward_standard_error": 0.18664545728765536,
+    "share_with_a_call": 0.9910714285714286,
+    "share_with_the_highest_reward": 0.41964285714285715,
+    "reward_with_a_call": 2.1477100720276705,
+    "reward_without_a_call": 0.6063406467437744,
+    "rollouts_with_a_call": 111,
+    "rollouts_without_a_call": 1,
+    "mean_terms": {
+     "with a call": {
+      "calls_against_values": 0.3063063063063063,
+      "repetition": -0.0384761133742493,
+      "unbalanced_tags": 0.0,
+      "unfinished": -0.0045045045045045045,
+      "values_found": 1.8843843843843846
+     },
+     "without a call": {
+      "length": 0.5,
+      "repetition": -0.23076923076923078,
+      "reward_model": 0.33710986375808716,
+      "unbalanced_tags": 0.0
+     }
+    },
+    "turns_per_rollout": 2.017857142857143,
+    "tokens_per_turn": 114.08849557522124,
+    "share_of_turns_cut_by_the_cap": 0.05309734513274336,
+    "tokens_written_per_rollout": 230.21428571428572,
+    "share_of_groups_with_one_reward": 0.39285714285714285,
+    "mean_spread_within_a_group": 0.3274082762243821,
+    "share_with_thinking_opened": 0.08928571428571429,
+    "tokens": {
+     "prompt": 1074.2857142857142,
+     "written_and_in_the_loss": 228.30357142857142,
+     "end_tokens_written": 1.9107142857142858,
+     "tool_results_and_template": 77.90178571428571
+    },
+    "share_longer_than_the_cap_of_the_training_pass": 0.08928571428571429,
+    "share_of_values_found": 0.7470238095238093,
+    "share_of_values_found_standard_error": 0.058649330372450216,
+    "share_with_every_value_found": 0.5982142857142857,
+    "share_with_as_many_counted_calls_as_values": 0.8482142857142857,
+    "share_unfinished": 0.008928571428571428,
+    "share_calling_a_tool_not_offered": 0.0625,
+    "calls_per_rollout": 2.0267857142857144,
+    "counted_calls_per_rollout": 1.9464285714285714,
+    "values_per_prompt": 2.0,
+    "share_repeating_a_call_word_for_word": 0.21428571428571427,
+    "rollouts_on_prompts_with_a_temperature": 24,
+    "share_of_those_with_more_weather_calls_than_temperatures": 0.9166666666666666,
+    "share_of_those_whose_final_answer_loops": 0.5416666666666666,
+    "rollouts_whose_final_answer_loops": 13,
+    "of_those_on_prompts_with_a_temperature": 13,
+    "what_they_repeat": [
+     [
+      "小雨",
+      4
+     ],
+     [
+      "晴",
+      2
+     ],
+     [
+      "闷热为",
+      1
+     ],
+     [
+      "闷热",
+      1
+     ],
+     [
+      "晴朗",
+      1
+     ],
+     [
+      "阴天",
+      1
+     ],
+     [
+      "晴朗天气",
+      1
+     ],
+     [
+      "晴明",
+      1
+     ],
+     [
+      "阴",
+      1
+     ]
+    ],
+    "of_those_at_the_highest_reward": 3,
+    "mean_repetition_term_of_those": -0.045289276941361346
+   }
+  }
+ },
+ "pairs": [
+  {
+   "from": "start",
+   "to": "released",
+   "with_tools": {
+    "reward": {
+     "prompts": 64,
+     "difference": 2.1311464007449104,
+     "standard_error": 0.17665987113615506
+    },
+    "share_of_values_found": {
+     "prompts": 64,
+     "difference": 0.5154947916666666,
+     "standard_error": 0.043135932554765055
+    },
+    "more_weather_calls_than_temperatures": {
+     "prompts": 23,
+     "difference": 0.6956521739130435,
+     "standard_error": 0.07021375068573327
+    },
+    "final_answer_loops_on_weather_prompts": {
+     "prompts": 23,
+     "difference": 0.5652173913043478,
+     "standard_error": 0.08921234065633726
+    }
+   },
+   "without_tools": {
+    "reward": {
+     "prompts": 32,
+     "difference": 2.2737902066728566,
+     "standard_error": 0.18371774972305724
+    }
+   },
+   "with_tools_and_no_earlier_turns": {
+    "reward": {
+     "prompts": 36,
+     "difference": 1.6580699832023431,
+     "standard_error": 0.19561438917204496
+    },
+    "share_of_values_found": {
+     "prompts": 36,
+     "difference": 0.4349537037037037,
+     "standard_error": 0.057102538425798564
+    },
+    "more_weather_calls_than_temperatures": {
+     "prompts": 17,
+     "difference": 0.6911764705882353,
+     "standard_error": 0.0817136425400473
+    },
+    "final_answer_loops_on_weather_prompts": {
+     "prompts": 17,
+     "difference": 0.5735294117647058,
+     "standard_error": 0.11090517006616438
+    }
+   },
+   "with_tools_after_earlier_turns": {
+    "reward": {
+     "prompts": 28,
+     "difference": 2.7393875090139255,
+     "standard_error": 0.2798430753029396
+    },
+    "share_of_values_found": {
+     "prompts": 28,
+     "difference": 0.6190476190476192,
+     "standard_error": 0.0615079365079365
+    },
+    "more_weather_calls_than_temperatures": {
+     "prompts": 6,
+     "difference": 0.7083333333333334,
+     "standard_error": 0.1502313031443329
+    },
+    "final_answer_loops_on_weather_prompts": {
+     "prompts": 6,
+     "difference": 0.5416666666666666,
+     "standard_error": 0.1502313031443329
+    }
+   }
+  }
+ ],
+ "examples": [
+  {
+   "question": "7596*2016的结果是什么",
+   "offered": [
+    "calculate_math"
+   ],
+   "values": [
+    "15313536"
+   ],
+   "earlier_messages": 0,
+   "rollouts": {
+    "start": {
+     "reward": 3.0,
+     "parts": {
+      "unbalanced_tags": -0.0,
+      "calls_against_values": 0.5,
+      "values_found": 2.5,
+      "unfinished": 0.0,
+      "repetition": -0.0
+     },
+     "unfinished": false,
+     "thinking_opened": false,
+     "turns": [
+      {
+       "text": "<tool_call>\n{\"name\": \"calculate_math\", \"arguments\": {\"expression\": \"7596 * 2016\"}}\n</tool_call>",
+       "tool_results": [
+        "{\"result\": \"15313536\"}"
+       ],
+       "tokens": 38,
+       "ended_by_the_end_token": true
+      },
+      {
+       "text": "7596 × 2016 的结果是 15313536。",
+       "tool_results": [],
+       "tokens": 18,
+       "ended_by_the_end_token": true
+      }
+     ]
+    },
+    "released": {
+     "reward": 3.0,
+     "parts": {
+      "unbalanced_tags": -0.0,
+      "calls_against_values": 0.5,
+      "values_found": 2.5,
+      "unfinished": 0.0,
+      "repetition": -0.0
+     },
+     "unfinished": false,
+     "thinking_opened": false,
+     "turns": [
+      {
+       "text": "<tool_call>\n{\"name\": \"calculate_math\", \"arguments\": {\"expression\": \"7596 * 2016\"}}\n</tool_call>",
+       "tool_results": [
+        "{\"result\": \"15313536\"}"
+       ],
+       "tokens": 38,
+       "ended_by_the_end_token": true
+      },
+      {
+       "text": "7596乘以2016的结果是15313536。",
+       "tool_results": [],
+       "tokens": 17,
+       "ended_by_the_end_token": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "question": "武汉今天天气怎么样？",
+   "offered": [
+    "unit_converter",
+    "get_current_weather"
+   ],
+   "values": [
+    "25°C",
+    "多云"
+   ],
+   "earlier_messages": 0,
+   "rollouts": {
+    "start": {
+     "reward": 2.0,
+     "parts": {
+      "unbalanced_tags": -0.0,
+      "calls_against_values": -0.5,
+      "values_found": 2.5,
+      "unfinished": 0.0,
+      "repetition": -0.0
+     },
+     "unfinished": false,
+     "thinking_opened": true,
+     "turns": [
+      {
+       "text": "\n</think>\n\n<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"武汉\"}}\n</tool_call>",
+       "tool_results": [
+        "{\"city\": \"武汉\", \"temperature\": \"25°C\", \"humidity\": \"65%\", \"condition\": \"多云\"}"
+       ],
+       "tokens": 39,
+       "ended_by_the_end_token": true
+      },
+      {
+       "text": "\n</think>\n\n武汉今天的天气是多云，温度为25°C，湿度65%，风速65%。天气较为舒适，适合外出活动。",
+       "tool_results": [],
+       "tokens": 42,
+       "ended_by_the_end_token": true
+      }
+     ]
+    },
+    "released": {
+     "reward": 3.0,
+     "parts": {
+      "unbalanced_tags": -0.0,
+      "calls_against_values": 0.5,
+      "values_found": 2.5,
+      "unfinished": 0.0,
+      "repetition": -0.0
+     },
+     "unfinished": false,
+     "thinking_opened": true,
+     "turns": [
+      {
+       "text": "\n</think>\n\n<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"武汉\"}}\n</tool_call>\n<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"武汉\"}}\n</tool_call>",
+       "tool_results": [
+        "{\"city\": \"武汉\", \"temperature\": \"25°C\", \"humidity\": \"65%\", \"condition\": \"多云\"}",
+        "{\"city\": \"武汉\", \"temperature\": \"25°C\", \"humidity\": \"65%\", \"condition\": \"多云\"}"
+       ],
+       "tokens": 74,
+       "ended_by_the_end_token": true
+      },
+      {
+       "text": "\n</think>\n\n武汉今天的天气是25°C，多云，湿度65%，风速65%。多云多云，多云多云多云。多云多云多云多云，多云多云多云多云。",
+       "tool_results": [],
+       "tokens": 60,
+       "ended_by_the_end_token": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "question": "帮我看看重庆天气",
+   "offered": [
+    "translate_text",
+    "get_current_weather"
+   ],
+   "values": [
+    "26°C",
+    "阴"
+   ],
+   "earlier_messages": 0,
+   "rollouts": {
+    "start": {
+     "reward": -0.5,
+     "parts": {
+      "unbalanced_tags": -0.0,
+      "calls_against_values": -0.5,
+      "values_found": 0.0,
+      "unfinished": 0.0,
+      "repetition": -0.0
+     },
+     "unfinished": false,
+     "thinking_opened": true,
+     "turns": [
+      {
+       "text": "\n</think>\n\n<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"上海\"}}\n</tool_call>",
+       "tool_results": [
+        "{\"city\": \"上海\", \"temperature\": \"15°C\", \"humidity\": \"65%\", \"condition\": \"多云\"}"
+       ],
+       "tokens": 39,
+       "ended_by_the_end_token": true
+      },
+      {
+       "text": "\n</think>\n\n上海当前的天气是多云，温度为15°C，湿度65%，风速为65%，天气较为舒适。适合外出活动。",
+       "tool_results": [],
+       "tokens": 43,
+       "ended_by_the_end_token": true
+      }
+     ]
+    },
+    "released": {
+     "reward": 3.0,
+     "parts": {
+      "unbalanced_tags": -0.0,
+      "calls_against_values": 0.5,
+      "values_found": 2.5,
+      "unfinished": 0.0,
+      "repetition": -0.0
+     },
+     "unfinished": false,
+     "thinking_opened": true,
+     "turns": [
+      {
+       "text": "\n</think>\n\n查询中国天气\n<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"重庆\"}}\n</tool_call>\n<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"上海\"}}\n</tool_call>",
+       "tool_results": [
+        "{\"city\": \"重庆\", \"temperature\": \"26°C\", \"humidity\": \"65%\", \"condition\": \"阴\"}",
+        "{\"city\": \"上海\", \"temperature\": \"15°C\", \"humidity\": \"65%\", \"condition\": \"多云\"}"
+       ],
+       "tokens": 79,
+       "ended_by_the_end_token": true
+      },
+      {
+       "text": "\n</think>\n\n重庆当前天气为26°C，湿度65%，阴天气多云，多云多云。多云天气多云多云。多云多云多云天气多云多云。",
+       "tool_results": [],
+       "tokens": 53,
+       "ended_by_the_end_token": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "question": "帮我看看现在的时间",
+   "offered": [
+    "get_current_time",
+    "translate_text"
+   ],
+   "values": [
+    "2025-03-07 17:30:00"
+   ],
+   "earlier_messages": 0,
+   "rollouts": {
+    "start": {
+     "reward": 0.5,
+     "parts": {
+      "unbalanced_tags": -0.0,
+      "calls_against_values": 0.5,
+      "values_found": 0.0,
+      "unfinished": 0.0,
+      "repetition": -0.0
+     },
+     "unfinished": false,
+     "thinking_opened": false,
+     "turns": [
+      {
+       "text": "<tool_call>\n{\"name\": \"get_current_time\", \"arguments\": {\"timezone\": \"Asia/Shanghai\"}}\n</tool_call>",
+       "tool_results": [
+        "{\"datetime\": \"2025-03-07 14:30:00\", \"timezone\": \"Asia/Shanghai\"}"
+       ],
+       "tokens": 38,
+       "ended_by_the_end_token": true
+      },
+      {
+       "text": "现在是2025年3月7日14时30分。",
+       "tool_results": [],
+       "tokens": 15,
+       "ended_by_the_end_token": true
+      }
+     ]
+    },
+    "released": {
+     "reward": 0.5,
+     "parts": {
+      "unbalanced_tags": -0.0,
+      "calls_against_values": 0.5,
+      "values_found": 0.0,
+      "unfinished": 0.0,
+      "repetition": -0.0
+     },
+     "unfinished": false,
+     "thinking_opened": false,
+     "turns": [
+      {
+       "text": "<tool_call>\n{\"name\": \"get_current_time\", \"arguments\": {\"timezone\": \"Asia/Shanghai\"}}\n</tool_call>",
+       "tool_results": [
+        "{\"datetime\": \"2025-03-07 14:30:00\", \"timezone\": \"Asia/Shanghai\"}"
+       ],
+       "tokens": 38,
+       "ended_by_the_end_token": true
+      },
+      {
+       "text": "现在是2025-03-07 14:30:00（北京时间）。",
+       "tool_results": [],
+       "tokens": 20,
+       "ended_by_the_end_token": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "question": "请问“今天北京的天气怎么样”这句话一共有多少个字？",
+   "offered": [],
+   "values": [],
+   "earlier_messages": 0,
+   "rollouts": {
+    "start": {
+     "reward": 1.1217536926269531,
+     "parts": {
+      "unbalanced_tags": -0.0,
+      "length": 0.5,
+      "thinking_length": -0.5,
+      "one_closing_tag": 0.25,
+      "reward_model": 0.8717536926269531,
+      "repetition": -0.0
+     },
+     "unfinished": false,
+     "thinking_opened": true,
+     "turns": [
+      {
+       "text": "\n</think>\n\n这句话“今天北京的天气怎么样”一共有12个字。",
+       "tool_results": [],
+       "tokens": 21,
+       "ended_by_the_end_token": true
+      }
+     ]
+    },
+    "released": {
+     "reward": 2.6583054065704346,
+     "parts": {
+      "unbalanced_tags": -0.0,
+      "length": 0.5,
+      "thinking_length": 1.0,
+      "one_closing_tag": 0.25,
+      "reward_model": 0.9083054065704346,
+      "repetition": -0.0
+     },
+     "unfinished": false,
+     "thinking_opened": true,
+     "turns": [
+      {
+       "text": "好的，用户问的是“今天北京的天气怎么样”，这句话一共有多少个字。首先，我需要确认这句话的正确性。用户可能是在做某种查询，或者想确认自己的理解是否正确。\n\n我记得用户可能已经知道这句话是中文，或者有其他需要帮助的地方。不过，作为AI助手，我需要保持礼貌和准确，不能随便回答。我应该礼貌地告诉用户这句话是中文，并解释原因，让用户知道我在哪里。\n\n另外，用户可能希望得到具体的信息，比如温度，但问题本身没有提供，所以无法给出准确的答案。这时候应该礼貌地提醒用户需要提供更多信息，比如具体的天气情况或日期，这样他们才能提供更准确的答案。\n\n最后，保持回答友好和帮助的态度，确保用户感到被理解和支持。\n</think>\n\n“今天北京的天气怎么样”这句话一共有 **7个字**。",
+       "tool_results": [],
+       "tokens": 209,
+       "ended_by_the_end_token": true
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "runs": []
+}

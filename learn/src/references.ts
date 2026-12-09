@@ -115,6 +115,12 @@ const REGISTRY = {
   bostrom2020: { authors: 'Kaj Bostrom and Greg Durrett', year: 2020, title: 'Byte Pair Encoding is Suboptimal for Language Model Pretraining', venue: 'Findings of EMNLP 2020', url: 'https://arxiv.org/abs/2004.03720' },
   xue2022: { authors: 'Linting Xue, Aditya Barua, Noah Constant, Rami Al-Rfou, Sharan Narang, Mihir Kale, Adam Roberts and Colin Raffel', year: 2022, title: 'ByT5: Towards a Token-Free Future with Pre-trained Byte-to-Byte Models', venue: 'TACL 2022', url: 'https://arxiv.org/abs/2105.13626' },
 
+  // tools and rewards
+  yao2023: { authors: 'Shunyu Yao, Jeffrey Zhao, Dian Yu, Nan Du, Izhak Shafran, Karthik Narasimhan and Yuan Cao', year: 2023, title: 'ReAct: Synergizing Reasoning and Acting in Language Models', venue: 'ICLR 2023', url: 'https://arxiv.org/abs/2210.03629' },
+  schick2023: { authors: 'Timo Schick, Jane Dwivedi-Yu, Roberto Dessì, Roberta Raileanu, Maria Lomeli, Eric Hambro, Luke Zettlemoyer, Nicola Cancedda and Thomas Scialom', year: 2023, title: 'Toolformer: Language Models Can Teach Themselves to Use Tools', venue: 'NeurIPS 2023', url: 'https://arxiv.org/abs/2302.04761' },
+  ng1999: { authors: 'Andrew Y. Ng, Daishi Harada and Stuart Russell', year: 1999, title: 'Policy Invariance Under Reward Transformations: Theory and Application to Reward Shaping', venue: 'ICML 1999, 278–287' },
+  amodei2016: { authors: 'Dario Amodei, Chris Olah, Jacob Steinhardt, Paul Christiano, John Schulman and Dan Mané', year: 2016, title: 'Concrete Problems in AI Safety', venue: 'arXiv preprint 1606.06565', url: 'https://arxiv.org/abs/1606.06565' },
+
   // evaluation
   clark2018: { authors: 'Peter Clark, Isaac Cowhey, Oren Etzioni, Tushar Khot, Ashish Sabharwal, Carissa Schoenick and Oyvind Tafjord', year: 2018, title: 'Think you have Solved Question Answering? Try ARC, the AI2 Reasoning Challenge', venue: 'arXiv preprint 1803.05457', url: 'https://arxiv.org/abs/1803.05457' },
   brown2020: { authors: 'Tom B. Brown, Benjamin Mann, Nick Ryder, Melanie Subbiah, Jared Kaplan and 26 others', year: 2020, title: 'Language Models are Few-Shot Learners', venue: 'NeurIPS 2020 (the GPT-3 paper)', url: 'https://arxiv.org/abs/2005.14165' },
