@@ -8,8 +8,6 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="MiniMind Workbook: an LLM training course for ML researchers">
 <meta property="og:description" content="Fourteen hands-on lessons on training a 64M-parameter language model, built on the MiniMind code.">
-<meta property="og:image" content="share.jpg">
-<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#f3f1ec">
 <!-- <link rel="canonical" href="https://[the site's domain]/"> -->
@@ -82,6 +80,16 @@
   #method .card > h3 { display: flex; align-items: center; gap: var(--s-3); }
   @media (min-width: 640px) and (max-width: 1279px) { #method { --h: 2 } }
   @media (max-width: 1279px) { #lessons .rows p { display: none; } }
+  /* a lesson row is one link: the link is the name, its hit area is the row, and hover and focus show on the row */
+  #lessons .rows > li { position: relative; }
+  #lessons .rows__name a { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line-strong); }
+  #lessons .rows__name a::after { content: ""; position: absolute; inset: 0; }
+  #lessons .rows__name a:focus-visible { outline: none; }
+  #lessons .rows > li:has(a:focus-visible) { outline: 2px solid var(--action); outline-offset: 2px; }
+  @media (hover: hover) and (pointer: fine) { #lessons .rows > li:hover .rows__name a { text-decoration-color: currentColor; } }
+  @media (pointer: coarse) { #lessons .rows > li { min-height: 44px; align-content: center; } }
+  /* a phone: a file name does not break, so it goes under the lesson's name instead of beside it */
+  @media (max-width: 479px) { #lessons .rows__value { grid-column: 1; grid-row: 2; max-width: none; text-align: left; color: var(--muted); } }
   @media (min-width: 1024px) and (max-width: 1279px) { #lessons .panel { --p-h: 240px !important; } }
   @media (max-width: 639px) { #method .panel { --p-h: 240px; } #lessons .panel { --p-h: 220px !important; } }
   /* the name across the wrap, hand-set so all seventeen letters fit */
@@ -249,26 +257,26 @@
           <h2 id="lessons-h">14 lessons, in training order</h2>
           <p style="color: var(--ink)">The lessons follow the path one model takes: text becomes tokens, the model learns the language, then it learns to answer, and last it learns which answers are better.</p>
         </div>
-        <div class="panel frame" style="--p-h: 360px"><div class="dg" data-diagram='{"layout":"timeline","motion":{"pulse":"none"},"alt":"The training path: the tokenizer, pretraining on 1.2 GB of text, fine-tuning on 1.6 GB of conversations, alignment with DPO and reinforcement learning, then serving.","steps":[{"label":"Tokenizer","sub":"6,400 tokens","icon":"ui:binary","done":true},{"label":"Pretraining","sub":"1.2 GB of text","icon":"ui:book-open","done":true},{"label":"Fine-tuning","sub":"1.6 GB of chats","icon":"ui:messages-square","done":true},{"label":"Alignment","sub":"DPO, PPO, GRPO","icon":"ui:scale","done":true},{"label":"Serving","sub":"Chat API","icon":"ui:server","done":true}]}'></div></div>
+        <div class="panel frame" style="--p-h: 360px"><div class="dg" data-diagram='{"layout":"timeline","motion":{"pulse":"none"},"alt":"The training path: the tokenizer, pretraining on 1.2 GB of text, fine-tuning on 1.7 GB of conversations, alignment with DPO and reinforcement learning, then serving.","steps":[{"label":"Tokenizer","sub":"6,400 tokens","icon":"ui:binary","done":true},{"label":"Pretraining","sub":"1.2 GB of text","icon":"ui:book-open","done":true},{"label":"Fine-tuning","sub":"1.7 GB of chats","icon":"ui:messages-square","done":true},{"label":"Alignment","sub":"DPO, PPO, GRPO","icon":"ui:scale","done":true},{"label":"Serving","sub":"Chat API","icon":"ui:server","done":true}]}'></div></div>
       </div>
       <div class="grid grid--top">
         <ul class="rows span-6">
-          <li><span class="rows__name">1 Tokenizer</span><p>Byte-pair encoding, and why 6,400 entries are enough.</p><span class="rows__value">train_tokenizer.py</span></li>
-          <li><span class="rows__name">2 Data and the objective</span><p>Shifted labels, padding, and the loss mask.</p><span class="rows__value">lm_dataset.py</span></li>
-          <li><span class="rows__name">3 Embeddings and norms</span><p>Tied weights, RMSNorm, the residual stream.</p><span class="rows__value">model_minimind.py</span></li>
-          <li><span class="rows__name">4 Attention and RoPE</span><p>Rotary positions, grouped queries, the KV cache.</p><span class="rows__value">model_minimind.py</span></li>
-          <li><span class="rows__name">5 Feed-forward and MoE</span><p>Gated layers and routing between four experts.</p><span class="rows__value">model_minimind.py</span></li>
-          <li><span class="rows__name">6 Decoding and sampling</span><p>Temperature, top-k, top-p, repetition penalty.</p><span class="rows__value">model_minimind.py</span></li>
-          <li><span class="rows__name">7 Pretraining</span><p>The loop, the schedule, mixed precision.</p><span class="rows__value">train_pretrain.py</span></li>
+          <li><span class="rows__name"><a href="lessons/#/tokenizer">1 Tokenizer</a></span><p>Byte-pair encoding, and why 6,400 entries are enough.</p><span class="rows__value">train_tokenizer.py</span></li>
+          <li><span class="rows__name"><a href="lessons/#/data">2 Data and the objective</a></span><p>Shifted labels, padding, and the loss mask.</p><span class="rows__value">lm_dataset.py</span></li>
+          <li><span class="rows__name"><a href="lessons/#/embeddings">3 Embeddings and norms</a></span><p>Tied weights, RMSNorm, the residual stream.</p><span class="rows__value">model_minimind.py</span></li>
+          <li><span class="rows__name"><a href="lessons/#/attention">4 Attention and RoPE</a></span><p>Rotary positions, grouped queries, the KV cache.</p><span class="rows__value">model_minimind.py</span></li>
+          <li><span class="rows__name"><a href="lessons/#/feed-forward">5 Feed-forward and MoE</a></span><p>Gated layers and routing between four experts.</p><span class="rows__value">model_minimind.py</span></li>
+          <li><span class="rows__name"><a href="lessons/#/decoding">6 Decoding and sampling</a></span><p>Temperature, top-k, top-p, repetition penalty.</p><span class="rows__value">model_minimind.py</span></li>
+          <li><span class="rows__name"><a href="lessons/#/pretraining">7 Pretraining</a></span><p>The loop, the schedule, mixed precision.</p><span class="rows__value">train_pretrain.py</span></li>
         </ul>
         <ul class="rows span-6 start-7">
-          <li><span class="rows__name">8 Supervised fine-tuning</span><p>Chat turns, and loss on the answer only.</p><span class="rows__value">train_full_sft.py</span></li>
-          <li><span class="rows__name">9 LoRA</span><p>Low-rank updates beside frozen weights.</p><span class="rows__value">train_lora.py</span></li>
-          <li><span class="rows__name">10 Distillation</span><p>A student that learns from soft labels.</p><span class="rows__value">train_distillation.py</span></li>
-          <li><span class="rows__name">11 Preference tuning with DPO</span><p>Chosen against rejected answers, no reward model.</p><span class="rows__value">train_dpo.py</span></li>
-          <li><span class="rows__name">12 PPO and GRPO</span><p>Policy gradients with a judge model as reward.</p><span class="rows__value">train_ppo.py</span></li>
-          <li><span class="rows__name">13 Tool use with agentic RL</span><p>Multi-turn rollouts that call tools.</p><span class="rows__value">train_agent.py</span></li>
-          <li><span class="rows__name">14 Evaluation and serving</span><p>Chat in the terminal and behind an API.</p><span class="rows__value">eval_llm.py</span></li>
+          <li><span class="rows__name"><a href="lessons/#/fine-tuning">8 Supervised fine-tuning</a></span><p>Chat turns, and loss on the answer only.</p><span class="rows__value">train_full_sft.py</span></li>
+          <li><span class="rows__name"><a href="lessons/#/lora">9 LoRA</a></span><p>Low-rank updates beside frozen weights.</p><span class="rows__value">model_lora.py</span></li>
+          <li><span class="rows__name"><a href="lessons/#/distillation">10 Distillation</a></span><p>A student that learns from soft labels.</p><span class="rows__value">train_distillation.py</span></li>
+          <li><span class="rows__name"><a href="lessons/#/dpo">11 Preference tuning with DPO</a></span><p>Chosen against rejected answers, no reward model.</p><span class="rows__value">train_dpo.py</span></li>
+          <li><span class="rows__name"><a href="lessons/#/policy-gradients">12 PPO, GRPO and CISPO</a></span><p>Policy gradients with a judge model as reward.</p><span class="rows__value">train_grpo.py</span></li>
+          <li><span class="rows__name"><a href="lessons/#/agentic-rl">13 Tool use with agentic RL</a></span><p>Multi-turn rollouts that call tools.</p><span class="rows__value">train_agent.py</span></li>
+          <li><span class="rows__name"><a href="lessons/#/serving">14 Evaluation and serving</a></span><p>Chat in the terminal and behind an API.</p><span class="rows__value">eval_llm.py</span></li>
         </ul>
       </div>
     </div>
@@ -283,8 +291,8 @@
           <p><a class="link" href="https://github.com/jingyaogong/minimind">Read the MiniMind README</a></p>
         </div>
         <div class="faq span-6 start-7">
-          <div class="faq__item"><h3>Do I need to download data first?</h3><p>No. Lessons 1 to 6 use only files already in the repository. From lesson 7 you download two files, 1.2 GB and 1.6 GB.</p></div>
-          <div class="faq__item"><h3>How long does training take?</h3><p>About 1.2 hours of pretraining and 1.1 hours of fine-tuning on one RTX 3090, by the repository's own estimate.</p></div>
+          <div class="faq__item"><h3>Do I need to download data first?</h3><p>Not for lesson 1, which uses only files in the repository. From lesson 2 you download the two training files, 1.2 GB and 1.7 GB, and the released weights. Lessons 12 and 13 also need a 3.2 GB reward model.</p></div>
+          <div class="faq__item"><h3>How long does training take?</h3><p>The repository estimates about 1.2 hours of pretraining and 1.1 hours of fine-tuning on one RTX 3090. On this setup's RTX 4500 Ada the pretraining run took 2.3 hours.</p></div>
           <div class="faq__item"><h3>Is one GPU enough?</h3><p>Yes. The model has 63.9 million parameters and trains on a single card. This setup uses an RTX 4500 Ada.</p></div>
           <div class="faq__item"><h3>What does the course leave out?</h3><p>Multi-GPU training, collecting and cleaning data, and serving at scale. The training data is mostly Chinese, so each text comes with English beside it.</p></div>
           <div class="faq__item"><h3>Is this the official MiniMind tutorial?</h3><p>No. It is a personal study workbook on a fork of jingyaogong/minimind.</p></div>
