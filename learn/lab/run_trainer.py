@@ -2,7 +2,7 @@
 
 Run from the repository root:
 
-    uv run --python .venv python learn/lab/run_trainer.py NAME [--keep 500,1000,2000] -- train_pretrain.py --save_weight NAME ...
+    uv run --python .venv python learn/lab/run_trainer.py NAME [--keep 500,1000,2000] [--only_kept_steps] -- train_pretrain.py --save_weight NAME ...
 
 Everything after "--" is the trainer's own command line. The trainer runs with its working
 directory set to trainer/, as its relative paths expect. This script adds nothing to the
@@ -12,7 +12,8 @@ training itself. It does three things around it:
 - copies the weights the trainer saves (checkpoints/<save_weight>_<hidden>.pth, which the
   trainer replaces atomically) to out/runs/NAME/step_<global step>.pth, for the steps named
   in --keep and for the last save of each epoch, so that a lesson can show what the model
-  could do at several points of training;
+  could do at several points of training (--only_kept_steps leaves the ends of epochs out,
+  for runs whose epochs are a few steps long and end faster than a copy can be made);
 - records wall-clock time and the GPU in out/runs/NAME/run.json.
 
 Stopping and starting again with the trainer's own --from_resume 1 continues the same run.
@@ -55,6 +56,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("name")
     parser.add_argument("--keep", default="", help="global steps whose weights to keep, comma separated")
+    parser.add_argument("--only_kept_steps", action="store_true", help="do not also keep the last save of each epoch")
     own = parser.parse_args(sys.argv[1:split])
     trainer_args = sys.argv[split + 1:]
 
@@ -92,7 +94,7 @@ def main():
                     if step != per_epoch:
                         step -= step % every
                     global_step = (epoch - 1) * per_epoch + step
-                    if global_step in keep or step == per_epoch:
+                    if global_step in keep or (step == per_epoch and not own.only_kept_steps):
                         target = run_dir / f"step_{global_step}.pth"
                         shutil.copyfile(saved, target)
                         kept.append(global_step)

@@ -675,7 +675,7 @@ export default function Attention() {
               title="Probability that the end marker comes next, by position"
               label={`Probability of the end marker by position: for the released model it first passes one half at position ${d.window_edge.models[0].first_position_above_half}`}
               series={d.window_edge.models.map((m, i) => ({
-                name: `${m.weights} weights${m.rope_scaling ? ', stretch on' : ''}`,
+                name: `${m.weights === 'released' ? 'released weights' : m.weights}${m.rope_scaling ? ', stretch on' : ''}`,
                 values: m.curve,
                 tone: (m.rope_scaling ? 'blue' : i === 0 ? 'hot' : 'plain') as 'blue' | 'hot' | 'plain',
               }))}
@@ -691,7 +691,7 @@ export default function Attention() {
                 <tbody>
                   {d.window_edge.models.map((m, i) => (
                     <tr key={i}>
-                      <td>{m.weights} weights{m.rope_scaling ? ', stretch on (see below)' : ''}</td>
+                      <td>{m.weights === 'released' ? 'released weights' : m.weights}{m.rope_scaling ? ', stretch on (see below)' : ''}</td>
                       <td>{m.first_position_above_half ?? 'none'}</td>
                       <td>{m.peak_probability.toFixed(2)}</td>
                       <td>{m.mean_probability_elsewhere.toFixed(3)}</td>
@@ -930,7 +930,7 @@ export default function Attention() {
               </p>
               <p>
                 So the argument for the method holds here only in part. The slow pairs do cause harm far past
-                the window, and slowing them removes it. But slowing them {d.yarn.settings.factor} times is no
+                the window, and slowing them removes part of it. But slowing them {d.yarn.settings.factor} times is no
                 better than stopping them ({shown(copy(t('stretch_full_only'), r.copies))} against{' '}
                 {shown(copy(t('slow_pairs_still'), r.copies))} on copy {r.copies}): the model was not using what they
                 encode, so there was no distance information to preserve. And the largest effects of the flag,

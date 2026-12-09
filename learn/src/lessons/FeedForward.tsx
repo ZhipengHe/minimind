@@ -299,7 +299,7 @@ export default function FeedForward() {
       <Predict
         id="ffn-agreement"
         question="Take the units of the last block. At the positions where a unit fires hardest, how often is the real next token the single token that unit raises most?"
-        answer={{ kind: 'choice', options: ['Less than 1% of the time', 'Between 1% and 20% of the time', 'More than 20% of the time'], correct: lastMemory ? bucket(lastMemory.next_is_top_promoted, 0.01, 0.2) : 0 }}
+        answer={{ kind: 'choice', options: ['Less than 5% of the time', 'Between 5% and 30% of the time', 'More than 30% of the time'], correct: lastMemory ? bucket(lastMemory.next_is_top_promoted, 0.05, 0.3) : 0 }}
       >
         <p>
           {lastMemory
@@ -358,7 +358,8 @@ export default function FeedForward() {
                 at {pct(last.either_sign_next_is_top_promoted, 2)} of positions in block {last.layer} (control {pct(last.either_sign_shuffled_next_is_top_promoted, 2)})
                 and among the {d.dense.memory.promoted_tokens_per_unit} most raised
                 at {pct(last.either_sign_next_in_promoted, 1)} (control {pct(last.either_sign_shuffled_next_in_promoted, 2)}).
-                The negative side of a unit is as much a part of the memory picture as the positive one.
+                Counting the negative activations as well raises the rate. The test pools the two signs, so it does not
+                say how the agreement divides between them.
               </p>
             </>
           );

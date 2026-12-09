@@ -62,6 +62,25 @@ const REGISTRY = {
   williams1989: { authors: 'Ronald J. Williams and David Zipser', year: 1989, title: 'A Learning Algorithm for Continually Running Fully Recurrent Neural Networks', venue: 'Neural Computation 1(2), 270–280', url: 'https://doi.org/10.1162/neco.1989.1.2.270' },
   bengio2015: { authors: 'Samy Bengio, Oriol Vinyals, Navdeep Jaitly and Noam Shazeer', year: 2015, title: 'Scheduled Sampling for Sequence Prediction with Recurrent Neural Networks', venue: 'NeurIPS 2015', url: 'https://arxiv.org/abs/1506.03099' },
 
+  // optimisation
+  kingma2015: { authors: 'Diederik P. Kingma and Jimmy Ba', year: 2015, title: 'Adam: A Method for Stochastic Optimization', venue: 'ICLR 2015', url: 'https://arxiv.org/abs/1412.6980' },
+  loshchilov2019: { authors: 'Ilya Loshchilov and Frank Hutter', year: 2019, title: 'Decoupled Weight Decay Regularization', venue: 'ICLR 2019', url: 'https://arxiv.org/abs/1711.05101' },
+  loshchilov2017: { authors: 'Ilya Loshchilov and Frank Hutter', year: 2017, title: 'SGDR: Stochastic Gradient Descent with Warm Restarts', venue: 'ICLR 2017', url: 'https://arxiv.org/abs/1608.03983' },
+  pascanu2013: { authors: 'Razvan Pascanu, Tomas Mikolov and Yoshua Bengio', year: 2013, title: 'On the difficulty of training Recurrent Neural Networks', venue: 'ICML 2013', url: 'https://proceedings.mlr.press/v28/pascanu13.html' },
+  micikevicius2018: { authors: 'Paulius Micikevicius, Sharan Narang, Jonah Alben, Gregory Diamos, Erich Elsen, David Garcia, Boris Ginsburg, Michael Houston, Oleksii Kuchaiev, Ganesh Venkatesh and Hao Wu', year: 2018, title: 'Mixed Precision Training', venue: 'ICLR 2018', url: 'https://arxiv.org/abs/1710.03740' },
+
+  // choosing the next token
+  hinton2015: { authors: 'Geoffrey Hinton, Oriol Vinyals and Jeff Dean', year: 2015, title: 'Distilling the Knowledge in a Neural Network', venue: 'arXiv preprint 1503.02531', url: 'https://arxiv.org/abs/1503.02531' },
+  fan2018: { authors: 'Angela Fan, Mike Lewis and Yann Dauphin', year: 2018, title: 'Hierarchical Neural Story Generation', venue: 'ACL 2018', url: 'https://doi.org/10.18653/v1/p18-1082' },
+  holtzman2020: { authors: 'Ari Holtzman, Jan Buys, Li Du, Maxwell Forbes and Yejin Choi', year: 2020, title: 'The Curious Case of Neural Text Degeneration', venue: 'ICLR 2020', url: 'https://arxiv.org/abs/1904.09751' },
+  keskar2019: { authors: 'Nitish Shirish Keskar, Bryan McCann, Lav R. Varshney, Caiming Xiong and Richard Socher', year: 2019, title: 'CTRL: A Conditional Transformer Language Model for Controllable Generation', venue: 'arXiv preprint 1909.05858', url: 'https://arxiv.org/abs/1909.05858' },
+
+  // adapting a pretrained model
+  howard2018: { authors: 'Jeremy Howard and Sebastian Ruder', year: 2018, title: 'Universal Language Model Fine-tuning for Text Classification', venue: 'ACL 2018', url: 'https://doi.org/10.18653/v1/p18-1031' },
+  devlin2019: { authors: 'Jacob Devlin, Ming-Wei Chang, Kenton Lee and Kristina Toutanova', year: 2019, title: 'BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding', venue: 'NAACL 2019', url: 'https://doi.org/10.18653/v1/n19-1423' },
+  kirkpatrick2017: { authors: 'James Kirkpatrick, Razvan Pascanu, Neil Rabinowitz, Joel Veness, Guillaume Desjardins and 9 others', year: 2017, title: 'Overcoming catastrophic forgetting in neural networks', venue: 'Proceedings of the National Academy of Sciences 114(13), 3521–3526', url: 'https://doi.org/10.1073/pnas.1611835114' },
+  wei2022: { authors: 'Jason Wei, Maarten Bosma, Vincent Y. Zhao, Kelvin Guu, Adams Wei Yu, Brian Lester, Nan Du, Andrew M. Dai and Quoc V. Le', year: 2022, title: 'Finetuned Language Models Are Zero-Shot Learners', venue: 'ICLR 2022', url: 'https://arxiv.org/abs/2109.01652' },
+
   // tokenization
   gage1994: { authors: 'Philip Gage', year: 1994, title: 'A New Algorithm for Data Compression', venue: 'C Users Journal 12(2), 23–38' },
   sennrich2016: { authors: 'Rico Sennrich, Barry Haddow and Alexandra Birch', year: 2016, title: 'Neural Machine Translation of Rare Words with Subword Units', venue: 'ACL 2016', url: 'https://arxiv.org/abs/1508.07909' },

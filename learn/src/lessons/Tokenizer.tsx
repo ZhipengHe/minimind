@@ -257,7 +257,9 @@ export default function Tokenizer() {
       <p>
         The rule constrains Chinese far less. Chinese is written without spaces, so everything between two
         punctuation marks is a single piece: “太阳从东方升起，从西方落下。” (“The sun rises in the east and
-        sets in the west.”) is cut into just four pieces, two clauses and two punctuation marks. Inside a
+        sets in the west.”) is cut
+        into {measured ? <>just {measured.pieces.chinese.length} pieces ({measured.pieces.chinese.map((piece, i) => <span key={i}>{i > 0 && ', '}“{piece}”</span>)})</> : <>only a few pieces</>},
+        the clauses and the punctuation marks between them. Inside a
         clause merges are free to cross word boundaries, and they do.
       </p>
       <p>
@@ -372,8 +374,8 @@ export default function Tokenizer() {
         </p>
         <p>
           A third method, WordPiece, sits between the two. It grows the vocabulary by merging, as BPE does,
-          but picks each merge by the gain in likelihood where BPE uses raw frequency. It was introduced
-          for Japanese and Korean speech recognition<Cite id="schuster2012" />, Google's neural translation
+          but picks each merge by the gain in likelihood where BPE uses raw frequency. It is usually traced
+          to a paper on voice search in Japanese and Korean<Cite id="schuster2012" />, Google's neural translation
           system used it<Cite id="wu2016" />, and BERT adopted it later.
         </p>
       </Deeper>
@@ -840,7 +842,7 @@ export default function Tokenizer() {
               { id: 'radford2019', why: 'Section 2.2, “Input Representation”, is half a page and gives the reasoning for both choices this repository copies: bytes as the base alphabet, and no merges across character categories.' },
               { id: 'kudo2018', why: 'The main alternative: segmentation as a latent variable under a unigram language model. The model and its training procedure take about a page and are worth reading in full.' },
               { id: 'kudo2018sentencepiece', why: 'The library through which most projects use the unigram method. It works on raw text, spaces included, so it needs no language-specific word splitter.' },
-              { id: 'schuster2012', why: 'Where WordPiece comes from: a speech-recognition paper that needed word-like units for Japanese and Korean, which are written without spaces between words.' },
+              { id: 'schuster2012', why: 'The paper WordPiece is usually traced to, on voice search in Japanese and Korean. It is listed for the record of where the method comes from. This lesson takes nothing else from it.' },
               { id: 'wu2016', why: 'Google’s production translation system, which made WordPiece widely known. BERT adopted it later.' },
             ],
           },
