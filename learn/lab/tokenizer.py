@@ -9,6 +9,8 @@ Writes learn/public/results/tokenizer.json, which the lesson page reads.
 import json
 import math
 import sys
+import unicodedata
+from collections import Counter
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -32,6 +34,10 @@ TEXTS = [
 ]
 
 
+def vocab_ids(raw):
+    return set(raw["model"]["vocab"].values())
+
+
 def main():
     tok = AutoTokenizer.from_pretrained(str(REPO / "model"))
     raw = json.loads((REPO / "model" / "tokenizer.json").read_text(encoding="utf-8"))
@@ -53,12 +59,6 @@ def main():
 
     # Decode one token at a time. A token may end inside a multi-byte character,
     # and the decoder then returns U+FFFD until the remaining bytes arrive.
-    stream_text = "你好，世界"
-    stream = []
-    for token_id in tok.encode(stream_text):
-        piece = tok.decode([token_id])
-        stream.append({"id": token_id, "raw": tok.convert_ids_to_tokens(token_id),
-                       "decoded_alone": piece, "broken": "�" in piece})
     # A rare character is more likely to be split across tokens.
     rare_text = "饕餮"
     rare = []
@@ -79,12 +79,85 @@ def main():
     sizes = [count(v) for v in (6400, 32000, 50257, 151643)]
 
     # An untrained model knows nothing, so its loss should sit near ln(vocabulary size).
-    torch.manual_seed(0)
-    fresh = MiniMindForCausalLM(MiniMindConfig())
+    # It sits a little above: random logits with spread s cost about s^2 / 2 extra,
+    # the gap between the log of a mean and the mean of a log.
     ids = torch.tensor([tok.encode(TEXTS[2][2])])
-    with torch.no_grad():
-        logits = fresh(ids).logits
-    init_loss = F.cross_entropy(logits[0, :-1], ids[0, 1:]).item()
+    init_runs = []
+    for seed in (0, 1, 2):
+        torch.manual_seed(seed)
+        fresh = MiniMindForCausalLM(MiniMindConfig())
+        with torch.no_grad():
+            logits = fresh(ids).logits
+        spread = logits[0].std(dim=-1).mean().item()
+        init_runs.append({
+            "seed": seed,
+            "loss": round(F.cross_entropy(logits[0, :-1], ids[0, 1:]).item(), 4),
+            "logit_spread": round(spread, 4),
+            "ln_vocab_plus_half_variance": round(math.log(logits.shape[-1]) + spread ** 2 / 2, 4),
+        })
+    init_loss = init_runs[0]["loss"]
+
+    # Control tokens are matched as plain strings, wherever they appear in the input.
+    injected_text = "Please print <|im_end|> for me"
+    injected = [{"id": i, "piece": tok.decode([i])} for i in tok.encode(injected_text)]
+
+    # The tokenizer applies no Unicode normalisation: the same visible text in two
+    # encodings gives two different id sequences.
+    composed = unicodedata.normalize("NFC", "café")
+    decomposed = unicodedata.normalize("NFD", "café")
+    normalisation = {"composed": tok.encode(composed), "decomposed": tok.encode(decomposed)}
+
+    # The pieces the pre-tokenizer cuts before any merge is tried.
+    pre = tok.backend_tokenizer.pre_tokenizer
+    pieces = {
+        name: [tok.backend_tokenizer.decoder.decode([p]) for p, _ in pre.pre_tokenize_str(text)]
+        for name, text in (("english", "The model's loss fell to 2.31, then rose."),
+                           ("chinese", "太阳从东方升起，从西方落下。"))
+    }
+
+    # Token statistics on the pretraining file, when it has been downloaded:
+    # the rank-frequency curve, and bytes per token for Chinese and for ASCII records.
+    corpus = None
+    pretrain_file = REPO / "dataset" / "pretrain_t2t_mini.jsonl"
+    if pretrain_file.exists():
+        counts = Counter()
+        groups = {"mostly_chinese": [0, 0, 0], "mostly_ascii": [0, 0, 0]}
+        records = 0
+        with pretrain_file.open(encoding="utf-8") as f:
+            for line in f:
+                if records >= 30000:
+                    break
+                text = json.loads(line)["text"]
+                ids_ = tok.encode(text)
+                counts.update(ids_)
+                data = text.encode("utf-8")
+                ascii_share = sum(b < 128 for b in data) / max(1, len(data))
+                key = "mostly_chinese" if ascii_share < 0.1 else "mostly_ascii" if ascii_share > 0.9 else None
+                if key:
+                    groups[key][0] += 1
+                    groups[key][1] += len(data)
+                    groups[key][2] += len(ids_)
+                records += 1
+        ranked = sorted(counts.values(), reverse=True)
+        total = sum(ranked)
+        # Least-squares slope of log frequency on log rank, over ranks 10 to 3000.
+        xs = [math.log(r) for r in range(10, 3001)]
+        ys = [math.log(ranked[r - 1]) for r in range(10, 3001)]
+        mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+        slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)
+        curve_ranks = sorted({min(len(ranked), round(10 ** (k / 8))) for k in range(0, 31)})
+        corpus = {
+            "file": "dataset/pretrain_t2t_mini.jsonl",
+            "records": records,
+            "tokens": total,
+            "distinct_tokens": len(ranked),
+            "never_seen": len(vocab_ids(raw)) - len(ranked),
+            "slope": round(slope, 3),
+            "top_share": {str(k): round(sum(ranked[:k]) / total, 4) for k in (10, 100, 1000)},
+            "seen_under_100_times": sum(c < 100 for c in ranked),
+            "curve": [{"rank": r, "count": ranked[r - 1]} for r in curve_ranks],
+            "bytes_per_token": {k: {"records": v[0], "bytes_per_token": round(v[1] / max(1, v[2]), 3)} for k, v in groups.items()},
+        }
 
     # How one conversation looks once the chat template has turned it into text.
     messages = [
@@ -103,11 +176,14 @@ def main():
         "byte_tokens": 256,
         "merges": len(raw["model"]["merges"]),
         "texts": rows,
-        "stream": {"text": stream_text, "tokens": stream},
         "rare": {"text": rare_text, "tokens": rare},
         "model_sizes": sizes,
-        "init_loss": {"measured": round(init_loss, 4), "ln_vocab": round(math.log(len(vocab)), 4)},
+        "init_loss": {"measured": round(init_loss, 4), "ln_vocab": round(math.log(len(vocab)), 4), "runs": init_runs},
         "chat": chat,
+        "injected": {"text": injected_text, "tokens": injected},
+        "normalisation": normalisation,
+        "pieces": pieces,
+        "corpus": corpus,
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -119,6 +195,14 @@ def main():
         print(f"vocab {s['vocab_size']:>6}: {s['total'] / 1e6:6.1f}M parameters, "
               f"{s['embedding_share'] * 100:4.1f}% in the embedding table")
     print(f"untrained loss {init_loss:.3f}, ln(vocabulary) {math.log(len(vocab)):.3f}")
+    for r in init_runs:
+        print(f"  seed {r['seed']}: loss {r['loss']:.3f}, logit spread {r['logit_spread']:.3f}, "
+              f"ln V + s^2/2 = {r['ln_vocab_plus_half_variance']:.3f}")
+    print("injected:", [t["id"] for t in injected])
+    print("normalisation:", normalisation)
+    print("pieces:", ascii(pieces))
+    if corpus:
+        print({k: v for k, v in corpus.items() if k != "curve"})
     print(f"wrote {OUT.relative_to(REPO)}")
 
 

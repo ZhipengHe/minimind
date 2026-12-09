@@ -48,6 +48,19 @@ function App() {
     return () => observer.disconnect();
   }, [slug]);
 
+  const previous = index > 0 ? lessons[index - 1] : null;
+  const following = index < lessons.length - 1 ? lessons[index + 1] : null;
+  const toggleDone = () => {
+    const next = new Set(done);
+    if (!next.delete(lesson.slug)) next.add(lesson.slug);
+    setDone(next);
+    try {
+      localStorage.setItem(`done:${lesson.slug}`, JSON.stringify(next.has(lesson.slug)));
+    } catch {
+      /* storage unavailable: the mark lasts until the page is closed */
+    }
+  };
+
   const groups = [...new Set(lessons.map(l => l.group))];
   return (
     <>
@@ -96,6 +109,19 @@ function App() {
                 <p className="lede">This lesson is not written yet. It will read <code>{lesson.reads}</code>.</p>
                 <p><a className="btn" href={`#/${lessons[0].slug}`}>Open lesson 1</a></p>
               </>
+            )}
+            {Page && (
+              <footer className="done-row">
+                <button className="btn" type="button" aria-pressed={done.has(lesson.slug)} onClick={toggleDone}>
+                  {done.has(lesson.slug) ? `Lesson ${index + 1} is marked done` : `Mark lesson ${index + 1} as done`}
+                </button>
+                <nav className="done-row__nav" aria-label="Neighbouring lessons">
+                  {previous && <a href={`#/${previous.slug}`}>Back to lesson {index}: {previous.title}</a>}
+                  {following && (following.page
+                    ? <a href={`#/${following.slug}`}>On to lesson {index + 2}: {following.title}</a>
+                    : <span className="empty">Lesson {index + 2}, {following.title}, is not written yet.</span>)}
+                </nav>
+              </footer>
             )}
           </article>
           <aside className="toc" aria-label="On this page">

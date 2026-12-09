@@ -36,7 +36,9 @@ const CHAR_TO_BYTE = new Map(BYTE_TO_CHAR.map((c, b) => [c, b]));
 // The split the ByteLevel pre-tokenizer makes before any merge is tried:
 // contractions, a run of letters, a run of digits, a run of other symbols
 // (each with its leading space attached), or whitespace.
-const SPLIT = /'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+/gu;
+// Whitespace is the Unicode White_Space property, as in the Rust regex the library uses.
+// JavaScript's own \s differs from it on two code points (U+0085 and U+FEFF).
+const SPLIT = /'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\p{White_Space}\p{L}\p{N}]+|\p{White_Space}+(?!\P{White_Space})|\p{White_Space}+/gu;
 
 const encoder = new TextEncoder();
 
@@ -116,6 +118,16 @@ export class ByteLevelBpe {
 
   rawOf(id: number): string {
     return this.idToRaw[id] ?? '';
+  }
+}
+
+/** Whether the bytes are complete UTF-8 on their own, which a token cut inside a character is not. */
+export function isCompleteText(bytes: number[]): boolean {
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes));
+    return true;
+  } catch {
+    return false;
   }
 }
 

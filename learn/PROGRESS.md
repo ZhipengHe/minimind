@@ -13,7 +13,7 @@ This file is the working record for building the 14 lessons. Read it first when 
 
 ## Definition of done, for every lesson
 
-1. The lesson reads the real code: every `<Code>` note carries a text anchor, and `pnpm check:notes` passes.
+1. The lesson reads the real code: every `<Code>` note carries a text anchor, and `pnpm check` passes.
 2. At least one experiment in `learn/lab/` ran on this machine and wrote its JSON; the page loads it on request.
 3. At least one interactive demo that explains the lesson's central mechanism.
 4. Predict-first questions whose answers were computed, not recalled.
@@ -27,8 +27,8 @@ This file is the working record for building the 14 lessons. Read it first when 
 
 | # | Lesson | Reads | State |
 |---|---|---|---|
-| 1 | Tokenizer | `trainer/train_tokenizer.py` | written, committed; review returned (`reviews/01-tokenizer.md`), findings still to apply |
-| 2 | Data and the objective | `dataset/lm_dataset.py` | written, committed; independent review in progress |
+| 1 | Tokenizer | `trainer/train_tokenizer.py` | done: written, reviewed, findings applied (`reviews/01-tokenizer.md`) |
+| 2 | Data and the objective | `dataset/lm_dataset.py` | written, committed; review returned (`reviews/02-data.md`), findings still to apply |
 | 3 | Embeddings, norms and the residual stream | `model/model_minimind.py` | written, committed; independent review in progress |
 | 4 | Attention and RoPE | `model/model_minimind.py` | not started |
 | 5 | Feed-forward and MoE | `model/model_minimind.py` | not started |
@@ -45,11 +45,11 @@ This file is the working record for building the 14 lessons. Read it first when 
 ## Groundwork before Lesson 2
 
 - [x] Downloads finished (datasets, released weights, reward model); log in `out/downloads.log`
-- [ ] Lesson 1 review findings verified and applied
-- [x] `<Code>` notes anchored by text (`show` and `notes` props), checked by `pnpm check`; Lesson 1 still uses the older line-number form
-- [ ] Demo stage, player bar and timeline pulled out of `BpeLab` into shared pieces
-- [x] Shared reference registry (`src/references.ts`; Lesson 1 still to be switched over)
-- [ ] Previous/next links generated from the lesson index
+- [x] Lesson 1 review findings verified and applied
+- [x] `<Code>` notes anchored by text (`show` and `notes` props), checked by `pnpm check`
+- [x] Demo stage, player bar and timeline pulled out of `BpeLab` into shared pieces (`src/stage.tsx`)
+- [x] Shared reference registry (`src/references.ts`)
+- [x] Previous/next links and the done button generated from the lesson index (`src/main.tsx`)
 - [x] Every trainer smoke-tested on this machine (all eight run unmodified; `train_agent.py` needs `--num_workers 0` on Windows, and the three RL trainers need `--reward_model_path ../out/reward/internlm2-1_8b-reward`)
 
 ## Open facts to keep true

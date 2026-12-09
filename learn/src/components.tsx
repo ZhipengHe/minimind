@@ -58,31 +58,20 @@ interface CodeProps {
   /** Path from the repository root, shown in the block's header. */
   file: string;
   /** The lines to show, addressed by their text. A gap is drawn between spans. */
-  show?: Span[];
+  show: Span[];
   /** Notes, each tied to the text of the line it explains. */
-  notes?: NoteSpec[] | Record<number, string>;
-  /** Older form, by line number: ranges to show and text expected on the first line. */
-  ranges?: [number, number][];
-  expect?: string;
+  notes?: NoteSpec[];
 }
+
+const NO_NOTES: NoteSpec[] = [];
 
 /**
  * Lines read straight from the repository file. A note opens directly under the line it
  * explains, one at a time, so the explanation and the code are read in the same place.
  */
-export function Code({ source, file, show, ranges: fixedRanges, expect, notes: noteInput = [] }: CodeProps) {
+export function Code({ source, file, show, notes: noteInput = NO_NOTES }: CodeProps) {
   const lines = useMemo(() => source.split(/\r?\n/), [source]);
-  const excerpt = useMemo(
-    () => (show ? resolveExcerpt(source, file, show, Array.isArray(noteInput) ? noteInput : []) : null),
-    [source, file, show, noteInput],
-  );
-  const ranges = excerpt ? excerpt.ranges : fixedRanges ?? [];
-  const notes: Record<number, string> = excerpt ? excerpt.notes : Array.isArray(noteInput) ? {} : noteInput;
-  const problems = excerpt
-    ? excerpt.problems
-    : (lines[(ranges[0]?.[0] ?? 1) - 1] ?? '').includes(expect ?? '')
-      ? []
-      : [`line ${ranges[0]?.[0]} no longer holds “${expect}”`];
+  const { ranges, notes, problems } = useMemo(() => resolveExcerpt(source, file, show, noteInput), [source, file, show, noteInput]);
   const noted = useMemo(() => Object.keys(notes).map(Number).sort((a, b) => a - b), [notes]);
   const [open, setOpen] = useState<number | 'all' | null>(noted[0] ?? null);
   const uid = useId();
@@ -183,6 +172,7 @@ export function Predict({ id, question, answer, children }: PredictProps) {
   const [committed, setCommitted] = useStored<string | null>(`predict:${id}`, null);
   const [draft, setDraft] = useState('');
   const name = useId();
+  const ready = draft !== '' && (answer.kind === 'choice' || Number.isFinite(Number(draft)));
   const hit =
     committed !== null &&
     (answer.kind === 'number'
@@ -203,7 +193,7 @@ export function Predict({ id, question, answer, children }: PredictProps) {
             className={answer.kind === 'number' ? 'predict__row' : undefined}
             onSubmit={e => {
               e.preventDefault();
-              if (draft !== '') setCommitted(draft);
+              if (ready) setCommitted(draft);
             }}
           >
             {answer.kind === 'number' ? (
@@ -224,7 +214,7 @@ export function Predict({ id, question, answer, children }: PredictProps) {
                 ))}
               </fieldset>
             )}
-            <button className="btn" type="submit" disabled={draft === ''} style={answer.kind === 'choice' ? { marginTop: 14 } : undefined}>
+            <button className="btn" type="submit" disabled={!ready} style={answer.kind === 'choice' ? { marginTop: 14 } : undefined}>
               Commit prediction
             </button>
           </form>
@@ -307,7 +297,7 @@ export function Experiment<T>({ command, result, what, children }: ExperimentPro
         <p>{what}</p>
         <div className="cmd">
           <code>{command}</code>
-          <button type="button" onClick={() => { navigator.clipboard?.writeText(command).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }); }}>
+          <button type="button" onClick={() => { navigator.clipboard?.writeText(command).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1600); }).catch(() => { /* no clipboard access: the command is on screen to select */ }); }}>
             {copied ? 'Copied' : 'Copy command'}
           </button>
         </div>

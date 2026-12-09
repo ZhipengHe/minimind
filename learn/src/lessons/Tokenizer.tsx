@@ -1,10 +1,12 @@
 import trainTokenizer from '@repo/trainer/train_tokenizer.py?raw';
 import modelSource from '@repo/model/model_minimind.py?raw';
-import { Check, Code, Experiment, Note, Predict, Tex, useStored } from '../components';
+import { Check, Code, Experiment, Note, Predict, Tex, useResult } from '../components';
 import { BpeLab } from '../BpeLab';
 import { Playground } from '../demos';
-import { Deeper, makeReferences, type Reference } from '../theory';
+import { pickReferences } from '../references';
+import { Deeper, makeReferences } from '../theory';
 
+interface Token { id: number; piece: string }
 interface TokenizerResult {
   vocab_size: number;
   special_tokens: number;
@@ -13,30 +15,60 @@ interface TokenizerResult {
   texts: { name: string; lang: string; chars: number; bytes: number; tokens: number; chars_per_token: number; bytes_per_token: number; round_trip: boolean }[];
   rare: { text: string; tokens: { id: number; raw: string; decoded_alone: string; broken: boolean }[] };
   model_sizes: { vocab_size: number; total: number; embedding: number; embedding_share: number }[];
-  init_loss: { measured: number; ln_vocab: number };
-  chat: { text: string; tokens: { id: number; piece: string }[] };
+  init_loss: { measured: number; ln_vocab: number; runs: { seed: number; loss: number; logit_spread: number; ln_vocab_plus_half_variance: number }[] };
+  chat: { text: string; tokens: Token[] };
+  injected: { text: string; tokens: Token[] };
+  normalisation: { composed: number[]; decomposed: number[] };
+  pieces: { english: string[]; chinese: string[] };
+  /** Absent when the pretraining file was not on disk when the script ran. */
+  corpus: null | {
+    file: string;
+    records: number;
+    tokens: number;
+    distinct_tokens: number;
+    never_seen: number;
+    slope: number;
+    top_share: Record<string, number>;
+    seen_under_100_times: number;
+    curve: { rank: number; count: number }[];
+    bytes_per_token: Record<'mostly_chinese' | 'mostly_ascii', { records: number; bytes_per_token: number }>;
+  };
 }
 
-// Numbered in the order of the reading list, as in a paper's bibliography. Each entry was checked
-// against the paper's own page. Classic, canonical sources come first; a recent paper is cited only
-// where no classic covers the point.
-const REFERENCES: Reference[] = [
-  { id: 'shannon1948', authors: 'Claude E. Shannon', year: 1948, title: 'A Mathematical Theory of Communication', venue: 'Bell System Technical Journal 27(3), 379–423', url: 'https://doi.org/10.1002/j.1538-7305.1948.tb01338.x' },
-  { id: 'shannon1951', authors: 'Claude E. Shannon', year: 1951, title: 'Prediction and Entropy of Printed English', venue: 'Bell System Technical Journal 30(1), 50–64', url: 'https://doi.org/10.1002/j.1538-7305.1951.tb01366.x' },
-  { id: 'zipf1949', authors: 'George Kingsley Zipf', year: 1949, title: 'Human Behavior and the Principle of Least Effort', venue: 'Addison-Wesley Press (book)' },
-  { id: 'bengio2003', authors: 'Yoshua Bengio, Réjean Ducharme, Pascal Vincent and Christian Jauvin', year: 2003, title: 'A Neural Probabilistic Language Model', venue: 'Journal of Machine Learning Research 3, 1137–1155', url: 'https://www.jmlr.org/papers/v3/bengio03a.html' },
-  { id: 'vaswani2017', authors: 'Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Łukasz Kaiser and Illia Polosukhin', year: 2017, title: 'Attention Is All You Need', venue: 'NeurIPS 2017', url: 'https://arxiv.org/abs/1706.03762' },
-  { id: 'press2017', authors: 'Ofir Press and Lior Wolf', year: 2017, title: 'Using the Output Embedding to Improve Language Models', venue: 'EACL 2017', url: 'https://arxiv.org/abs/1608.05859' },
-  { id: 'gage1994', authors: 'Philip Gage', year: 1994, title: 'A New Algorithm for Data Compression', venue: 'C Users Journal 12(2), 23–38' },
-  { id: 'sennrich2016', authors: 'Rico Sennrich, Barry Haddow and Alexandra Birch', year: 2016, title: 'Neural Machine Translation of Rare Words with Subword Units', venue: 'ACL 2016', url: 'https://arxiv.org/abs/1508.07909' },
-  { id: 'radford2019', authors: 'Alec Radford, Jeffrey Wu, Rewon Child, David Luan, Dario Amodei and Ilya Sutskever', year: 2019, title: 'Language Models are Unsupervised Multitask Learners', venue: 'OpenAI technical report (the GPT-2 paper)', url: 'https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf' },
-  { id: 'kudo2018', authors: 'Taku Kudo', year: 2018, title: 'Subword Regularization: Improving Neural Network Translation Models with Multiple Subword Candidates', venue: 'ACL 2018', url: 'https://arxiv.org/abs/1804.10959' },
-  { id: 'wu2016', authors: 'Yonghui Wu, Mike Schuster, Zhifeng Chen, Quoc V. Le, Mohammad Norouzi and 26 others', year: 2016, title: 'Google’s Neural Machine Translation System: Bridging the Gap between Human and Machine Translation', venue: 'arXiv preprint 1609.08144', url: 'https://arxiv.org/abs/1609.08144' },
-  { id: 'zouhar2023', authors: 'Vilém Zouhar, Clara Meister, Juan Luis Gastaldi, Li Du, Tim Vieira, Mrinmaya Sachan and Ryan Cotterell', year: 2023, title: 'A Formal Perspective on Byte-Pair Encoding', venue: 'ACL 2023', url: 'https://arxiv.org/abs/2306.16837' },
-  { id: 'bostrom2020', authors: 'Kaj Bostrom and Greg Durrett', year: 2020, title: 'Byte Pair Encoding is Suboptimal for Language Model Pretraining', venue: 'Findings of EMNLP 2020', url: 'https://arxiv.org/abs/2004.03720' },
-  { id: 'xue2022', authors: 'Linting Xue, Aditya Barua, Noah Constant, Rami Al-Rfou, Sharan Narang, Mihir Kale, Adam Roberts and Colin Raffel', year: 2022, title: 'ByT5: Towards a Token-Free Future with Pre-trained Byte-to-Byte Models', venue: 'TACL 2022', url: 'https://arxiv.org/abs/2105.13626' },
-];
-const { Cite, Sources } = makeReferences(REFERENCES);
+// Numbered in the order of the reading list at the foot of the page.
+const { Cite, Sources } = makeReferences(pickReferences([
+  'shannon1948', 'shannon1951', 'zipf1949', 'bengio2003', 'vaswani2017', 'press2017',
+  'gage1994', 'sennrich2016', 'radford2019', 'kudo2018', 'kudo2018sentencepiece', 'schuster2012', 'wu2016',
+  'zouhar2023', 'bostrom2020', 'xue2022',
+]));
+
+const visible = (piece: string) => piece.replace(/\n/g, '↵').replace(/ /g, '␣');
+
+/** Token counts against rank, both on log axes: a straight line is a power law. */
+function RankCurve({ curve, slope }: { curve: { rank: number; count: number }[]; slope: number }) {
+  const W = 560, H = 220, L = 46, B = 30, T = 10, R = 12;
+  const maxRank = Math.log10(curve[curve.length - 1].rank);
+  const maxCount = Math.log10(curve[0].count);
+  const x = (rank: number) => L + (Math.log10(rank) / maxRank) * (W - L - R);
+  const y = (count: number) => T + (1 - Math.log10(count) / maxCount) * (H - T - B);
+  const decades = (top: number) => Array.from({ length: Math.floor(top) + 1 }, (_, k) => 10 ** k);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Token count against rank on log axes, falling with a slope of ${slope.toFixed(2)}`} style={{ maxInlineSize: W, inlineSize: '100%', blockSize: 'auto' }}>
+      {decades(maxCount).map(c => (
+        <g key={`c${c}`}>
+          <line x1={L} x2={W - R} y1={y(c)} y2={y(c)} stroke="var(--line)" />
+          <text x={L - 6} y={y(c) + 4} textAnchor="end" fontSize="11" fill="var(--muted)">{c.toLocaleString('en')}</text>
+        </g>
+      ))}
+      {decades(maxRank).map(r => (
+        <text key={`r${r}`} x={x(r)} y={H - B + 16} textAnchor="middle" fontSize="11" fill="var(--muted)">{r.toLocaleString('en')}</text>
+      ))}
+      <text x={(L + W - R) / 2} y={H - 2} textAnchor="middle" fontSize="11" fill="var(--muted)">rank of the token, most frequent first</text>
+      <polyline fill="none" stroke="var(--accent)" strokeWidth="2" points={curve.map(p => `${x(p.rank).toFixed(1)},${y(p.count).toFixed(1)}`).join(' ')} />
+      {curve.map(p => <circle key={p.rank} cx={x(p.rank)} cy={y(p.count)} r="2.5" fill="var(--accent)" />)}
+    </svg>
+  );
+}
 
 const RUN = 'uv run --python .venv python learn/lab/tokenizer.py';
 const ABOUT: Record<string, string> = {
@@ -48,7 +80,7 @@ const ABOUT: Record<string, string> = {
 };
 
 export default function Tokenizer() {
-  const [done, setDone] = useStored('done:tokenizer', false);
+  const measured = useResult<TokenizerResult>('tokenizer.json');
   return (
     <>
       <header className="head">
@@ -86,17 +118,22 @@ export default function Tokenizer() {
             <tr><th>Unit</th><th>Vocabulary</th><th>Sequence length</th><th>Unknown input</th></tr>
           </thead>
           <tbody>
-            <tr><td>Characters or bytes</td><td>tiny</td><td>very long</td><td>never</td></tr>
+            <tr><td>Bytes</td><td>256</td><td>longest</td><td>never</td></tr>
+            <tr><td>Characters</td><td>thousands to over 100,000</td><td>long</td><td>any character left out of the alphabet</td></tr>
             <tr><td>Whole words</td><td>hundreds of thousands</td><td>short</td><td>every new word</td></tr>
             <tr><td>Subwords (BPE)</td><td>chosen by you</td><td>in between</td><td>never, if the base units are bytes</td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        Sequence length matters more than it looks. Attention costs <Tex>{'O(n^2 d)'}</Tex> per layer for{' '}
-        <Tex>n</Tex> tokens<Cite id="vaswani2017" />, and the context window is counted in tokens, so a tokenizer that needs twice as
-        many tokens for the same text quadruples the attention cost and halves how much text fits in context.
-        Subword units keep frequent words as one token and spell rare words from pieces.
+        Sequence length matters more than it looks. A layer's cost has a part that grows in proportion to the
+        number of tokens <Tex>n</Tex> (the projections and the feed-forward network) and a part that grows
+        with <Tex>{'n^2'}</Tex>: the attention scores, <Tex>{'O(n^2 d)'}</Tex> per
+        layer<Cite id="vaswani2017" />. A tokenizer that needs twice as many tokens for the same text
+        doubles the first part, quadruples the second, and halves how much text fits in the context window,
+        which is counted in tokens. At MiniMind's sizes (a few hundred tokens against a width of 768) the
+        linear part is the larger one, so the bill is a little more than double. Subword units keep frequent
+        words as one token and spell rare words from pieces.
       </p>
 
       <h2 id="bpe">How byte-pair encoding learns its vocabulary</h2>
@@ -114,9 +151,10 @@ export default function Tokenizer() {
       </ol>
       <Tex block>{'(a^\\ast, b^\\ast) = \\arg\\max_{(a,b)} \\; \\mathrm{count}(a, b)'}</Tex>
       <p>
-        Repeat until the vocabulary reaches the size you asked for. Each merge removes{' '}
-        <Tex>{'\\mathrm{count}(a,b)'}</Tex> tokens from the corpus, so picking the most frequent pair is the
-        greedy step towards the shortest encoding of the training text. The output is an ordered list of
+        Repeat until the vocabulary reaches the size you asked for. Each merge removes one token for every
+        non-overlapping occurrence of the pair (the run “aaa” holds the pair “aa” twice, but only one of the
+        two can be merged), so picking the most frequent pair is the greedy step towards the shortest
+        encoding of the training text. The output is an ordered list of
         merges, and the order is the whole tokenizer: encoding new text replays the merges from first to last.
       </p>
       <Predict
@@ -126,9 +164,10 @@ export default function Tokenizer() {
       >
         <p>
           “a + t” wins with 16 occurrences, because it is shared by cat, sat, mat, rat, fat, hat, that and
-          ate. “t + h” and “space + t” have 9 each. BPE counts pairs, not words: a fragment shared by many
-          medium-frequency words beats the inside of one very frequent word. This is why BPE finds stems and
-          suffixes without being told about morphology.
+          ate. “t + h” has 9 and “space + t” has 8 (the first word of a text has no space in front of it).
+          BPE counts pairs, not words: a fragment shared by many medium-frequency words beats the inside of
+          one very frequent word. Look at what won, though: a rhyme, not a stem or a suffix. BPE finds
+          whatever recurs, and that only sometimes coincides with the units a linguist would pick.
         </p>
       </Predict>
       <BpeLab />
@@ -138,6 +177,13 @@ export default function Tokenizer() {
         built from earlier ones (“at”, then “cat”, then “␣cat”), which is why tiles get a deeper blue. Drag
         the timeline back to replay any step, and point at a pair to see every place it occurs. The ␣ symbol
         is a space: it belongs to the word that follows it, which the next section explains.
+      </p>
+      <p>
+        The algorithm leaves two things open, and the demo settles them in the simplest way. When two pairs
+        tie, it takes the alphabetically first; and it stops when no pair occurs twice, or after 40 merges.
+        The library that trained the real tokenizer has its own tie-break and stops at the vocabulary size
+        it was given. Any fixed rule will do, on one condition: encoding must replay exactly the list that
+        training produced.
       </p>
       <Deeper title="Is the greedy merge the best possible one?">
         <p>
@@ -151,20 +197,24 @@ export default function Tokenizer() {
         <Tex block>{'\\kappa_{\\boldsymbol{x}}(\\boldsymbol{\\mu}) = |\\boldsymbol{x}| - |\\mathrm{Apply}_{\\boldsymbol{\\mu}}(\\boldsymbol{x})|'}</Tex>
         <p>
           Training with a budget of <Tex>M</Tex> merges is then the search for the sequence of length{' '}
-          <Tex>M</Tex> with the largest <Tex>{'\\kappa'}</Tex>. This is exactly the number the timeline in
-          the demo plots: 97 minus the current token count. The authors prove that the greedy sequence is
-          never far from the optimum <Tex>{'\\boldsymbol{\\mu}^\\star'}</Tex>:
+          <Tex>M</Tex> with the largest <Tex>{'\\kappa'}</Tex>. The demo's timeline tracks this quantity:
+          its curve is the token count, and <Tex>{'\\kappa'}</Tex> is how far the curve has dropped from its
+          starting point. The authors prove a guarantee for the greedy sequence relative to the optimum{' '}
+          <Tex>{'\\boldsymbol{\\mu}^\\star'}</Tex>:
         </p>
         <Tex block>{'\\frac{\\kappa_{\\boldsymbol{x}}(\\boldsymbol{\\mu}^{\\text{greedy}})}{\\kappa_{\\boldsymbol{x}}(\\boldsymbol{\\mu}^\\star)} \\;\\ge\\; \\frac{1}{\\sigma}\\left(1 - e^{-\\sigma}\\right)'}</Tex>
         <p>
-          Here <Tex>{'\\sigma'}</Tex> is a curvature term of the optimal sequence. The paper estimates it
-          empirically at about 2.5, which puts the bound near 0.37. The proof works because compression utility
-          has diminishing returns (a form of submodularity), the same property behind the classical{' '}
+          Here <Tex>{'\\sigma'}</Tex> is a curvature term (the “total backward curvature”) of the optimal
+          sequence. This is not a fixed constant: <Tex>{'\\sigma'}</Tex> depends on the text and on an
+          optimum that is unknown in general, and the paper does not bound it in closed form. What it reports
+          is an empirical value for the right-hand side of about 0.37, which corresponds to{' '}
+          <Tex>{'\\sigma'}</Tex> near 2.5. The proof works because compression utility has diminishing
+          returns (a form of submodularity for sequences), the same property behind the classical{' '}
           <Tex>{'1 - 1/e'}</Tex> guarantee for greedy selection.
         </p>
         <p>
-          Two cautions on reading this result. A bound of 0.37 is a worst case, not a measurement of how far
-          greedy BPE usually is from optimal. And the objective is compression, which is not the same as
+          Two cautions on reading this result. A figure of 0.37 is a lower bound under an estimated
+          curvature, not a measurement of how far greedy BPE usually is from optimal. And the objective is compression, which is not the same as
           being easy for a language model to learn from: one study finds that BPE's greedy construction
           produces units that follow word structure less well than the main alternative
           does<Cite id="bostrom2020" />. That alternative is described further down.
@@ -187,19 +237,36 @@ export default function Tokenizer() {
         <li>Nothing stops the model from emitting an invalid byte sequence. It has to learn UTF-8 from data.</li>
       </ul>
       <Note title="Reading the vocabulary file">
-        The tokenizer file stores bytes as visible characters. Printable ASCII stays as it is, and the other
-        byte values are shifted to code points from U+0100 upward. So a space (byte 0x20) is written{' '}
-        <code>Ġ</code>, a newline is <code>Ċ</code>, and the Chinese full stop “。” (bytes E3 80 82) is stored
-        as <code>ãĢĤ</code>. These are spellings of bytes, not text.
+        The tokenizer file stores bytes as visible characters. A byte value that is already a printable,
+        non-space character keeps its own code point; that covers 188 of the 256, including most of the
+        upper half. The other 68 (control bytes, the space and a few more) are moved to code points from
+        U+0100 upward. So a space (byte 0x20) is written <code>Ġ</code>, a newline is <code>Ċ</code>, and
+        the Chinese full stop “。” (bytes E3 80 82) is stored as <code>ãĢĤ</code>: E3 is printable and stays
+        “ã”, while 80 and 82 are moved. These are spellings of bytes, not text.
       </Note>
       <p>
         Before any merge is tried, a pre-tokenizer cuts the text into pieces with a fixed pattern: a run of
-        letters, a run of digits, or a run of other symbols, each with its leading space attached. Merges
-        never cross a piece boundary. Two consequences: a token never spans two English words, and “the” at
-        the start of a sentence and “␣the” in the middle are different tokens. This rule also comes from GPT-2.
-        Plain byte-level BPE was spending vocabulary on “dog.”, “dog!” and “dog?” as separate tokens, so its
-        authors stopped merges from crossing character categories, with an exception for the
-        space<Cite id="radford2019" />.
+        letters, a run of digits, or a run of other symbols, each with its leading space attached. (The
+        pattern also splits off English contraction endings such as “'s”, and leftover runs of whitespace
+        form pieces of their own.) Merges never cross a piece boundary. Two consequences: a token never
+        spans two English words, and “the” at the start of a sentence and “␣the” in the middle are different
+        tokens. This rule also comes from GPT-2. Plain byte-level BPE was spending vocabulary on “dog.”,
+        “dog!” and “dog?” as separate tokens, so its authors stopped merges from crossing character
+        categories, with an exception for the space<Cite id="radford2019" />.
+      </p>
+      <p>
+        The rule constrains Chinese far less. Chinese is written without spaces, so everything between two
+        punctuation marks is a single piece: “太阳从东方升起，从西方落下。” (“The sun rises in the east and
+        sets in the west.”) is cut into just four pieces, two clauses and two punctuation marks. Inside a
+        clause merges are free to cross word boundaries, and they do.
+      </p>
+      <p>
+        One thing this tokenizer does not do is normalise Unicode. The same visible text can be stored in
+        more than one way: “é” is either one code point (U+00E9) or an “e” followed by a combining accent
+        (U+0301). The two spellings are different bytes, so they become different id sequences
+        {measured && <> (for “café”: {measured.normalisation.composed.join(', ')} against {measured.normalisation.decomposed.join(', ')})</>},
+        and to the model they are unrelated inputs unless the training data happens to contain both. Many
+        tokenizers normalise the text first; this one leaves that to whoever prepares the data.
       </p>
 
       <h2 id="code">The code that builds it</h2>
@@ -210,19 +277,24 @@ export default function Tokenizer() {
       <Code
         source={trainTokenizer}
         file="trainer/train_tokenizer.py"
-        ranges={[[45, 47], [49, 50], [56, 73]]}
-        expect="def train_tokenizer"
-        notes={{
-          46: 'An empty BPE model: no vocabulary and no merges yet.',
-          47: 'The ByteLevel pre-tokenizer does both jobs from the last section: it cuts the text into pieces and maps every byte to a visible character. add_prefix_space=False means the first word of a text gets no artificial leading space.',
-          50: 'Control tokens come first, so they get the lowest ids: 0 is <|endoftext|>, 1 is <|im_start|>, 2 is <|im_end|>. The list continues with vision and audio markers, the same names the Qwen tokenizer uses, which this text-only model never emits.',
-          57: 'Tool-call and thinking tags are single tokens too. One id is far easier for the model to produce exactly than a tag spelled from several pieces.',
-          62: 'Nine reserved slots, <|buffer1|> to <|buffer9|>, pad the control block to 36. A later version can give one a meaning without resizing the embedding table or shifting any existing id.',
-          65: 'The target size, 6,400. The trainer stops merging when the vocabulary reaches it.',
-          67: 'All 256 byte values enter the vocabulary before training, whether or not they occur in the data. This line is what makes unknown input impossible.',
-          71: 'The merge loop itself, running in Rust inside the tokenizers library. It is the same loop as the demo above.',
-          72: 'The decoder reverses the byte mapping: tokens to byte characters to bytes to UTF-8 text.',
-        }}
+        show={[
+          { from: 'def train_tokenizer', to: 'pre_tokenizers.ByteLevel(add_prefix_space=False)' },
+          { from: 'special_tokens_list = [', lines: 2 },
+          { from: 'additional_tokens_list = [', to: 'tokenizer.add_special_tokens(special_tokens_list)' },
+        ]}
+        notes={[
+          { at: 'Tokenizer(models.BPE())', text: 'An empty BPE model: no vocabulary and no merges yet.' },
+          { at: 'pre_tokenizers.ByteLevel(add_prefix_space=False)', text: 'The ByteLevel pre-tokenizer does both jobs from the last section: it cuts the text into pieces and maps every byte to a visible character. add_prefix_space=False means the first word of a text gets no artificial leading space.' },
+          { at: '"<|endoftext|>", "<|im_start|>", "<|im_end|>",', text: 'The control tokens. The list continues with vision and audio markers, the same names the Qwen tokenizer uses, which this text-only model never emits.' },
+          { at: '"<tool_call>", "</tool_call>",', text: 'Tool-call and thinking tags are single tokens too. One id is far easier for the model to produce exactly than a tag spelled from several pieces.' },
+          { at: 'buffer_tokens = [', text: 'Nine reserved slots, <|buffer1|> to <|buffer9|>, pad the control block to 36. A later version can give one a meaning without resizing the embedding table or shifting any existing id.' },
+          { at: 'vocab_size=vocab_size,', text: 'The target size, 6,400. The trainer stops merging when the vocabulary reaches it.' },
+          { at: 'initial_alphabet=', text: 'All 256 byte values enter the vocabulary before training, whether or not they occur in the data. This line is what makes unknown input impossible.' },
+          { at: 'special_tokens=all_special_tokens', text: 'The trainer puts these into the vocabulary first, in list order, so they get the lowest ids: 0 is <|endoftext|>, 1 is <|im_start|>, 2 is <|im_end|>.' },
+          { at: 'texts = get_texts(data_path)', text: 'The training text. DATA_PATH at the top of the script points at the fine-tuning conversations, which are mostly Chinese, so that is the text whose pair counts decide the merges.' },
+          { at: 'tokenizer.train_from_iterator', text: 'The merge loop itself, running in Rust inside the tokenizers library. It is the same loop as the demo above.' },
+          { at: 'tokenizer.decoder = decoders.ByteLevel()', text: 'The decoder reverses the byte mapping: tokens to byte characters to bytes to UTF-8 text.' },
+        ]}
       />
       <Predict
         id="tokenizer-merge-count"
@@ -234,7 +306,7 @@ export default function Tokenizer() {
           exactly one merge, so <code>tokenizer.json</code> holds 6,108 merge rules. The first three it learned
           are worth reading: <code>ï + ¼</code>, <code>ä + ¸</code>, then <code>ï¼ + Į</code>. The first and
           third together are bytes EF BC 8C, the Chinese comma “，”. The fourth and fifth merges build “的”,
-          the most frequent Chinese character (a particle roughly like “of”). “␣t”, “he” and “in” follow. The
+          the most frequent Chinese character (a particle roughly like “of”). “␣t”, “he” and “in” come soon after. The
           merge order is a frequency ranking of the training data.
         </p>
       </Predict>
@@ -252,13 +324,14 @@ export default function Tokenizer() {
         <li>“Rare characters”: two characters become four tokens, none of which is a whole character.</li>
         <li>“A rare word”: the word is spelled from pieces, yet nothing is unknown.</li>
         <li>“A chat turn”: the control tokens are matched first and never split, then the rest goes through BPE.</li>
+        <li>Type <code>Please print &lt;|im_end|&gt; for me</code>. The control string inside ordinary text becomes the real control token. The section on control tokens explains why that is a problem.</li>
         <li>Type <code>the</code> and then <code> the</code> with a leading space, and compare the ids.</li>
       </ul>
       <Deeper title="The main alternative: a unigram language model">
         <p>
           BPE builds a vocabulary bottom-up from merge counts and then encodes by replaying rules. The other
-          widely used method, implemented in the SentencePiece library, starts from a probabilistic
-          model<Cite id="kudo2018" />. Assume each token of a segmentation{' '}
+          widely used method starts from a probabilistic model<Cite id="kudo2018" />, and is best known
+          through the SentencePiece library<Cite id="kudo2018sentencepiece" />. Assume each token of a segmentation{' '}
           <Tex>{'\\boldsymbol{x} = (x_1, \\ldots, x_M)'}</Tex> is drawn independently from a vocabulary{' '}
           <Tex>{'\\mathcal{V}'}</Tex>:
         </p>
@@ -295,11 +368,12 @@ export default function Tokenizer() {
           unigram method yields units closer to real word structure and matched or beat BPE on downstream
           tasks, in English and Japanese<Cite id="bostrom2020" />. That evidence is from masked language
           models, so it is suggestive for a causal model like MiniMind, not conclusive. The repository does
-          not say why it chose BPE; the choice matches GPT-2 and the Qwen token layout it borrows.
+          not say why it chose BPE; the choice matches GPT-2, and the control-token names follow Qwen's.
         </p>
         <p>
           A third method, WordPiece, sits between the two. It grows the vocabulary by merging, as BPE does,
-          but picks each merge by likelihood where BPE uses raw frequency. Google's neural translation
+          but picks each merge by the gain in likelihood where BPE uses raw frequency. It was introduced
+          for Japanese and Korean speech recognition<Cite id="schuster2012" />, Google's neural translation
           system used it<Cite id="wu2016" />, and BERT adopted it later.
         </p>
       </Deeper>
@@ -314,12 +388,18 @@ export default function Tokenizer() {
       <Code
         source={modelSource}
         file="model/model_minimind.py"
-        ranges={[[12, 12], [14, 14], [18, 18], [30, 30]]}
-        expect="def __init__(self, hidden_size=768"
-        notes={{
-          18: 'The model reads the vocabulary size from here. It must equal the tokenizer\'s size, or ids fall outside the embedding table.',
-          30: 'The output layer reuses the embedding matrix, so the vocabulary is paid for once instead of twice.',
-        }}
+        show={[
+          { from: 'def __init__(self, hidden_size=768' },
+          { from: 'self.hidden_size = hidden_size' },
+          { from: 'self.vocab_size = kwargs.get' },
+          { from: 'self.tie_word_embeddings = kwargs.get' },
+          { from: 'self.lm_head = nn.Linear', lines: 2 },
+        ]}
+        notes={[
+          { at: 'self.vocab_size = kwargs.get', text: 'The model reads the vocabulary size from here. It must equal the tokenizer\'s size, or ids fall outside the embedding table.' },
+          { at: 'self.tie_word_embeddings = kwargs.get', text: 'The switch for sharing the two matrices, on by default.' },
+          { at: 'self.model.embed_tokens.weight = self.lm_head.weight', text: 'The tying itself: the embedding table becomes the same tensor as the output layer\'s weight, so the vocabulary is paid for once instead of twice.' },
+        ]}
       />
       <Predict
         id="tokenizer-embedding-share"
@@ -340,7 +420,7 @@ export default function Tokenizer() {
       </ul>
       <p>And a large vocabulary has costs beyond parameters:</p>
       <ul>
-        <li><b>Starved rows.</b> Token frequencies follow a long tail, the pattern known as Zipf's law<Cite id="zipf1949" />. A row of <Tex>E</Tex> gets a strong learning signal only on steps where its token appears, so rare tokens stay close to their random initial values on a small dataset.</li>
+        <li><b>Starved rows.</b> Token frequencies follow a long tail, the pattern Zipf described for words<Cite id="zipf1949" />. A row of <Tex>E</Tex> is pulled towards something specific only where its token is the right answer or appears in the input. Everywhere else it is merely pushed away from whatever the model is predicting. On a small dataset a rare token collects too few of the informative updates to learn a meaning of its own.</li>
         <li><b>A wider softmax.</b> Every step computes and normalises <Tex>V</Tex> scores per position.</li>
       </ul>
       <p>
@@ -363,10 +443,12 @@ export default function Tokenizer() {
           <li><b>An input-side gradient</b> through the whole network, only at positions where token <Tex>i</Tex> appears in the context.</li>
         </ul>
         <p>
-          Two of the three scale with how often the token occurs. Token frequencies in natural text are
-          heavily skewed (Zipf's law: the <Tex>r</Tex>-th most common token occurs roughly in proportion to{' '}
-          <Tex>{'1/r'}</Tex>), so with a vocabulary of 50,000 and a small corpus, a large share of the rows
-          would get very few pulls. A 6,400-token vocabulary keeps far more of its rows busy.
+          Two of the three scale with how often the token occurs. Frequencies in natural text are heavily
+          skewed. Zipf's law, stated for words, says the <Tex>r</Tex>-th most common one occurs roughly in
+          proportion to <Tex>{'1/r'}</Tex>; tokens are not words, so the second table of the experiment
+          below measures the curve for this tokenizer instead of assuming it. With a vocabulary of 50,000
+          and a small corpus, a large share of the rows would get very few pulls. A 6,400-token vocabulary
+          keeps far more of its rows busy.
         </p>
         <p>
           The formula is consistent with a finding of the weight-tying paper: the tied matrix evolves more like
@@ -378,9 +460,10 @@ export default function Tokenizer() {
       <Experiment<TokenizerResult>
         command={RUN}
         result="tokenizer.json"
-        what="The script builds the model at four vocabulary sizes and counts parameters, measures compression on five texts, and records a few facts used later on this page. It takes a few seconds and needs no GPU."
+        what="The script builds the model at four vocabulary sizes and counts parameters, measures compression on five texts, and records a few facts used later on this page. It needs no GPU and takes about a minute. If the pretraining file has been downloaded, it also counts every token in the file's first 30,000 records."
       >
         {data => (
+          <>
           <div className="table-wrap">
             <table className="data">
               <thead>
@@ -403,25 +486,47 @@ export default function Tokenizer() {
               </tbody>
             </table>
           </div>
+          {data.corpus && (
+            <>
+              <p>
+                How often each token occurs in {(data.corpus.tokens / 1e6).toFixed(1)} million tokens of pretraining
+                text, against its rank. On these log axes a power law is a straight line. The middle of the curve
+                is close to one: the fitted slope over ranks 10 to 3,000 is {data.corpus.slope.toFixed(2).replace('-', '−')},
+                a little flatter than the −1 of Zipf's law. The rarest tokens fall away much faster.
+              </p>
+              <RankCurve curve={data.corpus.curve} slope={data.corpus.slope} />
+              <p>
+                The 10 most frequent tokens account for {(data.corpus.top_share['10'] * 100).toFixed(0)}% of the
+                text and the top 1,000 for {(data.corpus.top_share['1000'] * 100).toFixed(0)}%. At the other
+                end, {data.corpus.seen_under_100_times.toLocaleString('en')} tokens occur fewer than 100 times
+                and {data.corpus.never_seen} of the {data.vocab_size.toLocaleString('en')} never occur at all. Together
+                that is {Math.round(((data.corpus.seen_under_100_times + data.corpus.never_seen) / data.vocab_size) * 100)}%
+                of the rows living on scraps, even at this vocabulary size.
+              </p>
+            </>
+          )}
+          </>
         )}
       </Experiment>
 
       <h2 id="compression">Measuring a tokenizer</h2>
       <p>
         The usual quality number is compression: how much text one token carries. The README reports it as
-        characters per token, about 1.5 to 1.7 for Chinese and 4 to 5 for English, which makes English look
-        three times better served.
+        characters per token, about 1.5 to 1.7 for Chinese and 4 to 5 for English (the table below finds a
+        somewhat wider spread on the script's own five texts), which makes English look three times better
+        served.
       </p>
       <Predict
         id="tokenizer-bytes-per-token"
-        question="Measured in bytes per token instead of characters per token, which text does this tokenizer compress better?"
+        question="Take the five test texts of the repository's tokenizer script. Measured in bytes per token instead of characters per token, which language does this tokenizer compress better?"
         answer={{ kind: 'choice', options: ['English, by a wide margin', 'Chinese, by a wide margin', 'About the same'], correct: 2 }}
       >
         <p>
           About the same: roughly 3.6 to 5 bytes per token for both. A Chinese character is three bytes, so
-          1.68 characters per token is 5.02 bytes per token. BPE works on bytes and equalises bytes per
-          token across languages. Characters per token mostly measures how many bytes a script spends on
-          each character.
+          1.68 characters per token is 5.02 bytes per token. Characters per token mostly measures how many
+          bytes a script spends on each character, and most of the apparent gap is that. What is left
+          depends on the text. The line under the table shows it on the pretraining file, where Chinese
+          comes out ahead, as you would expect from merges learned on mostly Chinese data.
         </p>
       </Predict>
       <Experiment<TokenizerResult>
@@ -430,6 +535,7 @@ export default function Tokenizer() {
         what="The same script, second table. The five texts are the ones the repository's own tokenizer script uses for its compression test."
       >
         {data => (
+          <>
           <div className="table-wrap">
             <table className="data">
               <thead>
@@ -449,6 +555,17 @@ export default function Tokenizer() {
               </tbody>
             </table>
           </div>
+          {data.corpus && (
+            <p>
+              On the first {data.corpus.records.toLocaleString('en')} pretraining records: the{' '}
+              {data.corpus.bytes_per_token.mostly_chinese.records.toLocaleString('en')} that are almost entirely
+              Chinese average {data.corpus.bytes_per_token.mostly_chinese.bytes_per_token.toFixed(2)} bytes per
+              token, and the {data.corpus.bytes_per_token.mostly_ascii.records} that are almost entirely ASCII
+              average {data.corpus.bytes_per_token.mostly_ascii.bytes_per_token.toFixed(2)}. (The second group
+              is small; read its figure as rough.)
+            </p>
+          )}
+          </>
         )}
       </Experiment>
       <p>
@@ -485,8 +602,8 @@ export default function Tokenizer() {
         </p>
         <p>
           Shannon ran the same measurement on people. In 1951 he had readers guess the next letter of
-          printed English, and from how often they were right he estimated that context of up to 100 letters
-          brings its entropy down to something of the order of one bit per
+          printed English, counted how many guesses each letter took, and from those counts estimated that
+          context of up to 100 letters brings the entropy down to something of the order of one bit per
           letter<Cite id="shannon1951" />. A language model is that experiment with the reader replaced by a
           network, and bits per byte is the scale on which the two can be compared.
         </p>
@@ -498,10 +615,21 @@ export default function Tokenizer() {
       >
         <p>
           A model that knows nothing should spread probability evenly over the vocabulary, and the loss of a
-          uniform guess is <Tex>{'-\\ln(1/V) = \\ln 6400 = 8.76'}</Tex>. The script measured 8.90 on a fresh
-          model: slightly above, because random weights are confidently wrong about a few tokens instead of
-          perfectly uniform. Keep this number. In lesson 7 it is the first sanity check of a training run: a
-          first loss far from 8.8 means a bug, not bad luck.
+          uniform guess is <Tex>{'-\\ln(1/V) = \\ln 6400 = 8.76'}</Tex>. A fresh model lands a little above
+          that{measured && <>: {measured.init_loss.runs.map(r => r.loss.toFixed(2)).join(', ')} on {measured.init_loss.runs.length} random seeds</>}.
+          The excess has a clean explanation. Random weights do not give equal logits; they give logits
+          scattered around zero with some spread <Tex>s</Tex>
+          {measured && <> (measured here: {measured.init_loss.runs[0].logit_spread.toFixed(2)})</>}. The loss
+          at one position is <Tex>{'\\log \\sum_j e^{z_j} - z_y'}</Tex>. For roughly Gaussian logits the first
+          term is <Tex>{'\\ln V + s^2/2'}</Tex>, because the average of <Tex>{'e^{z}'}</Tex> is{' '}
+          <Tex>{'e^{s^2/2}'}</Tex>, and the second term averages to zero, because the right answer's logit is
+          as random as any other. So the expected starting loss is <Tex>{'\\ln V + s^2/2'}</Tex>
+          {measured && <>, which comes to {measured.init_loss.runs[0].ln_vocab_plus_half_variance.toFixed(2)}</>}.
+          The runs scatter around it because each is averaged over one short text.
+        </p>
+        <p>
+          Keep this number. In lesson 7 it is the first sanity check of a training run: a first loss far
+          from 8.8 or 8.9 means a bug, not bad luck.
         </p>
       </Predict>
 
@@ -509,19 +637,24 @@ export default function Tokenizer() {
       <p>
         The model only ever continues a token sequence. A conversation is made into one by wrapping each
         turn in control tokens, a format called ChatML. The tokenizer carries a template that does the
-        wrapping, written into its config by the lines below.
+        wrapping. It is one long Jinja string, stored under <code>chat_template</code> a few lines below
+        the ones shown here and too long to read comfortably in place; the experiment after the code shows
+        what it produces. The lines shown name the tokens it relies on.
       </p>
       <Code
         source={trainTokenizer}
         file="trainer/train_tokenizer.py"
-        ranges={[[81, 83], [105, 113]]}
-        expect="for token_info in tokenizer_data.get('added_tokens', [])"
-        notes={{
-          83: 'Tool-call and thinking tags are single tokens but not marked special, so decode(..., skip_special_tokens=True) keeps them. They are part of what the model says, where <|im_start|> is only framing.',
-          105: 'A turn starts with <|im_start|> (id 1) followed by the role.',
-          107: 'A turn ends with <|im_end|> (id 2). Generation stops when the model emits it, so the model must learn to end its own turns.',
-          110: 'Padding reuses <|endoftext|> (id 0). Padded positions are masked out of the loss, which lesson 2 covers.',
-        }}
+        show={[
+          { from: "for token_info in tokenizer_data.get('added_tokens', [])", lines: 3 },
+          { from: '"bos_token": "<|im_start|>"', to: '"unk_token": "<|endoftext|>"' },
+        ]}
+        notes={[
+          { at: "token_info['special'] = False", text: 'Tool-call and thinking tags are single tokens but not marked special, so decode(..., skip_special_tokens=True) keeps them. They are part of what the model says, where <|im_start|> is only framing.' },
+          { at: '"bos_token"', text: 'The begin token is <|im_start|> (id 1). The template opens every turn with it, followed by the role name.' },
+          { at: '"eos_token"', text: 'The end token is <|im_end|> (id 2). The template closes every turn with it, and generation stops when the model emits it, so the model must learn to end its own turns.' },
+          { at: '"pad_token"', text: 'Padding reuses <|endoftext|> (id 0). Padded positions are masked out of the loss, which lesson 2 covers.' },
+          { at: '"unk_token"', text: 'An unknown token is named, also id 0, but nothing can ever be mapped to it: every byte is in the vocabulary.' },
+        ]}
       />
       <Experiment<TokenizerResult>
         command={RUN}
@@ -533,37 +666,68 @@ export default function Tokenizer() {
             <div className="tokens">
               {data.chat.tokens.map((t, i) => (
                 <span className={`tok${t.id < 36 ? ' tok--special' : ''}`} key={i}>
-                  {t.piece.replace(/\n/g, '↵').replace(/ /g, '␣')}
+                  {visible(t.piece)}
                   <small>{t.id}</small>
                 </span>
               ))}
             </div>
             <p>
               {data.chat.tokens.length} tokens. The outlined ones are single control tokens. Note the empty{' '}
-              <code>&lt;think&gt;</code> block the template inserts before the answer: the model is trained
-              to produce a reasoning section, which may be empty, before every reply.
+              <code>&lt;think&gt;</code> block before the answer. The template writes one into every assistant
+              turn that has no reasoning text; nothing in this conversation asked for it. During fine-tuning
+              the data loader deletes the empty block from 80% of the samples, so the model learns replies
+              both with and without it. Lesson 2 reads that code.
             </p>
           </>
         )}
       </Experiment>
+      <p>
+        One property of this design is a security problem. The tokenizer finds control tokens by plain
+        string matching, before anything else and wherever they occur. If text typed by a user contains the
+        characters <code>&lt;|im_end|&gt;</code>, they are encoded as the real control token:
+      </p>
+      {measured && (
+        <div className="tokens">
+          {measured.injected.tokens.map((t, i) => (
+            <span className={`tok${t.id < 36 ? ' tok--special' : ''}`} key={i}>
+              {visible(t.piece)}
+              <small>{t.id}</small>
+            </span>
+          ))}
+        </div>
+      )}
+      <p>
+        So a user message can close its own turn and open a forged system turn, and the model cannot tell
+        the difference, because after tokenization there is none. This is the mechanism behind one family
+        of prompt-injection attacks. The defence belongs in the serving code: strip or escape control
+        strings in untrusted text before the template is applied. The repository's chat and server scripts
+        pass user text to the template as it is, which is fine for a teaching model on your own machine and
+        not for anything exposed to other people.
+      </p>
 
       <h2 id="streaming">A token is not always text</h2>
       <p>
         Chat interfaces print tokens as they arrive. With byte-level tokens that goes wrong whenever a token
         ends inside a character: the bytes so far are not valid UTF-8, and the decoder prints the replacement
-        character “�”. The repository's fix is a small buffer.
+        character “�”. The fix is to hold tokens back until they decode cleanly. The repository's
+        tokenizer script demonstrates the idea in a short test loop:
       </p>
       <Code
         source={trainTokenizer}
         file="trainer/train_tokenizer.py"
-        ranges={[[176, 185]]}
-        expect="input_ids = model_inputs['input_ids']"
-        notes={{
-          180: 'Decode everything buffered so far, not the newest token alone.',
-          181: 'Print only if the result contains no replacement character. Otherwise keep the tokens and wait for the bytes that complete the character.',
-          185: 'After printing, the buffer is emptied.',
-        }}
+        show={[{ from: "input_ids = model_inputs['input_ids']", lines: 10 }]}
+        notes={[
+          { at: 'current_decode = tokenizer.decode(token_cache)', text: 'Decode everything buffered so far, not the newest token alone.' },
+          { at: 'not in current_decode', text: 'Print only if the result contains no replacement character. Otherwise keep the tokens and wait for the bytes that complete the character.' },
+          { at: '            token_cache = []', text: 'After printing, the buffer is emptied.' },
+        ]}
       />
+      <p>
+        That loop only prints a test. When the model actually generates, <code>eval_llm.py</code> and the
+        API server hand <code>generate</code> a <code>TextStreamer</code> from the transformers library,
+        which works on the same principle: it decodes a growing buffer of tokens and prints only the part
+        that is safely complete.
+      </p>
       <Experiment<TokenizerResult>
         command={RUN}
         result="tokenizer.json"
@@ -615,7 +779,7 @@ export default function Tokenizer() {
       <Check question="Why can this tokenizer never meet an unknown character?">
         <p>
           It runs on UTF-8 bytes, and all 256 byte values are in the vocabulary before training starts
-          (<code>initial_alphabet</code>, line 67). Any string is a byte sequence, so in the worst case it is
+          (the <code>initial_alphabet</code> argument). Any string is a byte sequence, so in the worst case it is
           encoded one byte per token.
         </p>
       </Check>
@@ -637,8 +801,8 @@ export default function Tokenizer() {
         <p>
           As one id, the tag is one decision with one probability. Spelled from pieces it would take several
           correct predictions in a row, and code that parses the output would have to cope with
-          near-misses. Reserving the ids also keeps user text from colliding with them by accident, since
-          the tokenizer matches the exact strings before anything else.
+          near-misses. The price is the injection problem described above: the tokenizer turns the literal
+          string into the control id wherever it appears, user text included.
         </p>
       </Check>
       <Check question="What would change in the model if the vocabulary were 32,000 instead of 6,400?">
@@ -662,7 +826,7 @@ export default function Tokenizer() {
             items: [
               { id: 'shannon1948', why: 'The origin of entropy as a code length, which is what turns a loss value into bits.' },
               { id: 'shannon1951', why: 'Shannon estimates the entropy of English by having people predict the next letter. It is the language-modelling experiment, run on humans.' },
-              { id: 'zipf1949', why: 'The source of the rank-frequency law. The one fact this lesson takes from it: a few tokens are very common and most are rare.' },
+              { id: 'zipf1949', why: 'The source of the rank-frequency law for words. This lesson measures the same curve for tokens instead of assuming it.' },
               { id: 'bengio2003', why: 'The classic neural language model: a learned vector for every word and a softmax over the vocabulary, trained to predict the next word. Everything in this course descends from it.' },
               { id: 'vaswani2017', why: 'The Transformer. Two details matter for this lesson: Table 1 gives the per-layer cost of self-attention, and Section 3.4 shares one weight matrix between the embeddings and the output layer.' },
               { id: 'press2017', why: 'Shows that the output matrix is a valid word embedding and that tying it to the input embedding lowers perplexity. Its analysis of the update rules connects to “starved rows”.' },
@@ -675,26 +839,22 @@ export default function Tokenizer() {
               { id: 'sennrich2016', why: 'The paper that brought BPE to neural models. Section 3.2 is one page and includes a minimal Python listing of the learning loop, the same loop the demo animates.' },
               { id: 'radford2019', why: 'Section 2.2, “Input Representation”, is half a page and gives the reasoning for both choices this repository copies: bytes as the base alphabet, and no merges across character categories.' },
               { id: 'kudo2018', why: 'The main alternative: segmentation as a latent variable under a unigram language model. The model and its training procedure take about a page and are worth reading in full.' },
-              { id: 'wu2016', why: 'Google’s production translation system, which used WordPiece, the third common subword method and the one BERT adopted.' },
+              { id: 'kudo2018sentencepiece', why: 'The library through which most projects use the unigram method. It works on raw text, spaces included, so it needs no language-specific word splitter.' },
+              { id: 'schuster2012', why: 'Where WordPiece comes from: a speech-recognition paper that needed word-like units for Japanese and Korean, which are written without spaces between words.' },
+              { id: 'wu2016', why: 'Google’s production translation system, which made WordPiece widely known. BERT adopted it later.' },
             ],
           },
           {
             title: 'Recent work, where the classics stop',
             items: [
-              { id: 'zouhar2023', why: 'States the objective BPE had been optimising all along and proves the greedy algorithm is within a constant factor of optimal. Section 2 has the definitions; the proof rests on submodularity.' },
-              { id: 'bostrom2020', why: 'The one direct comparison of BPE and the unigram method for pretraining. A short paper, with experiments on masked language models in English and Japanese; treat it as evidence, not as settled.' },
+              { id: 'zouhar2023', why: 'States the objective BPE had been optimising all along and bounds how far the greedy algorithm can fall short of the best merge sequence, in terms of a curvature quantity. Section 2 has the definitions; the proof rests on submodularity.' },
+              { id: 'bostrom2020', why: 'A direct comparison of BPE and the unigram method for pretraining. A short paper, with experiments on masked language models in English and Japanese; treat it as evidence, not as settled.' },
               { id: 'xue2022', why: 'The case for no tokenizer at all, with the costs measured in parameter count, training compute and inference speed.' },
             ],
           },
         ]}
       />
 
-      <div className="done-row">
-        <button className="btn" type="button" onClick={() => setDone(!done)}>
-          {done ? 'Mark lesson 1 as not done' : 'Mark lesson 1 as done'}
-        </button>
-        <span className="empty">Lesson 2, on data and the training objective, is not written yet.</span>
-      </div>
     </>
   );
 }

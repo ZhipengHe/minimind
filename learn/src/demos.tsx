@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ByteLevelBpe, decodeBytes, type Piece, type TokenizerFile } from './lib/bpe';
+import { ByteLevelBpe, decodeBytes, isCompleteText, type Piece, type TokenizerFile } from './lib/bpe';
 
 const SAMPLES: [string, string][] = [
   ['English', 'The sun sets in the west'],
@@ -52,7 +52,7 @@ export function Playground() {
             <div className="tokens">
               {pieces.map((p, i) => {
                 const alone = p.special ? p.raw : decodeBytes(p.bytes);
-                const broken = alone.includes('�');
+                const broken = !p.special && !isCompleteText(p.bytes);
                 return (
                   <span className={`tok${p.special ? ' tok--special' : ''}${broken ? ' tok--broken' : ''}`} key={i} title={`stored as ${p.raw}`}>
                     {broken

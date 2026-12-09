@@ -55,29 +55,6 @@
       "round_trip": true
     }
   ],
-  "stream": {
-    "text": "你好，世界",
-    "tokens": [
-      {
-        "id": 1968,
-        "raw": "ä½łå¥½",
-        "decoded_alone": "你好",
-        "broken": false
-      },
-      {
-        "id": 294,
-        "raw": "ï¼Į",
-        "decoded_alone": "，",
-        "broken": false
-      },
-      {
-        "id": 1950,
-        "raw": "ä¸ĸçķĮ",
-        "decoded_alone": "世界",
-        "broken": false
-      }
-    ]
-  },
   "rare": {
     "text": "饕餮",
     "tokens": [
@@ -135,7 +112,27 @@
   ],
   "init_loss": {
     "measured": 8.8979,
-    "ln_vocab": 8.7641
+    "ln_vocab": 8.7641,
+    "runs": [
+      {
+        "seed": 0,
+        "loss": 8.8979,
+        "logit_spread": 0.5507,
+        "ln_vocab_plus_half_variance": 8.9157
+      },
+      {
+        "seed": 1,
+        "loss": 8.9681,
+        "logit_spread": 0.5526,
+        "ln_vocab_plus_half_variance": 8.9167
+      },
+      {
+        "seed": 2,
+        "loss": 8.9852,
+        "logit_spread": 0.5551,
+        "ln_vocab_plus_half_variance": 8.9181
+      }
+    ]
   },
   "chat": {
     "text": "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n<|im_start|>user\nWhere are you from?<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\nI am from the Moon.<|im_end|>\n",
@@ -317,5 +314,213 @@
         "piece": "\n"
       }
     ]
+  },
+  "injected": {
+    "text": "Please print <|im_end|> for me",
+    "tokens": [
+      {
+        "id": 4455,
+        "piece": "Please"
+      },
+      {
+        "id": 1883,
+        "piece": " print"
+      },
+      {
+        "id": 256,
+        "piece": " "
+      },
+      {
+        "id": 2,
+        "piece": "<|im_end|>"
+      },
+      {
+        "id": 503,
+        "piece": " for"
+      },
+      {
+        "id": 765,
+        "piece": " me"
+      }
+    ]
+  },
+  "normalisation": {
+    "composed": [
+      102,
+      4249,
+      3006
+    ],
+    "decomposed": [
+      102,
+      4249,
+      104,
+      172,
+      259
+    ]
+  },
+  "pieces": {
+    "english": [
+      "The",
+      " model",
+      "'s",
+      " loss",
+      " fell",
+      " to",
+      " 2",
+      ".",
+      "31",
+      ",",
+      " then",
+      " rose",
+      "."
+    ],
+    "chinese": [
+      "太阳从东方升起",
+      "，",
+      "从西方落下",
+      "。"
+    ]
+  },
+  "corpus": {
+    "file": "dataset/pretrain_t2t_mini.jsonl",
+    "records": 30000,
+    "tokens": 6131864,
+    "distinct_tokens": 6174,
+    "never_seen": 226,
+    "slope": -0.913,
+    "top_share": {
+      "10": 0.1522,
+      "100": 0.32,
+      "1000": 0.7359
+    },
+    "seen_under_100_times": 2256,
+    "curve": [
+      {
+        "rank": 1,
+        "count": 288525
+      },
+      {
+        "rank": 2,
+        "count": 199052
+      },
+      {
+        "rank": 3,
+        "count": 123166
+      },
+      {
+        "rank": 4,
+        "count": 69823
+      },
+      {
+        "rank": 6,
+        "count": 43884
+      },
+      {
+        "rank": 7,
+        "count": 38182
+      },
+      {
+        "rank": 10,
+        "count": 37033
+      },
+      {
+        "rank": 13,
+        "count": 26022
+      },
+      {
+        "rank": 18,
+        "count": 19277
+      },
+      {
+        "rank": 24,
+        "count": 15136
+      },
+      {
+        "rank": 32,
+        "count": 12944
+      },
+      {
+        "rank": 42,
+        "count": 11203
+      },
+      {
+        "rank": 56,
+        "count": 9308
+      },
+      {
+        "rank": 75,
+        "count": 8009
+      },
+      {
+        "rank": 100,
+        "count": 6925
+      },
+      {
+        "rank": 133,
+        "count": 6114
+      },
+      {
+        "rank": 178,
+        "count": 5287
+      },
+      {
+        "rank": 237,
+        "count": 4482
+      },
+      {
+        "rank": 316,
+        "count": 3614
+      },
+      {
+        "rank": 422,
+        "count": 2870
+      },
+      {
+        "rank": 562,
+        "count": 2242
+      },
+      {
+        "rank": 750,
+        "count": 1829
+      },
+      {
+        "rank": 1000,
+        "count": 1423
+      },
+      {
+        "rank": 1334,
+        "count": 1080
+      },
+      {
+        "rank": 1778,
+        "count": 731
+      },
+      {
+        "rank": 2371,
+        "count": 474
+      },
+      {
+        "rank": 3162,
+        "count": 235
+      },
+      {
+        "rank": 4217,
+        "count": 65
+      },
+      {
+        "rank": 5623,
+        "count": 8
+      }
+    ],
+    "bytes_per_token": {
+      "mostly_chinese": {
+        "records": 23917,
+        "bytes_per_token": 3.664
+      },
+      "mostly_ascii": {
+        "records": 22,
+        "bytes_per_token": 2.875
+      }
+    }
   }
 }

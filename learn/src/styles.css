@@ -207,6 +207,7 @@ table.data th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
 .check summary { cursor: pointer; font: 500 17px/1.5 var(--font-text); list-style-position: outside; margin-left: 20px; }
 .check > div { margin: 10px 0 2px 20px; }
 .done-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 40px !important; padding-top: 28px; border-top: 1px solid var(--line); }
+.done-row__nav { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-inline-start: auto; font: 500 15px/1.4 var(--font-text); }
 
 /* code from the repository: each note opens under its own line */
 :root { interpolate-size: allow-keywords; }
@@ -292,7 +293,7 @@ table.data th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
 .bt--fresh { background: var(--hot); color: var(--stage); }
 .bt--peek { outline-color: var(--paper); }
 .lab__rank ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.rk { display: grid; grid-template-columns: 5.6em minmax(0, 1fr) 1.6em; align-items: center; gap: 8px; margin: 0; padding: 6px; border-radius: 6px; font: 400 13.5px/1.2 var(--font-mono); view-transition-name: match-element; transition: background-color 0.3s; }
+.rk { inline-size: 100%; border: 0; background: none; color: inherit; text-align: start; cursor: default; display: grid; grid-template-columns: 5.6em minmax(0, 1fr) 1.6em; align-items: center; gap: 8px; margin: 0; padding: 6px; border-radius: 6px; font: 400 13.5px/1.2 var(--font-mono); view-transition-name: match-element; transition: background-color 0.3s; }
 .rk:hover, .rk:focus-visible { background: rgb(255 255 255 / 0.07); }
 .rk__name i { margin-inline: 4px; font-style: normal; color: var(--soft); }
 .rk__bar i { display: block; block-size: 8px; min-inline-size: 4px; border-radius: 4px; background: var(--blue); transition: inline-size 0.45s ease-out, background-color 0.3s; }
