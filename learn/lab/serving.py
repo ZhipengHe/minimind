@@ -5,6 +5,8 @@ Run from the repository root. Every part runs on the CPU.
     uv run --python .venv python learn/lab/serving.py convert   # the transformers layout, and the merged adapter
     uv run --python .venv python learn/lab/serving.py harness   # print the benchmark commands to run
     uv run --python .venv python learn/lab/serving.py score     # score ARC-Easy with this file's own scorer
+    uv run --python .venv python learn/lab/serving.py letters   # score the harness's C-Eval prompts again in 32-bit
+    uv run --python .venv python learn/lab/serving.py history   # when the README's rows and the published weights changed
     uv run --python .venv python learn/lab/serving.py sample    # the eight prompts of eval_llm.py, four seeds each
     uv run --python .venv python learn/lab/serving.py serve     # start the server on this machine only and call it
     uv run --python .venv python learn/lab/serving.py           # put the parts together
@@ -39,6 +41,9 @@ PRETRAINED = REPO / "out" / "pretrain_768.pth"
 EXAM_ADAPTER = REPO / "out" / "downloads" / "minimind-3-pytorch" / "lora_exam_768.pth"
 MERGED = REPO / "out" / "local_merge_exam_768.pth"
 HUB = REPO / "out" / "downloads" / "minimind-3-hub"
+HUB_NAME = "jingyaogong/minimind-3"
+# The same folder as it was first published, fetched by the history step.
+HUB_FIRST = REPO / "out" / "downloads" / "minimind-3-hub-first"
 BASE_DIR = REPO / "out" / "hf" / "minimind-3"
 EXAM_DIR = REPO / "out" / "hf" / "minimind-3-exam"
 EVAL = REPO / "out" / "eval"
@@ -55,6 +60,10 @@ HARNESS_RUNS = [
     ("lm_eval_ceval_plain", BASE_DIR, "ceval-valid", False),
     ("lm_eval_ceval_exam", EXAM_DIR, "ceval-valid", True),
     ("lm_eval_ceval_exam_plain", EXAM_DIR, "ceval-valid", False),
+    ("lm_eval_arc_first_weights", HUB_FIRST, "arc_easy", True),
+    ("lm_eval_arc_first_weights_plain", HUB_FIRST, "arc_easy", False),
+    ("lm_eval_ceval_first_weights", HUB_FIRST, "ceval-valid", True),
+    ("lm_eval_ceval_first_weights_plain", HUB_FIRST, "ceval-valid", False),
 ]
 HARNESS = {run[0]: run for run in HARNESS_RUNS}
 # name, weights, how the question is wrapped
@@ -64,6 +73,13 @@ VARIANTS = [
     ("plain", DENSE, "plain"),
     ("exam_adapter", MERGED, "chat"),
     ("pretrained_plain", PRETRAINED, "plain"),
+    ("plain_after_the_start_token", DENSE, "plain_after_the_start_token"),
+    ("pretrained_plain_after_the_start_token", PRETRAINED, "plain_after_the_start_token"),
+]
+# C-Eval through the harness: name on the page, run with the README's command, weights
+LETTER_RUNS = [
+    ("released", "lm_eval_ceval", DENSE),
+    ("with_the_exam_adapter", "lm_eval_ceval_exam", MERGED),
 ]
 EMPTY_THINKING = "<think>\n\n</think>\n\n"
 SEEDS = [0, 1, 2, 3]
@@ -210,6 +226,41 @@ def harness():
         print(harness_command(*run), "\n")
 
 
+def history():
+    """When each README row entered the repository, and when the published weight file changed."""
+    import subprocess
+    from huggingface_hub import HfApi, snapshot_download
+    figures = readme_figures()["rows"]
+    rows = {}
+    for model, row in figures.items():
+        # The oldest commit whose change adds or removes the row's ARC figure is the one that added it.
+        log = subprocess.run(
+            ["git", "log", "--reverse", "--format=%h %ad", "--date=short", f"-S{row['arc']:.2f}", "--", "README_en.md"],
+            cwd=REPO, capture_output=True, text=True, check=True).stdout.split("\n")
+        commit, date = log[0].split()
+        rows[model] = {"figure_searched_for": row["arc"], "commit": commit, "date": date, "commits_that_touch_the_figure": len([x for x in log if x])}
+    api, revisions, last = HfApi(), [], None
+    for c in reversed(api.list_repo_commits(HUB_NAME)):
+        files = {f.path: f for f in api.list_repo_tree(HUB_NAME, revision=c.commit_id) if getattr(f, "lfs", None)}
+        weights = files["model.safetensors"].lfs.sha256 if "model.safetensors" in files else None
+        revisions.append({"revision": c.commit_id, "date": c.created_at.date().isoformat(), "weight_file_sha256": weights, "weight_file_changed": weights != last})
+        last = weights
+    first = next(r for r in revisions if r["weight_file_sha256"])
+    snapshot_download(HUB_NAME, revision=first["revision"], local_dir=str(HUB_FIRST), allow_patterns=["*.json", "*.jinja", "model.safetensors"])
+    from safetensors.torch import load_file
+    then, now = load_file(str(HUB_FIRST / "model.safetensors")), load_file(str(HUB / "model.safetensors"))
+    names = [n for n in ("config.json", "chat_template.jinja", "tokenizer.json", "tokenizer_config.json") if (HUB / n).exists()]
+    write_part("history", {
+        "readme_rows": rows, "published_folder": HUB_NAME, "revisions": revisions,
+        "a_folder_is_published_under_the_adapter_row_s_name": any(m.id == HUB_NAME + "-exam" for m in api.list_models(author=HUB_NAME.split("/")[0])),
+        "first_weights_against_today_s": {
+            "tensors": len(now), "same_names_and_shapes": {k: tuple(v.shape) for k, v in then.items()} == {k: tuple(v.shape) for k, v in now.items()},
+            "tensors_equal_bit_for_bit": sum(bool((then[k] == now[k]).all()) for k in now if k in then),
+            "other_files": len(names), "other_files_with_the_same_text": sum(same_text(HUB_FIRST / n, HUB / n) for n in names),
+        },
+    })
+
+
 # ---------------------------------------------------------------------------------------------
 # Scoring a multiple-choice test
 # ---------------------------------------------------------------------------------------------
@@ -229,6 +280,9 @@ def wrap(tokenizer, item, wrapper):
     question = f"Question: {item['question']}\nAnswer:"
     if wrapper == "plain":
         return question, [" " + c for c in item["choices"]]
+    if wrapper == "plain_after_the_start_token":
+        # Every pretraining sequence begins with this token, and eval_llm.py puts it in front of a pretrained model's prompt.
+        return tokenizer.bos_token + question, [" " + c for c in item["choices"]]
     context = tokenizer.apply_chat_template([{"role": "user", "content": question}], tokenize=False, add_generation_prompt=True)
     if wrapper == "chat_without_the_empty_thinking_block":
         assert context.endswith(EMPTY_THINKING)
@@ -278,6 +332,26 @@ def score(only=None):
             "example_of_the_text_read": wrap(tokenizer, items[0], wrapper)[0], "example_of_the_text_scored": wrap(tokenizer, items[0], wrapper)[1][0],
             "log_likelihoods": sums, "tokens": tokens,
         })
+
+
+def score_letters():
+    """The harness's own C-Eval prompts, scored again in 32-bit: the harness's 16-bit scores tie exactly on some questions."""
+    import torch
+    torch.set_num_threads(THREADS)
+    tokenizer = tokenizer_of_the_repository()
+    for label, run, weights in LETTER_RUNS:
+        harness = read_harness(run)
+        if harness is None or (PARTS / f"score_ceval_{label}.json").exists():
+            continue
+        rows = [r for task in sorted(harness[1]) for r in harness[1][task]]
+        model, start, sums = load(torch, weights), time.time(), []
+        for n, row in enumerate(rows):
+            arguments = [row["arguments"][f"gen_args_{k}"] for k in range(len(row["filtered_resps"]))]
+            assert all(a["arg_0"] == arguments[0]["arg_0"] for a in arguments)
+            sums.append(log_likelihoods(torch, model, tokenizer, arguments[0]["arg_0"], [a["arg_1"] for a in arguments])[0])
+            if n % 200 == 0:
+                print(f"{label}: {n} of {len(rows)} questions, {time.time() - start:.0f} s", flush=True)
+        write_part(f"score_ceval_{label}", {"run": run, "weights": weights.name, "seconds": time.time() - start, "log_likelihoods": sums})
 
 
 # ---------------------------------------------------------------------------------------------
@@ -624,6 +698,26 @@ def paired(first, second):
     }
 
 
+def key_of(record):
+    target = str(record["target"])
+    return int(target) if target.isdigit() else "ABCD".index(target)
+
+
+def tied_at_the_top(scores):
+    """The candidates that share the best score. The harness takes the first of them."""
+    return [k for k, s in enumerate(scores) if s == max(scores)]
+
+
+def ties_of(records):
+    """How many questions have an exact tie at the top, and the right answers counted if every tie went against or to the key."""
+    tops = [(tied_at_the_top([float(x[0]) for x in r["filtered_resps"]]), key_of(r)) for r in records]
+    return {
+        "questions_where_the_top_two_scores_are_equal": sum(len(t) > 1 for t, _ in tops),
+        "right_if_every_tie_went_against_the_key": sum(t == [a] for t, a in tops),
+        "right_if_every_tie_went_to_the_key": sum(a in t for t, a in tops),
+    }
+
+
 def read_harness(run):
     """The result file and the per-question records of one run of the benchmark harness."""
     folders = sorted((EVAL / run).glob("*/results_*.json"))
@@ -701,7 +795,9 @@ def measure():
             }
         out["arc_easy"]["share_of_answers_that_are_a_shortest_choice"] = sum(s[a] for a, s in zip(answers, is_shortest)) / len(items)
         out["arc_easy"]["share_of_answers_that_are_a_longest_choice"] = sum(s[a] for a, s in zip(answers, is_longest)) / len(items)
-        pairs = [("chat_template", "exam_adapter"), ("chat_template", "plain"), ("chat_template", "assistant_header_only"), ("pretrained_plain", "plain")]
+        pairs = [("chat_template", "exam_adapter"), ("chat_template", "plain"), ("chat_template", "assistant_header_only"), ("pretrained_plain", "plain"),
+                 ("plain", "plain_after_the_start_token"), ("pretrained_plain", "pretrained_plain_after_the_start_token"),
+                 ("pretrained_plain_after_the_start_token", "plain_after_the_start_token"), ("chat_template", "plain_after_the_start_token")]
         out["arc_easy"]["pairs"] = [{"first": a, "second": b, **paired(right[a], right[b])} for a, b in pairs if a in right and b in right]
 
         # Examples for the page: the first questions, with each choice's score under the harness's wrapper.
@@ -710,6 +806,15 @@ def measure():
             out["arc_easy"]["examples"] = [
                 {**items[n], "log_likelihoods": part["log_likelihoods"][n], "tokens": part["tokens"][n]} for n in range(12)
             ]
+            # Where a candidate's cost sits: its sum, and its sum per token, by how many tokens it has.
+            candidates = [(t, s) for sums, tokens in zip(part["log_likelihoods"], part["tokens"]) for s, t in zip(sums, tokens)]
+            out["arc_easy"]["scores_by_tokens_in_the_candidate"] = []
+            for low, high in ((1, 1), (2, 2), (3, 5), (6, 10), (11, 20), (21, None)):
+                group = [(t, s) for t, s in candidates if t >= low and (high is None or t <= high)]
+                out["arc_easy"]["scores_by_tokens_in_the_candidate"].append({
+                    "from": low, "to": high, "candidates": len(group),
+                    "mean_sum": sum(s for _, s in group) / len(group), "mean_per_token": sum(s / t for t, s in group) / len(group),
+                })
 
     # The harness on the same test: its own figures, and this file's scorer checked against it question by question.
     for key, run, wrapper, variant in (
@@ -754,8 +859,8 @@ def measure():
         }
 
     # C-Eval through the harness, for the released weights with and without the released exam adapter.
-    ceval = {}
-    for label, run in (("released", "lm_eval_ceval"), ("with_the_exam_adapter", "lm_eval_ceval_exam")):
+    ceval, right_in_32_bit = {}, {}
+    for label, run, _ in LETTER_RUNS:
         harness = read_harness(run)
         if not harness:
             out["missing"].append(run)
@@ -763,7 +868,7 @@ def measure():
         results, records = harness
         rows = [(task, r) for task in sorted(records) for r in records[task]]
         chosen = [picks([[float(x[0]) for x in r["filtered_resps"]]])[0] for _, r in rows]
-        answers = [int(r["target"]) if str(r["target"]).isdigit() else "ABCD".index(str(r["target"])) for _, r in rows]
+        answers = [key_of(r) for _, r in rows]
         group = results["results"].get("ceval-valid", {})
         ceval[label] = {
             "subjects": len(records), "questions": len(rows),
@@ -773,9 +878,23 @@ def measure():
             "share_of_answers_by_letter": [sum(a == k for a in answers) / len(rows) for k in range(4)],
             "right": [c == a for c, a in zip(chosen, answers)],
             "example": {"text_read": rows[0][1]["arguments"]["gen_args_0"]["arg_0"], "text_scored": [rows[0][1]["arguments"][f"gen_args_{k}"]["arg_1"] for k in range(4)]},
+            **ties_of([r for _, r in rows]),
+        }
+        again = read_part(f"score_ceval_{label}")
+        if again is None:
+            out["missing"].append(f"score_ceval_{label}")
+            continue
+        mine = picks(again["log_likelihoods"])
+        right_in_32_bit[label] = [c == a for c, a in zip(mine, answers)]
+        ceval[label]["scored_again_in_32_bit"] = {
+            "accuracy": accuracy(right_in_32_bit[label]),
+            "questions_where_the_pick_differs_from_the_harness": sum(a != b for a, b in zip(mine, chosen)),
+            "questions_where_the_top_two_scores_are_equal": sum(len(tied_at_the_top(s)) > 1 for s in again["log_likelihoods"]),
         }
     if len(ceval) == 2:
         ceval["pair"] = paired(ceval["released"]["right"], ceval["with_the_exam_adapter"]["right"])
+    if len(right_in_32_bit) == 2:
+        ceval["pair_scored_again_in_32_bit"] = paired(right_in_32_bit["released"], right_in_32_bit["with_the_exam_adapter"])
     for label in ("released", "with_the_exam_adapter"):
         ceval.get(label, {}).pop("right", None)
     if ceval:
@@ -787,7 +906,10 @@ def measure():
     for test, task, name in (("arc", "arc_easy", "lm_eval_arc"), ("ceval", "ceval-valid", "lm_eval_ceval")):
         for model, suffix in (("minimind-3", ""), ("minimind-3-exam", "_exam")):
             cell = {"test": test, "model": model, "readme_percent": out["readme"]["rows"][model][test]}
-            for label, run in (("with_the_template", name + suffix), ("without_the_template", name + suffix + "_plain")):
+            runs = [("with_the_template", name + suffix), ("without_the_template", name + suffix + "_plain")]
+            if model == "minimind-3":
+                runs += [("first_weights_with_the_template", name + "_first_weights"), ("first_weights_without_the_template", name + "_first_weights_plain")]
+            for label, run in runs:
                 harness = read_harness(run)
                 if harness is None:
                     out["missing"].append(run)
@@ -797,6 +919,7 @@ def measure():
                 cell[label] = round(sum(r["acc"] for r in records))
                 # the harness's second metric: each candidate's sum divided by its length in characters
                 cell[label + "_per_character"] = round(sum(r["acc_norm"] for r in records))
+                cell[label + "_ties"] = ties_of(records)
             if "questions" in cell:
                 cell["readme_right"] = round(cell["readme_percent"] / 100 * cell["questions"])
                 cell["readme_percent_from_that_count"] = 100 * cell["readme_right"] / cell["questions"]
@@ -804,7 +927,7 @@ def measure():
     out["readme_cells"] = cells
     out["missing"] = sorted(set(out["missing"]))
 
-    for name in ("convert", "sample", "serve"):
+    for name in ("convert", "sample", "serve", "history"):
         part = read_part(name)
         if part is None:
             out["missing"].append(name)
@@ -818,5 +941,9 @@ if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "measure"
     if mode == "score":
         score(sys.argv[2] if len(sys.argv) > 2 else None)
+    elif mode == "letters":
+        score_letters()
+    elif mode == "history":
+        history()
     else:
         {"convert": convert, "harness": harness, "sample": sample, "serve": serve, "measure": measure}[mode]()

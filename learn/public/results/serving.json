@@ -203,6 +203,64 @@
     "share_of_picks_that_are_a_longest_choice": 0.14183501683501684,
     "share_of_picks_per_character_that_are_a_shortest_choice": 0.19318181818181818,
     "share_of_picks_per_character_that_are_a_longest_choice": 0.4553872053872054
+   },
+   "plain_after_the_start_token": {
+    "weights": "full_sft_768.pth",
+    "wrapper": "plain_after_the_start_token",
+    "seconds": 259.90828371047974,
+    "text_read": "<|im_start|>Question: Which statement best explains why photosynthesis is the foundation of most food webs?\nAnswer:",
+    "text_scored": " Sunlight is the source of energy for nearly all ecosystems.",
+    "accuracy": {
+     "share": 0.3472222222222222,
+     "standard_error": 0.00976910167970065,
+     "questions": 2376,
+     "right": 825
+    },
+    "accuracy_per_character": {
+     "share": 0.3312289562289562,
+     "standard_error": 0.009657641311350737,
+     "questions": 2376,
+     "right": 787
+    },
+    "share_of_picks_by_position": [
+     0.3383838383838384,
+     0.265993265993266,
+     0.21338383838383837,
+     0.18223905723905723
+    ],
+    "share_of_picks_that_are_a_shortest_choice": 0.4764309764309764,
+    "share_of_picks_that_are_a_longest_choice": 0.19318181818181818,
+    "share_of_picks_per_character_that_are_a_shortest_choice": 0.13215488215488216,
+    "share_of_picks_per_character_that_are_a_longest_choice": 0.5702861952861953
+   },
+   "pretrained_plain_after_the_start_token": {
+    "weights": "pretrain_768.pth",
+    "wrapper": "plain_after_the_start_token",
+    "seconds": 294.1202130317688,
+    "text_read": "<|im_start|>Question: Which statement best explains why photosynthesis is the foundation of most food webs?\nAnswer:",
+    "text_scored": " Sunlight is the source of energy for nearly all ecosystems.",
+    "accuracy": {
+     "share": 0.30892255892255893,
+     "standard_error": 0.009481048387761369,
+     "questions": 2376,
+     "right": 734
+    },
+    "accuracy_per_character": {
+     "share": 0.30892255892255893,
+     "standard_error": 0.009481048387761369,
+     "questions": 2376,
+     "right": 734
+    },
+    "share_of_picks_by_position": [
+     0.3312289562289562,
+     0.2596801346801347,
+     0.2117003367003367,
+     0.19696969696969696
+    ],
+    "share_of_picks_that_are_a_shortest_choice": 0.4713804713804714,
+    "share_of_picks_that_are_a_longest_choice": 0.19107744107744107,
+    "share_of_picks_per_character_that_are_a_shortest_choice": 0.1127946127946128,
+    "share_of_picks_per_character_that_are_a_longest_choice": 0.6005892255892256
    }
   },
   "share_of_answers_that_are_a_shortest_choice": 0.32112794612794615,
@@ -259,6 +317,58 @@
     "standard_error_as_a_pair": 0.008158112323213963,
     "standard_error_as_two_separate_tests": 0.01300575685197509,
     "chance_of_a_split_this_uneven": 0.005347629238824086
+   },
+   {
+    "first": "plain",
+    "second": "plain_after_the_start_token",
+    "questions": 2376,
+    "both_right": 396,
+    "only_the_first_right": 294,
+    "only_the_second_right": 429,
+    "neither_right": 1257,
+    "difference": 0.05681818181818182,
+    "standard_error_as_a_pair": 0.011256584745363386,
+    "standard_error_as_two_separate_tests": 0.013495361535382399,
+    "chance_of_a_split_this_uneven": 5.811518992662737e-07
+   },
+   {
+    "first": "pretrained_plain",
+    "second": "pretrained_plain_after_the_start_token",
+    "questions": 2376,
+    "both_right": 349,
+    "only_the_first_right": 286,
+    "only_the_second_right": 385,
+    "neither_right": 1356,
+    "difference": 0.041666666666666685,
+    "standard_error_as_a_pair": 0.0108686544685326,
+    "standard_error_as_two_separate_tests": 0.013125264015649812,
+    "chance_of_a_split_this_uneven": 0.00015091936816366658
+   },
+   {
+    "first": "pretrained_plain_after_the_start_token",
+    "second": "plain_after_the_start_token",
+    "questions": 2376,
+    "both_right": 487,
+    "only_the_first_right": 247,
+    "only_the_second_right": 338,
+    "neither_right": 1304,
+    "difference": 0.03829966329966328,
+    "standard_error_as_a_pair": 0.01014924938350159,
+    "standard_error_as_two_separate_tests": 0.013610570420026256,
+    "chance_of_a_split_this_uneven": 0.00019307426852444723
+   },
+   {
+    "first": "chat_template",
+    "second": "plain_after_the_start_token",
+    "questions": 2376,
+    "both_right": 563,
+    "only_the_first_right": 278,
+    "only_the_second_right": 262,
+    "neither_right": 1273,
+    "difference": -0.006734006734006759,
+    "standard_error_as_a_pair": 0.009779285217807398,
+    "standard_error_as_two_separate_tests": 0.013843311594689304,
+    "chance_of_a_split_this_uneven": 0.5186428358293145
    }
   ],
   "examples": [
@@ -610,6 +720,50 @@
      21
     ]
    }
+  ],
+  "scores_by_tokens_in_the_candidate": [
+   {
+    "from": 1,
+    "to": 1,
+    "candidates": 81,
+    "mean_sum": -14.290244305575335,
+    "mean_per_token": -14.290244305575335
+   },
+   {
+    "from": 2,
+    "to": 2,
+    "candidates": 606,
+    "mean_sum": -16.56049075457129,
+    "mean_per_token": -8.280245377285645
+   },
+   {
+    "from": 3,
+    "to": 5,
+    "candidates": 3257,
+    "mean_sum": -21.381371654613567,
+    "mean_per_token": -5.460421874803532
+   },
+   {
+    "from": 6,
+    "to": 10,
+    "candidates": 2914,
+    "mean_sum": -31.26319770495533,
+    "mean_per_token": -4.086221607486914
+   },
+   {
+    "from": 11,
+    "to": 20,
+    "candidates": 2430,
+    "mean_sum": -44.47213047051135,
+    "mean_per_token": -3.2010284442993564
+   },
+   {
+    "from": 21,
+    "to": null,
+    "candidates": 213,
+    "mean_sum": -62.890098849372684,
+    "mean_per_token": -2.5908586184648454
+   }
   ]
  },
  "harness_arc_easy": {
@@ -695,6 +849,19 @@
      "C",
      "D"
     ]
+   },
+   "questions_where_the_top_two_scores_are_equal": 3,
+   "right_if_every_tie_went_against_the_key": 348,
+   "right_if_every_tie_went_to_the_key": 349,
+   "scored_again_in_32_bit": {
+    "accuracy": {
+     "share": 0.2600297176820208,
+     "standard_error": 0.011960724561988467,
+     "questions": 1346,
+     "right": 350
+    },
+    "questions_where_the_pick_differs_from_the_harness": 3,
+    "questions_where_the_top_two_scores_are_equal": 0
    }
   },
   "with_the_exam_adapter": {
@@ -728,6 +895,19 @@
      "C",
      "D"
     ]
+   },
+   "questions_where_the_top_two_scores_are_equal": 53,
+   "right_if_every_tie_went_against_the_key": 400,
+   "right_if_every_tie_went_to_the_key": 426,
+   "scored_again_in_32_bit": {
+    "accuracy": {
+     "share": 0.30683506686478457,
+     "standard_error": 0.012575047831340303,
+     "questions": 1346,
+     "right": 413
+    },
+    "questions_where_the_pick_differs_from_the_harness": 34,
+    "questions_where_the_top_two_scores_are_equal": 0
    }
   },
   "pair": {
@@ -740,6 +920,17 @@
    "standard_error_as_a_pair": 0.01687412715276811,
    "standard_error_as_two_separate_tests": 0.017333076289541418,
    "chance_of_a_split_this_uneven": 0.00491712121097149
+  },
+  "pair_scored_again_in_32_bit": {
+   "questions": 1346,
+   "both_right": 123,
+   "only_the_first_right": 227,
+   "only_the_second_right": 290,
+   "neither_right": 706,
+   "difference": 0.046805349182763745,
+   "standard_error_as_a_pair": 0.01684450120828696,
+   "standard_error_as_two_separate_tests": 0.017348400293036026,
+   "chance_of_a_split_this_uneven": 0.00634113085539801
   }
  },
  "readme_cells": [
@@ -750,8 +941,32 @@
    "questions": 2376,
    "with_the_template": 843,
    "with_the_template_per_character": 823,
+   "with_the_template_ties": {
+    "questions_where_the_top_two_scores_are_equal": 7,
+    "right_if_every_tie_went_against_the_key": 841,
+    "right_if_every_tie_went_to_the_key": 844
+   },
    "without_the_template": 689,
    "without_the_template_per_character": 673,
+   "without_the_template_ties": {
+    "questions_where_the_top_two_scores_are_equal": 2,
+    "right_if_every_tie_went_against_the_key": 689,
+    "right_if_every_tie_went_to_the_key": 691
+   },
+   "first_weights_with_the_template": 804,
+   "first_weights_with_the_template_per_character": 787,
+   "first_weights_with_the_template_ties": {
+    "questions_where_the_top_two_scores_are_equal": 14,
+    "right_if_every_tie_went_against_the_key": 801,
+    "right_if_every_tie_went_to_the_key": 809
+   },
+   "first_weights_without_the_template": 688,
+   "first_weights_without_the_template_per_character": 676,
+   "first_weights_without_the_template_ties": {
+    "questions_where_the_top_two_scores_are_equal": 3,
+    "right_if_every_tie_went_against_the_key": 686,
+    "right_if_every_tie_went_to_the_key": 688
+   },
    "readme_right": 677,
    "readme_percent_from_that_count": 28.493265993265993
   },
@@ -762,8 +977,18 @@
    "questions": 2376,
    "with_the_template": 846,
    "with_the_template_per_character": 867,
+   "with_the_template_ties": {
+    "questions_where_the_top_two_scores_are_equal": 2,
+    "right_if_every_tie_went_against_the_key": 846,
+    "right_if_every_tie_went_to_the_key": 846
+   },
    "without_the_template": 680,
    "without_the_template_per_character": 647,
+   "without_the_template_ties": {
+    "questions_where_the_top_two_scores_are_equal": 5,
+    "right_if_every_tie_went_against_the_key": 680,
+    "right_if_every_tie_went_to_the_key": 682
+   },
    "readme_right": 846,
    "readme_percent_from_that_count": 35.60606060606061
   },
@@ -774,8 +999,32 @@
    "questions": 1346,
    "with_the_template": 348,
    "with_the_template_per_character": 348,
+   "with_the_template_ties": {
+    "questions_where_the_top_two_scores_are_equal": 3,
+    "right_if_every_tie_went_against_the_key": 348,
+    "right_if_every_tie_went_to_the_key": 349
+   },
    "without_the_template": 327,
    "without_the_template_per_character": 327,
+   "without_the_template_ties": {
+    "questions_where_the_top_two_scores_are_equal": 4,
+    "right_if_every_tie_went_against_the_key": 327,
+    "right_if_every_tie_went_to_the_key": 329
+   },
+   "first_weights_with_the_template": 353,
+   "first_weights_with_the_template_per_character": 353,
+   "first_weights_with_the_template_ties": {
+    "questions_where_the_top_two_scores_are_equal": 6,
+    "right_if_every_tie_went_against_the_key": 351,
+    "right_if_every_tie_went_to_the_key": 353
+   },
+   "first_weights_without_the_template": 335,
+   "first_weights_without_the_template_per_character": 335,
+   "first_weights_without_the_template_ties": {
+    "questions_where_the_top_two_scores_are_equal": 6,
+    "right_if_every_tie_went_against_the_key": 334,
+    "right_if_every_tie_went_to_the_key": 337
+   },
    "readme_right": 335,
    "readme_percent_from_that_count": 24.88855869242199
   },
@@ -786,8 +1035,18 @@
    "questions": 1346,
    "with_the_template": 413,
    "with_the_template_per_character": 413,
+   "with_the_template_ties": {
+    "questions_where_the_top_two_scores_are_equal": 53,
+    "right_if_every_tie_went_against_the_key": 400,
+    "right_if_every_tie_went_to_the_key": 426
+   },
    "without_the_template": 331,
    "without_the_template_per_character": 331,
+   "without_the_template_ties": {
+    "questions_where_the_top_two_scores_are_equal": 8,
+    "right_if_every_tie_went_against_the_key": 330,
+    "right_if_every_tie_went_to_the_key": 334
+   },
    "readme_right": 417,
    "readme_percent_from_that_count": 30.98068350668648
   }
@@ -1202,5 +1461,68 @@
    "32_bit": 0.100726963999914
   },
   "processor_in_use_after_the_timings_percent": 19.7
+ },
+ "history": {
+  "readme_rows": {
+   "minimind-3": {
+    "figure_searched_for": 28.49,
+    "commit": "101d7df",
+    "date": "2026-03-24",
+    "commits_that_touch_the_figure": 1
+   },
+   "minimind-3-exam": {
+    "figure_searched_for": 35.61,
+    "commit": "939dc8f",
+    "date": "2026-04-09",
+    "commits_that_touch_the_figure": 1
+   }
+  },
+  "published_folder": "jingyaogong/minimind-3",
+  "revisions": [
+   {
+    "revision": "b7232fed17f7df262df0a13c6e379bf1a23a8dbc",
+    "date": "2026-03-24",
+    "weight_file_sha256": null,
+    "weight_file_changed": false
+   },
+   {
+    "revision": "2943d182f4a9ee0cd3dfd41bb847aac41b241bff",
+    "date": "2026-03-24",
+    "weight_file_sha256": "177130464c7d8396c0669762d82e666e9c0381829f65b66c635e761dc128e620",
+    "weight_file_changed": true
+   },
+   {
+    "revision": "82d4719c3f5787516b3079e326ccdcdaaeec2bc7",
+    "date": "2026-03-24",
+    "weight_file_sha256": "177130464c7d8396c0669762d82e666e9c0381829f65b66c635e761dc128e620",
+    "weight_file_changed": false
+   },
+   {
+    "revision": "d8d55e98f29225114a2457034075fbfecc507824",
+    "date": "2026-03-25",
+    "weight_file_sha256": "177130464c7d8396c0669762d82e666e9c0381829f65b66c635e761dc128e620",
+    "weight_file_changed": false
+   },
+   {
+    "revision": "8e0848cd5930320579c698dd104ef0eedcd0872b",
+    "date": "2026-03-31",
+    "weight_file_sha256": "3adf69402b5d22e693151cabadc12528f923c4ba6bf343738aaf13f0892162e8",
+    "weight_file_changed": true
+   },
+   {
+    "revision": "f92512d4cd6142fa9acc0d6022375049a8974bf6",
+    "date": "2026-04-04",
+    "weight_file_sha256": "3adf69402b5d22e693151cabadc12528f923c4ba6bf343738aaf13f0892162e8",
+    "weight_file_changed": false
+   }
+  ],
+  "a_folder_is_published_under_the_adapter_row_s_name": false,
+  "first_weights_against_today_s": {
+   "tensors": 90,
+   "same_names_and_shapes": true,
+   "tensors_equal_bit_for_bit": 0,
+   "other_files": 4,
+   "other_files_with_the_same_text": 4
+  }
  }
 }

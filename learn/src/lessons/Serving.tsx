@@ -26,11 +26,17 @@ interface PairRow {
 interface Ceval {
   subjects: number; questions: number; accuracy_reported: number | null; standard_error_reported: number | null; accuracy: Acc;
   share_of_picks_by_letter: number[]; share_of_answers_by_letter: number[]; example: { text_read: string; text_scored: string[] };
+  questions_where_the_top_two_scores_are_equal?: number;
+  scored_again_in_32_bit?: { accuracy: Acc; questions_where_the_pick_differs_from_the_harness: number; questions_where_the_top_two_scores_are_equal: number };
 }
+interface Ties { questions_where_the_top_two_scores_are_equal: number; right_if_every_tie_went_against_the_key: number; right_if_every_tie_went_to_the_key: number }
 interface Cell {
   test: 'arc' | 'ceval'; model: 'minimind-3' | 'minimind-3-exam'; readme_percent: number; questions?: number; readme_right?: number;
   with_the_template?: number; without_the_template?: number;
   with_the_template_per_character?: number; without_the_template_per_character?: number;
+  with_the_template_ties?: Ties; without_the_template_ties?: Ties;
+  first_weights_with_the_template?: number; first_weights_without_the_template?: number;
+  first_weights_with_the_template_ties?: Ties; first_weights_without_the_template_ties?: Ties;
 }
 interface Thinking {
   token_cap: number; new_tokens: number;
@@ -48,12 +54,19 @@ interface ServingResult {
     share_of_questions_with_more_than_one_shortest_choice: number; share_a_blind_pick_is_a_shortest_choice: number; share_a_blind_pick_is_a_longest_choice: number;
     share_of_answers_that_are_a_shortest_choice: number; share_of_answers_that_are_a_longest_choice: number;
     variants: Record<string, Variant>; pairs: PairRow[]; examples?: ScoredExample[];
+    scores_by_tokens_in_the_candidate?: { from: number; to: number | null; candidates: number; mean_sum: number; mean_per_token: number }[];
   };
   harness_arc_easy?: Harness;
   harness_arc_easy_without_the_template?: Harness;
   harness_arc_easy_with_the_exam_adapter?: Harness;
   readme_cells?: Cell[];
-  ceval?: { released?: Ceval; with_the_exam_adapter?: Ceval; pair?: PairRow };
+  ceval?: { released?: Ceval; with_the_exam_adapter?: Ceval; pair?: PairRow; pair_scored_again_in_32_bit?: PairRow };
+  history?: {
+    readme_rows: Record<'minimind-3' | 'minimind-3-exam', { figure_searched_for: number; commit: string; date: string; commits_that_touch_the_figure: number }>;
+    published_folder: string; a_folder_is_published_under_the_adapter_row_s_name?: boolean;
+    revisions: { revision: string; date: string; weight_file_sha256: string | null; weight_file_changed: boolean }[];
+    first_weights_against_today_s: { tensors: number; same_names_and_shapes: boolean; tensors_equal_bit_for_bit: number; other_files: number; other_files_with_the_same_text: number };
+  };
   convert?: {
     tensors_in_the_weight_file: number; tensors_the_library_s_class_expects: number; same_names_and_shapes: boolean; class_written_in_the_config: string;
     files: Record<string, number>; weight_file_megabytes: number;
@@ -117,7 +130,9 @@ const WRAPPERS: Record<string, string> = {
   assistant_header_only: 'The chat template without the empty thinking block',
   plain: 'No template: the question, then the choice after a space',
   exam_adapter: 'The chat template, with the exam adapter merged in',
+  plain_after_the_start_token: 'No template, with the start token in front',
   pretrained_plain: 'No template, the model before fine-tuning',
+  pretrained_plain_after_the_start_token: 'No template, with the start token, the model before fine-tuning',
 };
 const LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -137,7 +152,7 @@ function Paired({ pair, first, second }: { pair: PairRow; first: string; second:
       <p>
         The difference is {signedPoints(pair.difference)} points. Its standard error is {points(pair.standard_error_as_a_pair)} points
         when the two are treated as a pair on the same questions, and {points(pair.standard_error_as_two_separate_tests)} points
-        by the rule for two separate tests. The two models disagree
+        by the rule for two separate tests. Exactly one of the two is right
         on {n(pair.only_the_first_right + pair.only_the_second_right)} questions, split {n(pair.only_the_first_right)} to {n(pair.only_the_second_right)}.
         If each of those questions were a fair coin, a split at least this uneven would turn up {chance(pair.chance_of_a_split_this_uneven)} of the time.
       </p>
@@ -159,7 +174,7 @@ export default function Serving() {
         </div>
       </header>
       <p className="lede">
-        Thirteen lessons changed the model’s weights. This one changes nothing. It asks the two
+        Thirteen lessons built and trained the model. This one changes nothing in it. It asks the two
         questions that come after training: how good is the model, and how does another program
         talk to it. The repository answers the first with a script that prints eight replies and
         with a table of benchmark scores in its README, and the second with a converter and a
@@ -171,8 +186,9 @@ export default function Serving() {
       <p>
         The script the README tells you to run first is <code>eval_llm.py</code>. It loads a weight
         file, asks whether to use its eight built-in prompts or to read yours from the keyboard,
-        and prints the model’s reply to each one as it is generated. Every sample reply quoted in
-        the README came out of this loop.
+        and prints the model’s reply to each one as it is generated. Most of the sample replies quoted
+        in the README came out of this loop. Its tool-call examples come from a second
+        script, <code>eval_toolcall.py</code>.
       </p>
       <Code
         source={evalSource}
@@ -185,16 +201,14 @@ export default function Serving() {
         ]}
         notes={[
           { at: 'return model.half().eval().to(args.device), tokenizer', text: 'The weights are cast to 16-bit values whatever the device is, which halves the memory they take. The section on the server measures what the cast does to the speed on a processor.' },
-          { at: 'setup_seed(random.randint(0, 31415926))', text: 'A new seed for every prompt, drawn from Python’s own generator, which the script never seeds. Two launches of the script do not print the same replies, and nothing records the seed that produced a reply.' },
+          { at: 'setup_seed(random.randint(0, 31415926))', text: 'A new seed for every prompt, drawn from Python’s own generator. Its first draw is unseeded, and setup_seed then seeds that generator too, so every later seed follows from the first. Two launches of the script do not print the same replies, and nothing records the seed that produced a reply.' },
           { at: "if 'pretrain' in args.weight:", text: 'A pretrained model has never seen the chat template, so it gets the bare prompt after the start token and continues it as a document. Every other weight file gets the prompt wrapped as a user turn.' },
           { at: 'top_p=args.top_p, temperature=args.temperature, repetition_penalty=1', text: 'Sampling, with the temperature and nucleus threshold from the command line. Lesson 6 took this call apart. The cap on new tokens defaults to 8,192, so a reply normally ends when the model writes its end token.' },
         ]}
       />
       <p>
-        Reading replies is the oldest evaluation there is, and this course has leaned on it. It was
-        reading that showed a pretrained model continuing a question in place of answering it, a
-        fine-tuned model looping, and a reward that could be collected with an empty answer. No
-        single number names failures like these in advance. What reading cannot do is settle a
+        Reading replies is the oldest evaluation there is, and it finds failures that no number
+        chosen in advance has a name for. What reading cannot do is settle a
         small difference, because one launch of this script is one draw from each prompt’s
         distribution of replies.
       </p>
@@ -335,7 +349,7 @@ export default function Serving() {
                 {h.right !== readmeRight
                   ? <>The README’s figure is another matter. {d.readme.rows['minimind-3'].arc}% of {n(h.questions)} questions is {n(readmeRight)} right answers, and the harness here counts {n(h.right)}. Nothing in this procedure is sampled, so the same weights, the same questions and the same setup give the same count every time. A different count means that something in the setup differed.</>
                   : <>The harness here counts exactly the number of right answers the README’s figure implies.</>}
-                {h.right !== readmeRight && identical && <> The weights are not what differed: the folder converted here from the released weight file is equal, bit for bit, to the folder the author publishes under the name in the README’s table, in all {folder.tensors} tensors, and the tokenizer and template files have the same text.</>}
+                {h.right !== readmeRight && identical && <> The weights published today are not what differed: the folder converted here from the released weight file is equal, bit for bit, to the folder the author publishes today under the name in the README’s table, in all {folder.tensors} tensors, and the tokenizer and template files have the same text.</>}
                 {h.right !== readmeRight && <> The next two sections measure what a setup can change. After them the lesson comes back to the README’s rows.</>}
               </p>
             </>
@@ -362,16 +376,22 @@ export default function Serving() {
       <Experiment<ServingResult>
         command={`${RUN} score`}
         result="serving.json"
-        what={<>The same {arc ? n(arc.questions) : ''} questions and the same scorer, with the question wrapped in three ways for the released chat model, and in the plain way for the model before fine-tuning. Each row is compared with the first on the same questions.</>}
+        what={<>The same {arc ? n(arc.questions) : ''} questions and the same scorer, with the question wrapped in four ways for the released chat model, and in the two plain ways for the model before fine-tuning. The last two columns compare a row of the released model with the first row, question by question.</>}
       >
         {d => {
           const a = d.arc_easy;
           if (!a || !a.variants.chat_template) return <NeedsResult command={`${RUN} score`} />;
-          const order = ['chat_template', 'assistant_header_only', 'plain', 'pretrained_plain'].filter(k => a.variants[k]);
+          const order = ['chat_template', 'assistant_header_only', 'plain', 'plain_after_the_start_token', 'pretrained_plain', 'pretrained_plain_after_the_start_token'].filter(k => a.variants[k]);
           const pairOf = (k: string) => a.pairs.find(p => p.first === 'chat_template' && p.second === k);
-          const wrappers = ['assistant_header_only', 'plain'].map(pairOf).filter((p): p is PairRow => !!p);
+          const between = (first: string, second: string) => a.pairs.find(p => p.first === first && p.second === second);
+          const wrappers = ['assistant_header_only', 'plain', 'plain_after_the_start_token'].map(pairOf).filter((p): p is PairRow => !!p);
           const widest = wrappers.reduce<PairRow | null>((m, p) => (!m || Math.abs(p.difference) > Math.abs(m.difference) ? p : m), null);
-          const tuned = a.pairs.find(p => p.first === 'pretrained_plain' && p.second === 'plain');
+          const token = between('plain', 'plain_after_the_start_token'), left = pairOf('plain_after_the_start_token'), whole = pairOf('plain');
+          const tokenBefore = between('pretrained_plain', 'pretrained_plain_after_the_start_token');
+          const tuned = between('pretrained_plain_after_the_start_token', 'plain_after_the_start_token');
+          const tunedWithout = between('pretrained_plain', 'plain');
+          const before = a.variants.pretrained_plain, beforeWithToken = a.variants.pretrained_plain_after_the_start_token;
+          const nearGuessing = (v: Variant) => Math.abs(v.accuracy.share - a.share_right_by_guessing) <= 2 * v.accuracy.standard_error;
           const bare = d.harness_arc_easy_without_the_template, plain = a.variants.plain;
           return (
             <>
@@ -405,10 +425,26 @@ export default function Serving() {
                   lesson’s scorer counts {n(plain.accuracy.right)}.
                 </p>
               )}
-              {tuned && (
+              {token && left && whole && (
                 <p>
-                  The last row is the model before fine-tuning, read the only way it can be read, without a template.
-                  It scores {points(Math.abs(tuned.difference))} points {tuned.difference > 0 ? 'below' : 'above'} the fine-tuned model under the same plain wrapper, ± {points(tuned.standard_error_as_a_pair)} as a pair.
+                  The fourth row differs from the third by one token. Every sequence the model was pretrained on began with the
+                  start token, <code>&lt;|im_start|&gt;</code>, and the chat template opens with it. The plain wrapper leaves it out, and so
+                  does the harness when its template option is off. With that one token in front of the plain question the released model’s
+                  accuracy changes by {signedPoints(token.difference)} points, ± {points(token.standard_error_as_a_pair)} as a pair, and stands {points(Math.abs(left.difference))} points {left.difference < 0 ? 'below' : 'above'} the
+                  template’s row, ± {points(left.standard_error_as_a_pair)}.
+                  {apart(whole.difference, whole.standard_error_as_a_pair) && apart(token.difference, token.standard_error_as_a_pair) && (
+                    !apart(left.difference, left.standard_error_as_a_pair)
+                      ? <> What separates the template from the plain wrapper on this test is that token. The rest of the template, with its turn markers and its empty thinking block, cannot be told from no effect.</>
+                      : <> The token accounts for {points(Math.abs(token.difference))} of the {points(Math.abs(whole.difference))} points between the plain wrapper and the template, and the rest of the template for the remainder.</>
+                  )}
+                </p>
+              )}
+              {tuned && tokenBefore && before && beforeWithToken && (
+                <p>
+                  The last two rows are the model before fine-tuning. It never saw a chat template, so it is read without one.
+                  Without the start token it scores {pct(before.accuracy.share)}, {nearGuessing(before) ? 'within' : 'more than'} twice its standard error {nearGuessing(before) ? 'of' : 'from'} guessing.
+                  With the token it scores {pct(beforeWithToken.accuracy.share)}, a change of {signedPoints(tokenBefore.difference)} points ± {points(tokenBefore.standard_error_as_a_pair)} as a pair{nearGuessing(before) && !nearGuessing(beforeWithToken) ? ': a reader who left the token out would have concluded that pretraining taught nothing this test can see' : ''}.
+                  With the token in both, the fine-tuned model scores {points(Math.abs(tuned.difference))} points {tuned.difference > 0 ? 'above' : 'below'} the pretrained one, ± {points(tuned.standard_error_as_a_pair)} as a pair{tunedWithout ? <> ({signedPoints(tunedWithout.difference)} ± {points(tunedWithout.standard_error_as_a_pair)} without it)</> : null}.
                   {apart(tuned.difference, tuned.standard_error_as_a_pair)
                     ? <> Fine-tuning on conversations changed how the model ranks these candidates by more than chance explains.</>
                     : <> On this test, fine-tuning on conversations left the ranking of candidates where pretraining put it, to within the noise.</>}
@@ -458,6 +494,8 @@ export default function Serving() {
           const change = v.accuracy_per_character.share - v.accuracy.share;
           const flipped = v.share_of_picks_per_character_that_are_a_shortest_choice < a.share_of_answers_that_are_a_shortest_choice && v.share_of_picks_per_character_that_are_a_longest_choice > a.share_of_answers_that_are_a_longest_choice;
           const first = a.share_of_questions_where_the_position_holds_a_shortest_choice;
+          const byTokens = a.scores_by_tokens_in_the_candidate, shortGroup = byTokens?.[0], longGroup = byTokens?.[byTokens.length - 1];
+          const minus = (v: number) => f1(v).replace('-', '−');
           return (
             <>
               <div className="table-wrap">
@@ -475,7 +513,7 @@ export default function Serving() {
               </div>
               <p>
                 {flipped
-                  ? <>Dividing by the length does not remove the preference. It reverses it: the per-character rule picks a shortest candidate less often than the key does and a longest one more often, because a long candidate spreads its few improbable tokens over many characters.</>
+                  ? <>Dividing by the length does not remove the preference. It reverses it: the per-character rule picks a shortest candidate less often than the key does and a longest one more often.{shortGroup && longGroup && shortGroup.mean_per_token < longGroup.mean_per_token && <> The stored scores show where that comes from. The {n(shortGroup.candidates)} candidates of one token have a log-probability of {minus(shortGroup.mean_per_token)} on average, and the {n(longGroup.candidates)} candidates of {longGroup.from} tokens or more have {minus(longGroup.mean_sum)}, which is {minus(longGroup.mean_per_token)} per token. A longer candidate costs more in total and less per token, so the sum favours the short candidates and the sum divided by the length favours the long ones.</>}</>
                   : <>Dividing by the length brings the picks closer to the key’s.</>} The
                 accuracy changes by {signedPoints(change)} points between the two rules
                 on the same scores. Neither rule is the right one. They are two different tests made from one set of forward passes, and a table has to say which it reports.
@@ -493,7 +531,7 @@ export default function Serving() {
               <p>
                 The model’s picks are not spread evenly over the four positions, although it never sees a position:
                 each candidate is scored alone, after the question, with no list of options and no letter. What differs
-                between positions has to be in the candidates themselves, and the last row shows what does. The writers of
+                between positions has to be in the candidates themselves, and the last row shows the largest part of it. The writers of
                 these exam questions tended to list the options from short to long, so the first position holds a shortest
                 candidate in {pct(first[0], 0)} of the questions. A preference for short answers shows up as a preference for the first option.
               </p>
@@ -544,7 +582,7 @@ export default function Serving() {
               <p>
                 {apart(pair.difference, pair.standard_error_as_a_pair)
                   ? <>On this test the adapter changes the outcome, {pair.difference > 0 ? 'for the better' : 'for the worse'}.</>
-                  : <>On this test the adapter’s effect cannot be told from no effect at all. It is not that the adapter changes nothing: the two models disagree on {n(pair.only_the_first_right + pair.only_the_second_right)} questions. The changes go both ways in equal measure.</>}
+                  : <>On this test the adapter’s effect cannot be told from no effect at all. It is not that the adapter changes nothing: exactly one of the two models is right on {n(pair.only_the_first_right + pair.only_the_second_right)} questions. The changes go both ways in equal measure.</>}
               </p>
             </>
           );
@@ -589,16 +627,39 @@ export default function Serving() {
                 where the key has that letter in {pct(a.share_of_answers_by_letter[top(a)], 0)}.
                 {b && <> With the adapter the most frequent pick is {LETTERS[top(b)]}, in {pct(b.share_of_picks_by_letter[top(b)], 0)}.</>}
               </p>
+              <p>
+                Guessing among four letters scores 25%. The released model’s {pct(a.accuracy.share)} is {f1(Math.abs(a.accuracy.share - 0.25) / a.accuracy.standard_error)} of its standard errors from that,
+                {Math.abs(a.accuracy.share - 0.25) <= 2 * a.accuracy.standard_error
+                  ? <> so on this test it cannot be told from a model that ignores the question.</>
+                  : <> so it does better than a model that ignores the question.</>}
+                {b && <> With the adapter the accuracy is {f1((b.accuracy.share - 0.25) / b.accuracy.standard_error)} standard errors {b.accuracy.share > 0.25 ? 'above' : 'below'} 25%.</>}
+                {b && Math.abs(a.accuracy.share - 0.25) <= 2 * a.accuracy.standard_error && b.accuracy.share - 0.25 > 2 * b.accuracy.standard_error && <> What the adapter does here is move the model from guessing to something better than guessing.</>}
+              </p>
               {c.pair && <Paired pair={c.pair} first="Released" second="With the adapter" />}
               {c.pair && (
                 <p>
                   {apart(c.pair.difference, c.pair.standard_error_as_a_pair)
                     ? <>On this test the adapter does change the outcome: the gain is larger than twice its standard error.</>
                     : <>On this test the gain is within twice its standard error of zero.</>}
-                  {' '}Here the two standard errors are nearly equal, because the two models disagree on {pct((c.pair.only_the_first_right + c.pair.only_the_second_right) / c.pair.questions, 0)} of
+                  {' '}Here the two standard errors are nearly equal, because exactly one of the two models is right on {pct((c.pair.only_the_first_right + c.pair.only_the_second_right) / c.pair.questions, 0)} of
                   the questions. If the right answers of the two were unrelated, both would be right
                   on about {n(Math.round((c.pair.both_right + c.pair.only_the_first_right) * (c.pair.both_right + c.pair.only_the_second_right) / c.pair.questions))} questions,
                   and they are on {n(c.pair.both_right)}. A model that answers mostly by its preference for a letter, and a copy of it with a different preference, behave on this test almost like two unrelated models.
+                </p>
+              )}
+              {b && c.pair && b.questions_where_the_top_two_scores_are_equal !== undefined && b.scored_again_in_32_bit && a.scored_again_in_32_bit && c.pair_scored_again_in_32_bit && (
+                <p>
+                  One caution about these counts. The README’s command stores the model’s numbers in 16 bits, and with four one-token candidates the
+                  two best scores come out exactly equal in {n(b.questions_where_the_top_two_scores_are_equal)} of the adapter’s questions
+                  and {n(a.questions_where_the_top_two_scores_are_equal ?? 0)} of the released model’s. The harness then takes whichever tied letter comes first.
+                  Scoring the harness’s own prompts again in 32 bits with <code>{RUN} letters</code> leaves {n(a.scored_again_in_32_bit.questions_where_the_top_two_scores_are_equal + b.scored_again_in_32_bit.questions_where_the_top_two_scores_are_equal)} ties,
+                  changes {n(b.scored_again_in_32_bit.questions_where_the_pick_differs_from_the_harness)} of the adapter’s picks and {n(a.scored_again_in_32_bit.questions_where_the_pick_differs_from_the_harness)} of the released model’s,
+                  and counts {n(a.scored_again_in_32_bit.accuracy.right)} and {n(b.scored_again_in_32_bit.accuracy.right)} right answers.
+                  The pair is then split {n(c.pair_scored_again_in_32_bit.only_the_first_right)} to {n(c.pair_scored_again_in_32_bit.only_the_second_right)}, a
+                  difference of {signedPoints(c.pair_scored_again_in_32_bit.difference)} points ± {points(c.pair_scored_again_in_32_bit.standard_error_as_a_pair)}.
+                  {apart(c.pair.difference, c.pair.standard_error_as_a_pair) === apart(c.pair_scored_again_in_32_bit.difference, c.pair_scored_again_in_32_bit.standard_error_as_a_pair)
+                    ? <> The conclusion does not depend on how the ties fall.</>
+                    : <> The conclusion changes with the number type, so this test cannot settle the question.</>}
                 </p>
               )}
             </>
@@ -627,10 +688,11 @@ export default function Serving() {
         <p>
           Compare this with the rule for separate
           tests, <Tex>{String.raw`\sqrt{p_1(1-p_1)/n + p_2(1-p_2)/n}`}</Tex>. The paired value depends
-          only on how many questions the two models disagree on. Two models that mostly agree, such
+          almost only on <Tex>{String.raw`b + c`}</Tex>, the number of questions that exactly one
+          of the two models gets right. Two models that are mostly right on the same questions, such
           as a model and a lightly tuned copy of it, have a small <Tex>{String.raw`b + c`}</Tex> and
           a paired standard error well below the rule’s. Two models whose right answers are
-          unrelated disagree often, and the two formulas give nearly the same value. The
+          unrelated have a large <Tex>{String.raw`b + c`}</Tex>, and the two formulas give nearly the same value. The
           experiments above print both.
         </p>
         <p>
@@ -648,9 +710,14 @@ export default function Serving() {
       <p>
         Now back to the table this part of the lesson started from. A percentage on a fixed test
         is a count of questions in disguise, and for a procedure with no sampling the count is the
-        thing to compare. Each cell below turns one of the README’s figures back into the number of
-        right answers it implies, next to what the harness counted on this machine for the same
-        model, with the README’s command as printed and with its template option left off.
+        thing to compare, with the caution of the last section: scores held in 16 bits can tie
+        exactly, and the order of the candidates then decides. The README’s two rows hold seven
+        figures each, and this lesson ran two of the seven tests. Each cell below turns one of
+        those four figures back into the number of right answers it implies, next to what the
+        harness counted on this machine, with the README’s command as printed and with its
+        template option left off. For the released model’s row the weights are the published
+        ones. For the adapter’s row they are the released adapter merged into those weights by
+        the repository’s converter on this machine{data?.history?.a_folder_is_published_under_the_adapter_row_s_name === false ? ', because the author publishes no folder under that row’s name' : ''}.
       </p>
       <Experiment<ServingResult>
         command={`${RUN} harness`}
@@ -663,6 +730,22 @@ export default function Serving() {
           const name = (c: Cell) => `${c.test === 'arc' ? 'ARC-Easy' : 'C-Eval'}, ${c.model === 'minimind-3' ? 'released' : 'with the adapter'}`;
           const off = (c: Cell, v?: number) => (v === undefined ? '' : v === c.readme_right ? `${n(v)}, the same` : `${n(v)}, ${v > c.readme_right! ? '+' : '−'}${Math.abs(v - c.readme_right!)}`);
           const exact = cells.filter(c => c.with_the_template === c.readme_right || c.without_the_template === c.readme_right);
+          const RUNS = [['with_the_template', 'with the option'], ['without_the_template', 'without the option']] as const;
+          // Runs whose count differs from the README's, but only by how exact ties at the top were broken.
+          const insideTies = cells.flatMap(c => RUNS.flatMap(([k, words]) => {
+            const t = c[`${k}_ties`], v = c[k];
+            return t && v !== undefined && v !== c.readme_right && t.right_if_every_tie_went_against_the_key <= c.readme_right! && c.readme_right! <= t.right_if_every_tie_went_to_the_key ? [{ c, t, v, words }] : [];
+          }));
+          const h = d.history, changes = h?.revisions.filter(r => r.weight_file_sha256 && r.weight_file_changed) ?? [];
+          const base = cells.filter(c => c.model === 'minimind-3' && c.first_weights_with_the_template !== undefined);
+          const FIRST_RUNS = [['first_weights_with_the_template', 'with the option'], ['first_weights_without_the_template', 'without the option']] as const;
+          const firstNotes = base.map(c => {
+            const runs = FIRST_RUNS.map(([k, words]) => ({ words, count: c[k] ?? NaN, ties: c[`${k}_ties`] }));
+            const nearest = [...runs].sort((x, y) => Math.abs(x.count - c.readme_right!) - Math.abs(y.count - c.readme_right!))[0];
+            return { c, hit: runs.find(r => r.count === c.readme_right), nearest };
+          });
+          const firstHits = firstNotes.filter(x => x.hit);
+          const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
           const gain = (test: Cell['test'], key: 'readme_right' | 'with_the_template' | 'without_the_template') => {
             const a = cells.find(c => c.test === test && c.model === 'minimind-3')?.[key], b = cells.find(c => c.test === test && c.model === 'minimind-3-exam')?.[key];
             return a === undefined || b === undefined ? null : b - a;
@@ -685,10 +768,58 @@ export default function Serving() {
               </div>
               <p>
                 {exact.length === 0
-                  ? <>None of the README’s four figures is reproduced to the question by either command.</>
-                  : <>{exact.length === cells.length ? 'All' : exact.length} of the README’s {cells.length} figures {exact.length === 1 ? 'is' : 'are'} reproduced to the question: {exact.map(name).join('; ')}.</>}
+                  ? <>None of the four README figures tested here is reproduced to the question by either command.</>
+                  : <>{exact.length === cells.length ? 'All' : exact.length} of the {cells.length} README figures tested here {exact.length === 1 ? 'is' : 'are'} reproduced to the question: {exact.map(name).join('; ')}.</>}
+                {insideTies.map(({ c, t, v, words }) => (
+                  <span key={name(c) + words}> In the {c.test === 'arc' ? 'ARC-Easy' : 'C-Eval'} run of the {c.model === 'minimind-3' ? 'released model' : 'model with the adapter'}, made {words}, the two best scores are exactly equal
+                    in {n(t.questions_where_the_top_two_scores_are_equal)} questions. The {n(v)} in the table takes the first of the tied candidates each time. Counted with every tie against the key the run
+                    has {n(t.right_if_every_tie_went_against_the_key)} right answers, and with every tie for it {n(t.right_if_every_tie_went_to_the_key)}. The
+                    README’s {n(c.readme_right!)} lies in between, so this cell agrees with the README as far as a 16-bit run can tell.</span>
+                ))}
                 {' '}The harness version used here is {d.harness_arc_easy?.version}. The README does not give the one behind its table, and this lesson has not tested whether another version counts differently.
               </p>
+              {h && changes.length > 1 && (
+                <>
+                  <p>
+                    The rows for the released model are the ones left over, and the history of the files gives one more thing to test.
+                    The README’s row for the released model entered the repository on {day(h.readme_rows['minimind-3'].date)}, and the row for the
+                    adapter on {day(h.readme_rows['minimind-3-exam'].date)}. The folder the author publishes
+                    as <code>{h.published_folder}</code> has held {changes.length === 2 ? 'two' : changes.length} weight files: one uploaded
+                    on {day(changes[0].date)} and its replacement on {day(changes[changes.length - 1].date)}{changes[changes.length - 1].date > h.readme_rows['minimind-3'].date && changes[changes.length - 1].date < h.readme_rows['minimind-3-exam'].date ? ', between the two rows' : ''}.
+                    {' '}{h.first_weights_against_today_s.tensors_equal_bit_for_bit === 0 ? 'None' : n(h.first_weights_against_today_s.tensors_equal_bit_for_bit)} of
+                    the {h.first_weights_against_today_s.tensors} tensors {h.first_weights_against_today_s.tensors_equal_bit_for_bit === 1 ? 'is' : 'are'} the same in the two files{h.first_weights_against_today_s.other_files_with_the_same_text === h.first_weights_against_today_s.other_files ? ', while the tokenizer, the template and the configuration did not change' : ''}.
+                    The command <code>{RUN} history</code> reads both histories and fetches the first weight file. The harness can then be run on it.
+                  </p>
+                  {base.length > 0 && (
+                    <>
+                      <div className="table-wrap">
+                        <table className="data data--long data--heads">
+                          <thead><tr><th>Released model’s row</th><th>Right answers the README implies</th><th>First weight file, with the option</th><th>First weight file, without it</th><th>Today’s weight file, with the option</th></tr></thead>
+                          <tbody>
+                            {base.map(c => (
+                              <tr key={c.test}><td>{c.test === 'arc' ? 'ARC-Easy' : 'C-Eval'}</td><td>{n(c.readme_right!)}</td><td>{off(c, c.first_weights_with_the_template)}</td><td>{off(c, c.first_weights_without_the_template)}</td><td>{off(c, c.with_the_template)}</td></tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <p>
+                        {firstNotes.map(({ c, hit, nearest }) => (
+                          <span key={c.test}>
+                            {hit
+                              ? <>On {c.test === 'arc' ? 'ARC-Easy' : 'C-Eval'}, the first weight file run {hit.words} gives the README’s count to the question, {n(c.readme_right!)}. </>
+                              : <>On {c.test === 'arc' ? 'ARC-Easy' : 'C-Eval'}, the nearer of its two runs, the one {nearest.words}, gives {n(nearest.count)} against the README’s {n(c.readme_right!)}{nearest.ties ? <>, and its ties allow only {n(nearest.ties.right_if_every_tie_went_against_the_key)} to {n(nearest.ties.right_if_every_tie_went_to_the_key)}</> : null}. </>}
+                          </span>
+                        ))}
+                        {firstHits.length === firstNotes.length
+                          ? <>The released model’s row was measured on a weight file that is no longer the published one.</>
+                          : firstHits.length > 0
+                            ? <>An exact match on {firstHits.length === 1 ? 'one test' : `${firstHits.length} tests`} of {firstNotes.length === 2 ? 'two' : firstNotes.length} is a hint and not an explanation. It fits a row measured on the first weight file{new Set(firstHits.map(x => x.hit!.words)).size === 1 ? `, ${firstHits[0].hit!.words}` : ''}, but the other figure does not follow from that setup on this machine, and the counts in this table lie close enough together for one of them to land on a README figure by chance.</>
+                            : <>The first weight file does not give the README’s counts either. The released model’s row stays unexplained.</>}
+                      </p>
+                    </>
+                  )}
+                </>
+              )}
               <div className="table-wrap">
                 <table className="data data--long data--heads">
                   <thead><tr><th>Questions the adapter gains</th><th>By the README’s two rows</th><th>Counted here, both runs with the option</th><th>Counted here, both runs without it</th></tr></thead>
@@ -819,7 +950,7 @@ export default function Serving() {
           { at: 'stream: bool = True', text: 'Streaming is the default here. In the API this server imitates, it is off unless asked for.' },
           { at: 'self.queue.put(text)', text: 'The library’s streamer receives token ids from the generation loop and decodes them. It holds text back until it forms whole words or characters, then calls this method. This subclass puts each piece on a queue instead of printing it.' },
           { at: 'Thread(target=_generate).start()', text: 'Generation runs in its own thread so that the function can hand pieces to the client while the model is still working. Nothing keeps a handle to the thread, and nothing can stop it.' },
-          { at: '(f"data: {chunk}\\n\\n" for chunk in generate_stream_response(', text: 'The wire format of a stream: each piece is one line that starts with “data: ”, followed by an empty line. This is the browser standard called server-sent events, declared by the content type two lines below.' },
+          { at: '(f"data: {chunk}\\n\\n" for chunk in generate_stream_response(', text: 'The wire format of a stream: each piece is one line that starts with “data: ”, followed by an empty line. This is the browser standard called server-sent events, declared by the media type at the end of the same call.' },
           { at: 'uvicorn.run(app, host="0.0.0.0", port=8998)', text: 'The address 0.0.0.0 means every network interface of the machine. The server has no key and no login, so as written it answers anyone who can reach port 8998.' },
         ]}
       />
@@ -870,7 +1001,7 @@ export default function Serving() {
                 after {st.seconds_to_the_first_event.toFixed(2)} s in place of {one.seconds.toFixed(2)} s for the whole reply.
                 {cut && one.finish_reason === 'stop' && <> The reply was cut by the cap of {one.token_cap} tokens in the middle of a sentence, and the server still reports the finish reason “stop”. The code has two reasons, “stop” and “tool_calls”, and no way to say that a reply ran out of room.</>}
                 {' '}The server sends less than the API it imitates: {st.keys_of_an_event.length === 1 ? 'an event carries only its piece of text, with no id' : 'an event carries few fields'}, there is no closing line and no token count.
-                {lib.in_one_piece.worked && lib.as_a_stream.worked && <> The client library tolerates all of that, which is why this small file is enough for most programs.</>}
+                {lib.in_one_piece.worked && lib.as_a_stream.worked && <> The client library tolerates all of that, which is why this small file is enough for the client library tested here.</>}
               </p>
             </>
           );
@@ -1026,7 +1157,7 @@ export default function Serving() {
                 The request class checks types and the sign of the temperature, and the web framework turns a failed check into
                 status 422. Nothing checks the messages themselves.
                 {r.a_message_without_content.status === 200 && <> A message with no content is rendered as an empty turn and answered.</>}
-                {r.no_messages_in_one_piece.status >= 500 && r.no_messages_as_a_stream.status === 200 && <> An empty list makes the chat template fail. In one piece that becomes status {r.no_messages_in_one_piece.status}. As a stream the status is 200, because the headers were sent before the template ran, and the error arrives as the stream’s only event.</>}
+                {r.no_messages_in_one_piece.status >= 500 && r.no_messages_as_a_stream.status === 200 && <> An empty list makes the library fail when it looks for the first message, before the template is rendered. In one piece that becomes status {r.no_messages_in_one_piece.status}. As a stream the status is 200, because the headers were sent before that code ran, and the error arrives as the stream’s only event.</>}
               </p>
               <div className="table-wrap">
                 <table className="data data--long">
@@ -1085,9 +1216,10 @@ export default function Serving() {
       </Check>
       <Check question="Two models score 35.4% and 36.0% on the same 2,376 questions. What do you need to know before saying the second is better?">
         <p>
-          How the questions on which they disagree are split. A difference of 0.6 points is 14
-          questions. If the models disagree on 30 questions, split 8 to 22, that is strong
-          evidence. If they disagree on 600, split 293 to 307, it is what two equally good models
+          How the questions that only one of them gets right are split. A difference of 0.6 points
+          is 14 questions. If there are 22 such questions, split 4 to 18, that is strong evidence:
+          a fair coin gives a split that uneven about 4 times in 1,000. If there are 600, split
+          293 to 307, it is what two equally good models
           produce. The two accuracies alone cannot tell these cases apart, and neither can the
           rule of multiplying a single model’s standard error by the square root of two.
         </p>
@@ -1105,8 +1237,9 @@ export default function Serving() {
         <p>
           That every parameter of MiniMind has the name and shape the Qwen3 class expects, with
           none missing and none left over. The architecture this course built layer by layer is
-          the architecture of a published model family at a smaller size, which is why any
-          program that can run that family can run this model.
+          the architecture of a published model family at a smaller size, which is why the
+          transformers library, and the benchmark harness built on it, can run this model
+          with no code from this repository.
         </p>
       </Check>
       <Check question="A streamed reply is cut off by the client after its first event. Why does the server keep computing?">
