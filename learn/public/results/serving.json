@@ -749,7 +749,9 @@
    "readme_percent": 28.49,
    "questions": 2376,
    "with_the_template": 843,
+   "with_the_template_per_character": 823,
    "without_the_template": 689,
+   "without_the_template_per_character": 673,
    "readme_right": 677,
    "readme_percent_from_that_count": 28.493265993265993
   },
@@ -759,7 +761,9 @@
    "readme_percent": 35.61,
    "questions": 2376,
    "with_the_template": 846,
+   "with_the_template_per_character": 867,
    "without_the_template": 680,
+   "without_the_template_per_character": 647,
    "readme_right": 846,
    "readme_percent_from_that_count": 35.60606060606061
   },
@@ -769,7 +773,9 @@
    "readme_percent": 24.89,
    "questions": 1346,
    "with_the_template": 348,
+   "with_the_template_per_character": 348,
    "without_the_template": 327,
+   "without_the_template_per_character": 327,
    "readme_right": 335,
    "readme_percent_from_that_count": 24.88855869242199
   },
@@ -779,7 +785,9 @@
    "readme_percent": 30.98,
    "questions": 1346,
    "with_the_template": 413,
+   "with_the_template_per_character": 413,
    "without_the_template": 331,
+   "without_the_template_per_character": 331,
    "readme_right": 417,
    "readme_percent_from_that_count": 30.98068350668648
   }

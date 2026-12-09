@@ -30,6 +30,7 @@ interface Ceval {
 interface Cell {
   test: 'arc' | 'ceval'; model: 'minimind-3' | 'minimind-3-exam'; readme_percent: number; questions?: number; readme_right?: number;
   with_the_template?: number; without_the_template?: number;
+  with_the_template_per_character?: number; without_the_template_per_character?: number;
 }
 interface Thinking {
   token_cap: number; new_tokens: number;
@@ -183,7 +184,7 @@ export default function Serving() {
           { from: 'generated_ids = model.generate(', lines: 6 },
         ]}
         notes={[
-          { at: 'return model.half().eval().to(args.device), tokenizer', text: 'The weights are cast to 16-bit values whatever the device is. On a graphics card that halves the memory. On a processor it changes the arithmetic and nothing else; the section on the server measures what it does to the speed.' },
+          { at: 'return model.half().eval().to(args.device), tokenizer', text: 'The weights are cast to 16-bit values whatever the device is, which halves the memory they take. The section on the server measures what the cast does to the speed on a processor.' },
           { at: 'setup_seed(random.randint(0, 31415926))', text: 'A new seed for every prompt, drawn from Python’s own generator, which the script never seeds. Two launches of the script do not print the same replies, and nothing records the seed that produced a reply.' },
           { at: "if 'pretrain' in args.weight:", text: 'A pretrained model has never seen the chat template, so it gets the bare prompt after the start token and continues it as a document. Every other weight file gets the prompt wrapped as a user turn.' },
           { at: 'top_p=args.top_p, temperature=args.temperature, repetition_penalty=1', text: 'Sampling, with the temperature and nucleus threshold from the command line. Lesson 6 took this call apart. The cap on new tokens defaults to 8,192, so a reply normally ends when the model writes its end token.' },
@@ -667,12 +668,9 @@ export default function Serving() {
             return a === undefined || b === undefined ? null : b - a;
           };
           const show = (v: number | null) => (v === null ? 'not run' : `${v < 0 ? '−' : '+'}${Math.abs(v)}`);
-          const both = cells.filter(c => c.with_the_template !== undefined && c.without_the_template !== undefined);
-          const nearer = (c: Cell) => {
-            const on = Math.abs(c.with_the_template! - c.readme_right!), offBy = Math.abs(c.without_the_template! - c.readme_right!);
-            return on === offBy ? null : on < offBy ? { option: 'with' as const, by: on } : { option: 'without' as const, by: offBy };
-          };
-          const nearerList = (option: 'with' | 'without') => both.filter(c => nearer(c)?.option === option).map(c => `${name(c)} (${nearer(c)!.by === 0 ? 'to the question' : `${nearer(c)!.by} off`})`);
+          const arc = cells.filter(c => c.test === 'arc' && c.with_the_template_per_character !== undefined && c.without_the_template_per_character !== undefined);
+          const perCharacterHits = cells.filter(c => c.test === 'arc' && (c.with_the_template_per_character === c.readme_right || c.without_the_template_per_character === c.readme_right));
+          const lettersAgree = cells.filter(c => c.test === 'ceval').every(c => c.with_the_template_per_character === c.with_the_template && c.without_the_template_per_character === c.without_the_template);
           return (
             <>
               <div className="table-wrap">
@@ -701,10 +699,13 @@ export default function Serving() {
                   </tbody>
                 </table>
               </div>
-              {both.length === cells.length && (
+              {arc.length === 2 && (
                 <p>
-                  {nearerList('with').length > 0 && <>Nearer to the count with the option: {nearerList('with').join('; ')}. </>}
-                  {nearerList('without').length > 0 && <>Nearer to the count without it: {nearerList('without').join('; ')}.</>}
+                  The harness prints a second figure for every run: the accuracy when each candidate’s sum is divided by its
+                  length in characters, the rule of the section on length. On ARC-Easy that rule
+                  counts {arc.map(c => `${n(c.with_the_template_per_character!)} with the option and ${n(c.without_the_template_per_character!)} without it for the ${c.model === 'minimind-3' ? 'released model' : 'model with the adapter'}`).join(', and ')}.
+                  {' '}{perCharacterHits.length === 0 ? 'None of those equals a figure of the README either.' : `Of those, ${perCharacterHits.map(name).join(' and ')} ${perCharacterHits.length === 1 ? 'equals its' : 'equal their'} README figure.`}
+                  {lettersAgree && <> On C-Eval the candidates are single letters, and the two rules count the same.</>}
                 </p>
               )}
               <p>
@@ -1044,7 +1045,7 @@ export default function Serving() {
                 {Math.abs(speed['16_bit'] - speed['32_bit']) < 0.15 * speed['32_bit']
                   ? <> For generating one token at a time the two are close as well.</>
                   : <> Generation runs at {f1(speed['16_bit'])} tokens a second in 16 bits and {f1(speed['32_bit'])} in 32.</>}
-                {' '}On a processor the cast is there because the scripts make it everywhere, and the timings above are all it changes besides the rounding.
+                {' '}The cast halves the memory the weights take on a processor as it does on a graphics card. What it does to the time is in the table.
               </p>
             </>
           );

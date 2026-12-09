@@ -795,6 +795,8 @@ def measure():
                 records = [r for rows in harness[1].values() for r in rows]
                 cell["questions"] = len(records)
                 cell[label] = round(sum(r["acc"] for r in records))
+                # the harness's second metric: each candidate's sum divided by its length in characters
+                cell[label + "_per_character"] = round(sum(r["acc_norm"] for r in records))
             if "questions" in cell:
                 cell["readme_right"] = round(cell["readme_percent"] / 100 * cell["questions"])
                 cell["readme_percent_from_that_count"] = 100 * cell["readme_right"] / cell["questions"]
