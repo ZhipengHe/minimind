@@ -555,7 +555,7 @@ export default function Serving() {
         Write <Tex>{String.raw`b`}</Tex> for the number of questions only the first model gets right
         and <Tex>{String.raw`c`}</Tex> for the number only the second does. The difference in
         accuracy is <Tex>{String.raw`(c - b)/n`}</Tex>. If the two models were equally good, each
-        of the <Tex>{String.raw`b + c`}</Tex> disagreements would be a fair coin, and the test asks
+        of the <Tex>{String.raw`b + c`}</Tex> questions that only one of them gets right would be a fair coin, and the test asks
         how often fair coins split as unevenly as these did. This is McNemar’s test for two
         proportions measured on the same subjects<Cite id="mcnemar1947" />, and it is the test
         recommended for comparing two classifiers on one test set<Cite id="dietterich1998" />.
@@ -722,7 +722,7 @@ export default function Serving() {
       <Experiment<ServingResult>
         command={`${RUN} harness`}
         result="serving.json"
-        what={<>Eight runs of the harness: two tests, the released chat model and the model with the exam adapter merged in, each with and without <code>--apply_chat_template</code>. The command prints the eight lines to run.</>}
+        what={<>Twelve runs of the harness on two tests: the released chat model, the model with the exam adapter merged in, and the first weight file the author published, each with and without <code>--apply_chat_template</code>. The command prints the twelve lines to run. Run <code>{RUN} history</code> before them, because it fetches the first weight file.</>}
       >
         {d => {
           const cells = (d.readme_cells ?? []).filter(c => c.questions !== undefined && c.readme_right !== undefined);

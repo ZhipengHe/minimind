@@ -3,10 +3,10 @@
 Run from the repository root. Every part runs on the CPU.
 
     uv run --python .venv python learn/lab/serving.py convert   # the transformers layout, and the merged adapter
+    uv run --python .venv python learn/lab/serving.py history   # when the README's rows and the published weights changed; fetches the first weight file
     uv run --python .venv python learn/lab/serving.py harness   # print the benchmark commands to run
     uv run --python .venv python learn/lab/serving.py score     # score ARC-Easy with this file's own scorer
     uv run --python .venv python learn/lab/serving.py letters   # score the harness's C-Eval prompts again in 32-bit
-    uv run --python .venv python learn/lab/serving.py history   # when the README's rows and the published weights changed
     uv run --python .venv python learn/lab/serving.py sample    # the eight prompts of eval_llm.py, four seeds each
     uv run --python .venv python learn/lab/serving.py serve     # start the server on this machine only and call it
     uv run --python .venv python learn/lab/serving.py           # put the parts together
@@ -221,7 +221,8 @@ def harness_command(run, folder, task, template):
 
 
 def harness():
-    print("Set CUDA_VISIBLE_DEVICES=-1 and PYTHONUTF8=1 first; the second one keeps the final table from failing on Windows.\n")
+    print("Set CUDA_VISIBLE_DEVICES=-1 and PYTHONUTF8=1 first; the second one keeps the final table from failing on Windows.")
+    print("The four runs on the first weight file need the folder that the history step fetches.\n")
     for run in HARNESS_RUNS:
         print(harness_command(*run), "\n")
 
