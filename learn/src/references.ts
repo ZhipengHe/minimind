@@ -46,6 +46,17 @@ const REGISTRY = {
   michel2019: { authors: 'Paul Michel, Omer Levy and Graham Neubig', year: 2019, title: 'Are Sixteen Heads Really Better than One?', venue: 'NeurIPS 2019', url: 'https://arxiv.org/abs/1905.10650' },
   jain2019: { authors: 'Sarthak Jain and Byron C. Wallace', year: 2019, title: 'Attention is not Explanation', venue: 'NAACL-HLT 2019', url: 'https://doi.org/10.18653/v1/n19-1357' },
 
+  // the feed-forward layer and mixtures of experts
+  dauphin2017: { authors: 'Yann N. Dauphin, Angela Fan, Michael Auli and David Grangier', year: 2017, title: 'Language Modeling with Gated Convolutional Networks', venue: 'ICML 2017', url: 'https://arxiv.org/abs/1612.08083' },
+  elfwing2018: { authors: 'Stefan Elfwing, Eiji Uchibe and Kenji Doya', year: 2018, title: 'Sigmoid-Weighted Linear Units for Neural Network Function Approximation in Reinforcement Learning', venue: 'Neural Networks 107, 3–11', url: 'https://doi.org/10.1016/j.neunet.2017.12.012' },
+  ramachandran2017: { authors: 'Prajit Ramachandran, Barret Zoph and Quoc V. Le', year: 2017, title: 'Searching for Activation Functions', venue: 'arXiv preprint 1710.05941', url: 'https://arxiv.org/abs/1710.05941' },
+  shazeer2020: { authors: 'Noam Shazeer', year: 2020, title: 'GLU Variants Improve Transformer', venue: 'arXiv preprint 2002.05202', url: 'https://arxiv.org/abs/2002.05202' },
+  geva2021: { authors: 'Mor Geva, Roei Schuster, Jonathan Berant and Omer Levy', year: 2021, title: 'Transformer Feed-Forward Layers Are Key-Value Memories', venue: 'EMNLP 2021', url: 'https://doi.org/10.18653/v1/2021.emnlp-main.446' },
+  jacobs1991: { authors: 'Robert A. Jacobs, Michael I. Jordan, Steven J. Nowlan and Geoffrey E. Hinton', year: 1991, title: 'Adaptive Mixtures of Local Experts', venue: 'Neural Computation 3(1), 79–87', url: 'https://doi.org/10.1162/neco.1991.3.1.79' },
+  shazeer2017: { authors: 'Noam Shazeer, Azalia Mirhoseini, Krzysztof Maziarz, Andy Davis, Quoc Le, Geoffrey Hinton and Jeff Dean', year: 2017, title: 'Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer', venue: 'ICLR 2017', url: 'https://arxiv.org/abs/1701.06538' },
+  fedus2022: { authors: 'William Fedus, Barret Zoph and Noam Shazeer', year: 2022, title: 'Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity', venue: 'Journal of Machine Learning Research 23(120), 1–39', url: 'https://arxiv.org/abs/2101.03961' },
+  bengio2013: { authors: 'Yoshua Bengio, Nicholas Léonard and Aaron Courville', year: 2013, title: 'Estimating or Propagating Gradients Through Stochastic Neurons for Conditional Computation', venue: 'arXiv preprint 1308.3432', url: 'https://arxiv.org/abs/1308.3432' },
+
   // training on sequences
   williams1989: { authors: 'Ronald J. Williams and David Zipser', year: 1989, title: 'A Learning Algorithm for Continually Running Fully Recurrent Neural Networks', venue: 'Neural Computation 1(2), 270–280', url: 'https://doi.org/10.1162/neco.1989.1.2.270' },
   bengio2015: { authors: 'Samy Bengio, Oriol Vinyals, Navdeep Jaitly and Noam Shazeer', year: 2015, title: 'Scheduled Sampling for Sequence Prediction with Recurrent Neural Networks', venue: 'NeurIPS 2015', url: 'https://arxiv.org/abs/1506.03099' },

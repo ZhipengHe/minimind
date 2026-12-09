@@ -1,0 +1,60 @@
+/* Lesson 5: the gated unit, the unit explorer and the routing figures */
+.actv { display: block; inline-size: 100%; block-size: 200px; border-bottom: 1px solid var(--rule); }
+.actv__axis { stroke: var(--rule); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.actv__line { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.actv__line--relu { stroke: var(--soft); stroke-dasharray: 5 4; }
+.actv__line--gelu { stroke: var(--hot); }
+.actv__line--silu { stroke: var(--blue); stroke-width: 2.5; }
+.actv__at { stroke: rgb(255 255 255 / 0.55); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.actv__key { display: flex; flex-wrap: wrap; gap: 6px 20px; min-block-size: 0; font-variant-numeric: tabular-nums; }
+.actv__swatch { display: inline-block; inline-size: 14px; block-size: 3px; margin-inline-end: 7px; border-radius: 2px; vertical-align: middle; }
+.actv__swatch--relu { background: var(--soft); }
+.actv__swatch--gelu { background: var(--hot); }
+.actv__swatch--silu { background: var(--blue); }
+.unit__sum { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 16px; margin-top: 20px; font-size: 13px; color: var(--soft); }
+.unit__sum span { display: grid; gap: 4px; }
+.unit__sum b { font: 500 22px/1 var(--font-mono); color: var(--paper); font-variant-numeric: tabular-nums; }
+.unit__sum i { font: 400 20px/1.1 var(--font-mono); font-style: normal; color: var(--soft); }
+
+.unit__picks { display: flex; flex-wrap: wrap; gap: 10px 22px; padding-block-end: 4px; }
+.unit__body { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 28px; align-items: start; border-bottom: 1px solid var(--rule); }
+.lab ol.unit__raised, .lab ol.unit__fires { list-style: none; margin: 0; padding: 0; }
+.lab .unit__raised li { margin: 0; display: grid; grid-template-columns: 5.5em minmax(0, 1fr) 3.5rem; align-items: center; gap: 10px; padding: 5px 0; }
+.unit__piece { font: 500 14px/1.2 var(--font-mono); color: var(--paper); white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.unit__gloss { font-size: 12.5px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unit__bar i { display: block; block-size: 8px; min-inline-size: 4px; border-radius: 4px; background: var(--blue); }
+.lab .unit__fires li { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.unit__context { min-inline-size: 0; font: 400 14px/1.5 var(--font-mono); overflow-wrap: anywhere; }
+.unit__before { color: var(--soft); }
+.unit__context mark { margin-inline-start: 2px; padding: 2px 6px; border-radius: 4px; background: var(--hot); color: var(--stage); font-weight: 500; white-space: pre; }
+.unit__next { padding: 2px 8px; border-radius: 4px; font: 500 13.5px/1.5 var(--font-mono); color: var(--soft); box-shadow: inset 0 0 0 1px var(--rule); white-space: nowrap; }
+.unit__next--hit { background: var(--blue); color: #fff; box-shadow: none; }
+.unit__legend { min-block-size: 0; }
+.unit__swatch { display: inline-block; inline-size: 12px; block-size: 8px; margin-inline-end: 7px; border-radius: 4px; background: var(--blue); vertical-align: middle; }
+
+/* four experts, told apart by colour and always by number as well */
+.route--e1 { --expert: #3d8bd9; --ink: #fff; }
+.route--e2 { --expert: #c08a1e; --ink: #1a222c; }
+.route--e3 { --expert: #2f9e8f; --ink: #1a222c; }
+.route--e4 { --expert: #a3578f; --ink: #fff; }
+.route__key { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 13px; color: var(--soft); }
+.route__swatch { display: inline-block; inline-size: 12px; block-size: 12px; margin-inline-end: 6px; border-radius: 3px; background: var(--expert); vertical-align: -1px; }
+.lab ol.route__strip { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 4px; margin: 0; padding: 0; }
+.lab .route__tok { margin: 0; display: grid; justify-items: center; gap: 4px; }
+.route__piece { display: grid; place-items: center; min-inline-size: 32px; block-size: 34px; padding: 0 7px; border-radius: 6px; background: var(--expert); color: var(--ink); font: 500 14px/1 var(--font-mono); white-space: pre; transition: background-color 0.25s; }
+.route__n { font: 400 11.5px/1.2 var(--font-mono); color: var(--soft); }
+.route__grid { display: block; inline-size: 100%; block-size: 132px; overflow: visible; }
+.route__grid rect { fill: var(--expert); cursor: pointer; }
+.route__grid .route__row { fill: none; stroke: var(--paper); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
+
+.loadbar { display: flex; inline-size: 100%; min-inline-size: 13rem; block-size: 22px; border-radius: 4px; overflow: hidden; }
+.loadbar i { flex: 0 0 calc(var(--share) * 100%); display: grid; place-items: center; background: var(--expert); color: var(--ink); font: 500 11.5px/1 var(--font-text); font-style: normal; font-variant-numeric: tabular-nums; }
+.favourites td:last-child { white-space: normal; text-align: left; }
+.favourites .tokchip { display: inline-block; margin: 2px 6px 2px 0; padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; font: 400 13px/1.5 var(--font-mono); white-space: pre; }
+.favourites .tokchip small { margin-inline-start: 5px; font: 400 12px/1 var(--font-text); color: var(--muted); }
+.expert-dot { display: inline-block; inline-size: 10px; block-size: 10px; margin-inline-end: 7px; border-radius: 2px; background: var(--expert); }
+
+@media (max-width: 899px) {
+  .unit__body { grid-template-columns: minmax(0, 1fr); }
+}
+.unit__picks .lab__choice { min-inline-size: 0; }

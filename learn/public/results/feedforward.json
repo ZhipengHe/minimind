@@ -1,0 +1,4133 @@
+{
+ "shape": {
+  "hidden_size": 768,
+  "intermediate_size": 2432,
+  "activation": "silu",
+  "width_rule_value": 2432,
+  "has_bias": false,
+  "parameters": 5603328,
+  "classic_width": 3072,
+  "classic_parameters": 4718592,
+  "matched_width": 2048,
+  "matched_parameters": 4718592,
+  "model_parameters": 63912192,
+  "layers": 8
+ },
+ "dense": {
+  "texts": 256,
+  "tokens_each": 128,
+  "positions": 32256,
+  "recomputation_max_error": 0.0,
+  "gate": [
+   {
+    "layer": 1,
+    "gate_below_zero": 0.5314377918839455,
+    "gate_activation_mean": 0.06366182211786509,
+    "negative_share": 0.5025351198892745,
+    "top_tenth_share": 0.7546260697501046,
+    "hidden_rms": 0.20885300295086204,
+    "gate_up_correlation": 0.10492459395022573
+   },
+   {
+    "layer": 2,
+    "gate_below_zero": 0.4987480863928795,
+    "gate_activation_mean": 0.0982368253171444,
+    "negative_share": 0.5003295853024438,
+    "top_tenth_share": 0.7507824897766113,
+    "hidden_rms": 0.23740374397200706,
+    "gate_up_correlation": 0.08928617253329182
+   },
+   {
+    "layer": 3,
+    "gate_below_zero": 0.4383811093866825,
+    "gate_activation_mean": 0.16578900814056396,
+    "negative_share": 0.49468331109909786,
+    "top_tenth_share": 0.765493703266931,
+    "hidden_rms": 0.29939700810285547,
+    "gate_up_correlation": 0.10649787467159648
+   },
+   {
+    "layer": 4,
+    "gate_below_zero": 0.38324425369501114,
+    "gate_activation_mean": 0.22945430502295494,
+    "negative_share": 0.4969239424145411,
+    "top_tenth_share": 0.7641170138404483,
+    "hidden_rms": 0.35038472886158867,
+    "gate_up_correlation": 0.11397854063401787
+   },
+   {
+    "layer": 5,
+    "gate_below_zero": 0.34617389366030693,
+    "gate_activation_mean": 0.31257134675979614,
+    "negative_share": 0.49517472206600127,
+    "top_tenth_share": 0.7796804261586022,
+    "hidden_rms": 0.47768252895368535,
+    "gate_up_correlation": 0.10723565445419263
+   },
+   {
+    "layer": 6,
+    "gate_below_zero": 0.3040473945438862,
+    "gate_activation_mean": 0.4018116220831871,
+    "negative_share": 0.5029078930143326,
+    "top_tenth_share": 0.7767859186444964,
+    "hidden_rms": 0.5903473655659026,
+    "gate_up_correlation": 0.10267788357082253
+   },
+   {
+    "layer": 7,
+    "gate_below_zero": 0.25864579528570175,
+    "gate_activation_mean": 0.5584656447172165,
+    "negative_share": 0.5036495829385425,
+    "top_tenth_share": 0.764357052152119,
+    "hidden_rms": 0.8523255044678347,
+    "gate_up_correlation": 0.1091363776208827
+   },
+   {
+    "layer": 8,
+    "gate_below_zero": 0.18363319151103497,
+    "gate_activation_mean": 0.9345828145742416,
+    "negative_share": 0.5028803764827667,
+    "top_tenth_share": 0.7152465411594936,
+    "hidden_rms": 1.51680928592875,
+    "gate_up_correlation": 0.11804121161912169
+   }
+  ],
+  "memory": {
+   "strongest_positions_per_unit": 5,
+   "promoted_tokens_per_unit": 10,
+   "shuffles": 10,
+   "layers": [
+    {
+     "layer": 1,
+     "next_is_top_promoted": 0.0004934210446663201,
+     "next_in_promoted": 0.004358552861958742,
+     "shuffled_next_is_top_promoted": 0.0001480263192206621,
+     "shuffled_next_in_promoted": 0.002195723680779338
+    },
+    {
+     "layer": 2,
+     "next_is_top_promoted": 0.0005756578757427633,
+     "next_in_promoted": 0.004851973615586758,
+     "shuffled_next_is_top_promoted": 0.00029605263262055814,
+     "shuffled_next_in_promoted": 0.0026891447603702547
+    },
+    {
+     "layer": 3,
+     "next_is_top_promoted": 0.0004934210446663201,
+     "next_in_promoted": 0.005592105444520712,
+     "shuffled_next_is_top_promoted": 0.00037006579659646375,
+     "shuffled_next_in_promoted": 0.00291940791066736
+    },
+    {
+     "layer": 4,
+     "next_is_top_promoted": 0.0003289473825134337,
+     "next_in_promoted": 0.006661184132099152,
+     "shuffled_next_is_top_promoted": 0.00036184210475767033,
+     "shuffled_next_in_promoted": 0.0025822368101216854
+    },
+    {
+     "layer": 5,
+     "next_is_top_promoted": 0.0015625000232830644,
+     "next_in_promoted": 0.008717105723917484,
+     "shuffled_next_is_top_promoted": 0.0003782894695177674,
+     "shuffled_next_in_promoted": 0.0027220394695177674
+    },
+    {
+     "layer": 6,
+     "next_is_top_promoted": 0.0015625000232830644,
+     "next_in_promoted": 0.01406249962747097,
+     "shuffled_next_is_top_promoted": 0.0003536184231052175,
+     "shuffled_next_in_promoted": 0.002746710495557636
+    },
+    {
+     "layer": 7,
+     "next_is_top_promoted": 0.004605263005942106,
+     "next_in_promoted": 0.019325658679008484,
+     "shuffled_next_is_top_promoted": 0.00030427632009377703,
+     "shuffled_next_in_promoted": 0.002878289483487606
+    },
+    {
+     "layer": 8,
+     "next_is_top_promoted": 0.008223684504628181,
+     "next_in_promoted": 0.030427630990743637,
+     "shuffled_next_is_top_promoted": 0.0003865131613565609,
+     "shuffled_next_in_promoted": 0.002582236845046282
+    }
+   ]
+  },
+  "units": {
+   "layer": 8,
+   "best_considered": 50,
+   "best_promoting_a_partial_character": 18,
+   "list": [
+    {
+     "unit": 1620,
+     "chosen": "fits best",
+     "hits": 5,
+     "promotes": [
+      {
+       "piece": "多",
+       "score": 0.3226882219314575
+      },
+      {
+       "piece": "少",
+       "score": 0.19728638231754303
+      },
+      {
+       "piece": "高的",
+       "score": 0.1647091507911682
+      },
+      {
+       "piece": "高",
+       "score": 0.1625773310661316
+      },
+      {
+       "piece": "慢",
+       "score": 0.13953109085559845
+      },
+      {
+       "piece": "低",
+       "score": 0.13806578516960144
+      },
+      {
+       "piece": "大",
+       "score": 0.13214299082756042
+      },
+      {
+       "piece": "长时间",
+       "score": 0.1310863196849823
+      },
+      {
+       "piece": "�",
+       "score": 0.1286638230085373
+      },
+      {
+       "piece": "短",
+       "score": 0.12829826772212982
+      }
+     ],
+     "strongest": [
+      {
+       "activation": 17.233034133911133,
+       "before": [
+        "，",
+        "2",
+        "代表",
+        "每个人",
+        "的",
+        "年龄",
+        "比",
+        "前",
+        "一个"
+       ],
+       "at": "人",
+       "next": "大"
+      },
+      {
+       "activation": 16.734731674194336,
+       "before": [
+        "存在",
+        "可能的",
+        "因",
+        "果",
+        "关系",
+        "，",
+        "即",
+        "雨",
+        "下"
+       ],
+       "at": "太",
+       "next": "大"
+      },
+      {
+       "activation": 16.452028274536133,
+       "before": [
+        "因此",
+        "，",
+        "答",
+        "话",
+        "者",
+        "可能",
+        "因为",
+        "雨",
+        "下"
+       ],
+       "at": "太",
+       "next": "大"
+      },
+      {
+       "activation": 16.36762046813965,
+       "before": [
+        "岁",
+        "，",
+        "每个人",
+        "的",
+        "年龄",
+        "都",
+        "比",
+        "前",
+        "一个"
+       ],
+       "at": "人",
+       "next": "大"
+      },
+      {
+       "activation": 16.016803741455078,
+       "before": [
+        "，",
+        "明",
+        "天",
+        "本",
+        "市",
+        "天气",
+        "以",
+        "�",
+        "�"
+       ],
+       "at": "转",
+       "next": "多"
+      }
+     ]
+    },
+    {
+     "unit": 579,
+     "chosen": "fits best",
+     "hits": 5,
+     "promotes": [
+      {
+       "piece": " l",
+       "score": 0.13125565648078918
+      },
+      {
+       "piece": " ",
+       "score": 0.12989607453346252
+      },
+      {
+       "piece": " pe",
+       "score": 0.12765850126743317
+      },
+      {
+       "piece": " gentle",
+       "score": 0.12521176040172577
+      },
+      {
+       "piece": " h",
+       "score": 0.12462113797664642
+      },
+      {
+       "piece": " heart",
+       "score": 0.12369920313358307
+      },
+      {
+       "piece": " e",
+       "score": 0.12255068868398666
+      },
+      {
+       "piece": " serv",
+       "score": 0.11987946927547455
+      },
+      {
+       "piece": " k",
+       "score": 0.11972100287675858
+      },
+      {
+       "piece": " best",
+       "score": 0.11923962831497192
+      }
+     ],
+     "strongest": [
+      {
+       "activation": 12.581611633300781,
+       "before": [
+        " ",
+        "东",
+        "汉",
+        "时期",
+        " |",
+        "|",
+        " ",
+        "火",
+        "药"
+       ],
+       "at": " |",
+       "next": " "
+      },
+      {
+       "activation": 12.477709770202637,
+       "before": [
+        " |",
+        "|",
+        " ",
+        "活",
+        "字",
+        "印",
+        "�",
+        "�",
+        "术"
+       ],
+       "at": " |",
+       "next": " "
+      },
+      {
+       "activation": 11.26020336151123,
+       "before": [
+        "与",
+        "�",
+        "�",
+        "蓝",
+        "色",
+        "搭",
+        "配",
+        "\n",
+        "3"
+       ],
+       "at": ".",
+       "next": " "
+      },
+      {
+       "activation": 11.198710441589355,
+       "before": [
+        "�",
+        "�",
+        "3",
+        "5",
+        "�",
+        "�",
+        "士",
+        "拼",
+        "盘"
+       ],
+       "at": " -",
+       "next": " "
+      },
+      {
+       "activation": 11.101643562316895,
+       "before": [
+        "、",
+        "�",
+        "�",
+        "�",
+        "�",
+        "�",
+        "�",
+        "）",
+        "7"
+       ],
+       "at": ".",
+       "next": " "
+      }
+     ]
+    },
+    {
+     "unit": 862,
+     "chosen": "fits best",
+     "hits": 5,
+     "promotes": [
+      {
+       "piece": ":",
+       "score": 0.12132122367620468
+      },
+      {
+       "piece": "ens",
+       "score": 0.11378788203001022
+      },
+      {
+       "piece": "ents",
+       "score": 0.10743352770805359
+      },
+      {
+       "piece": ":**",
+       "score": 0.10294274240732193
+      },
+      {
+       "piece": "ram",
+       "score": 0.10240879654884338
+      },
+      {
+       "piece": "ys",
+       "score": 0.10003021359443665
+      },
+      {
+       "piece": "on",
+       "score": 0.09808940440416336
+      },
+      {
+       "piece": "iz",
+       "score": 0.09778325259685516
+      },
+      {
+       "piece": "our",
+       "score": 0.09437409788370132
+      },
+      {
+       "piece": "og",
+       "score": 0.09378354251384735
+      }
+     ],
+     "strongest": [
+      {
+       "activation": 11.512289047241211,
+       "before": [
+        ".",
+        " F",
+        ":",
+        " 4",
+        "8",
+        "岁",
+        "\n",
+        "4",
+        "."
+       ],
+       "at": " B",
+       "next": ":"
+      },
+      {
+       "activation": 11.305060386657715,
+       "before": [
+        "8",
+        "岁",
+        "，",
+        "G",
+        ":",
+        " 3",
+        "1",
+        "岁",
+        "，"
+       ],
+       "at": "H",
+       "next": ":"
+      },
+      {
+       "activation": 11.051177978515625,
+       "before": [
+        "7",
+        "岁",
+        "，",
+        "D",
+        ":",
+        " 5",
+        "8",
+        "岁",
+        "，"
+       ],
+       "at": "E",
+       "next": ":"
+      },
+      {
+       "activation": 11.005655288696289,
+       "before": [
+        ".",
+        " D",
+        ":",
+        " 5",
+        "8",
+        "岁",
+        "\n",
+        "3",
+        "."
+       ],
+       "at": " F",
+       "next": ":"
+      },
+      {
+       "activation": 9.925076484680176,
+       "before": [
+        " 25",
+        "岁",
+        "，",
+        "I",
+        ":",
+        " 3",
+        "9",
+        "岁",
+        "，"
+       ],
+       "at": "J",
+       "next": ":"
+      }
+     ]
+    },
+    {
+     "unit": 1479,
+     "chosen": "fits best",
+     "hits": 4,
+     "promotes": [
+      {
+       "piece": "好",
+       "score": 0.16047407686710358
+      },
+      {
+       "piece": "没",
+       "score": 0.1584760695695877
+      },
+      {
+       "piece": "当前",
+       "score": 0.13502150774002075
+      },
+      {
+       "piece": "好的",
+       "score": 0.1344553381204605
+      },
+      {
+       "piece": "非常",
+       "score": 0.13224570453166962
+      },
+      {
+       "piece": "当",
+       "score": 0.1319466531276703
+      },
+      {
+       "piece": "当然可以",
+       "score": 0.13186140358448029
+      },
+      {
+       "piece": "确认",
+       "score": 0.12355771660804749
+      },
+      {
+       "piece": "Sure",
+       "score": 0.12225870788097382
+      },
+      {
+       "piece": "�",
+       "score": 0.11975303292274475
+      }
+     ],
+     "strongest": [
+      {
+       "activation": 21.884363174438477,
+       "before": [
+        "生成一个",
+        "关于",
+        "旅游",
+        "的",
+        "文章"
+       ],
+       "at": "。",
+       "next": "好的"
+      },
+      {
+       "activation": 20.5953369140625,
+       "before": [
+        "生成",
+        "五",
+        "个",
+        "关于",
+        "旅行",
+        "的�",
+        "�",
+        "感",
+        "主题"
+       ],
+       "at": "。",
+       "next": "好的"
+      },
+      {
+       "activation": 19.470014572143555,
+       "before": [
+        "生成",
+        "一",
+        "篇",
+        "科技",
+        "类",
+        "文章"
+       ],
+       "at": "。",
+       "next": "好的"
+      },
+      {
+       "activation": 18.882230758666992,
+       "before": [
+        "输入",
+        "一个",
+        "字符串",
+        "并",
+        "将其",
+        "反",
+        "转",
+        "后",
+        "输出"
+       ],
+       "at": "。",
+       "next": "以下是一个"
+      },
+      {
+       "activation": 18.127941131591797,
+       "before": [
+        "肉",
+        "炒",
+        "�",
+        "�",
+        "的",
+        "食",
+        "谱",
+        "�",
+        "�"
+       ],
+       "at": "。",
+       "next": "好的"
+      }
+     ]
+    },
+    {
+     "unit": 306,
+     "chosen": "fits best",
+     "hits": 4,
+     "promotes": [
+      {
+       "piece": "诊",
+       "score": 0.13250285387039185
+      },
+      {
+       "piece": "任",
+       "score": 0.13153718411922455
+      },
+      {
+       "piece": "庭",
+       "score": 0.12184512615203857
+      },
+      {
+       "piece": "治",
+       "score": 0.12170855700969696
+      },
+      {
+       "piece": "紧急",
+       "score": 0.11594656109809875
+      },
+      {
+       "piece": "继续",
+       "score": 0.11420648545026779
+      },
+      {
+       "piece": "�",
+       "score": 0.11356814950704575
+      },
+      {
+       "piece": "察",
+       "score": 0.11263755708932877
+      },
+      {
+       "piece": "�",
+       "score": 0.10870280861854553
+      },
+      {
+       "piece": "允许",
+       "score": 0.10744877904653549
+      }
+     ],
+     "strongest": [
+      {
+       "activation": 13.739879608154297,
+       "before": [
+        "21",
+        "年",
+        "12",
+        "月",
+        "10",
+        "日",
+        "，",
+        "全",
+        "国"
+       ],
+       "at": "累",
+       "next": "计"
+      },
+      {
+       "activation": 13.640138626098633,
+       "before": [
+        "提供一个",
+        "可以",
+        "做",
+        "成",
+        "三"
+       ],
+       "at": "明",
+       "next": "治"
+      },
+      {
+       "activation": 13.322733879089355,
+       "before": [
+        "月",
+        "10",
+        "日",
+        "，",
+        "全",
+        "国",
+        "累",
+        "计",
+        "报告"
+       ],
+       "at": "确",
+       "next": "诊"
+      },
+      {
+       "activation": 12.820298194885254,
+       "before": [
+        "餐",
+        "选项",
+        "：",
+        "\n",
+        "-",
+        " ",
+        "鸡",
+        "肉",
+        "三"
+       ],
+       "at": "明",
+       "next": "治"
+      },
+      {
+       "activation": 11.85626220703125,
+       "before": [
+        "，",
+        "我",
+        "吃",
+        "了一个",
+        "很",
+        "好",
+        "吃",
+        "的",
+        "三"
+       ],
+       "at": "明",
+       "next": "治"
+      }
+     ]
+    },
+    {
+     "unit": 2033,
+     "chosen": "fits best",
+     "hits": 4,
+     "promotes": [
+      {
+       "piece": "：",
+       "score": 0.14987219870090485
+      },
+      {
+       "piece": "res",
+       "score": 0.14714357256889343
+      },
+      {
+       "piece": "等",
+       "score": 0.13627652823925018
+      },
+      {
+       "piece": "：“",
+       "score": 0.11930681765079498
+      },
+      {
+       "piece": "等领域",
+       "score": 0.10966227203607559
+      },
+      {
+       "piece": "等方面",
+       "score": 0.10894240438938141
+      },
+      {
+       "piece": ":",
+       "score": 0.10499010980129242
+      },
+      {
+       "piece": "ok",
+       "score": 0.104924276471138
+      },
+      {
+       "piece": "道",
+       "score": 0.10126516222953796
+      },
+      {
+       "piece": "ase",
+       "score": 0.09956222027540207
+      }
+     ],
+     "strongest": [
+      {
+       "activation": 14.2127103805542,
+       "before": [
+        " ",
+        "�",
+        "�",
+        "�",
+        "�",
+        "人",
+        "用",
+        "手",
+        "语"
+       ],
+       "at": "回答",
+       "next": "："
+      },
+      {
+       "activation": 12.605968475341797,
+       "before": [
+        "吗",
+        "？",
+        "”",
+        "于",
+        "是",
+        "这个",
+        "程序",
+        "员",
+        "开始"
+       ],
+       "at": "回答",
+       "next": "道"
+      },
+      {
+       "activation": 12.106317520141602,
+       "before": [
+        "�",
+        " ",
+        "那",
+        "我",
+        "就",
+        "举",
+        "个",
+        "例子",
+        "�"
+       ],
+       "at": "�",
+       "next": "："
+      },
+      {
+       "activation": 11.322924613952637,
+       "before": [
+        "么",
+        "一个",
+        "程序",
+        "员",
+        "去",
+        "面试",
+        "，",
+        "面试",
+        "官"
+       ],
+       "at": "问",
+       "next": "他"
+      },
+      {
+       "activation": 9.985754013061523,
+       "before": [
+        "我的",
+        "听",
+        "说",
+        "障碍",
+        "狗",
+        "。",
+        "\"",
+        " H",
+        "R"
+       ],
+       "at": "问",
+       "next": "："
+      }
+     ]
+    },
+    {
+     "unit": 1592,
+     "chosen": "fits best",
+     "hits": 4,
+     "promotes": [
+      {
+       "piece": "(\"",
+       "score": 0.17829790711402893
+      },
+      {
+       "piece": "('",
+       "score": 0.13124649226665497
+      },
+      {
+       "piece": "acy",
+       "score": 0.12035654485225677
+      },
+      {
+       "piece": "ime",
+       "score": 0.11484962701797485
+      },
+      {
+       "piece": "ate",
+       "score": 0.11407279968261719
+      },
+      {
+       "piece": "se",
+       "score": 0.11253783851861954
+      },
+      {
+       "piece": "by",
+       "score": 0.10880772769451141
+      },
+      {
+       "piece": "消",
+       "score": 0.10835110396146774
+      },
+      {
+       "piece": "ack",
+       "score": 0.10789252072572708
+      },
+      {
+       "piece": "action",
+       "score": 0.10604669153690338
+      }
+     ],
+     "strongest": [
+      {
+       "activation": 11.631851196289062,
+       "before": [
+        "平",
+        "行",
+        "状态",
+        "。",
+        "在",
+        "计算机",
+        "科学",
+        "中",
+        "，"
+       ],
+       "at": "par",
+       "next": "al"
+      },
+      {
+       "activation": 11.19627857208252,
+       "before": [
+        " ==",
+        " string",
+        "[",
+        "::",
+        "-",
+        "1",
+        "]",
+        ":",
+        "\n   "
+       ],
+       "at": " print",
+       "next": "(\""
+      },
+      {
+       "activation": 10.40922737121582,
+       "before": [
+        "是",
+        "回",
+        "文",
+        "\")",
+        "\n",
+        "el",
+        "se",
+        ":",
+        "\n   "
+       ],
+       "at": " print",
+       "next": "(\""
+      },
+      {
+       "activation": 9.843653678894043,
+       "before": [
+        "请求",
+        "的",
+        "Python",
+        "程序",
+        "：",
+        "```",
+        "python",
+        "str",
+        " ="
+       ],
+       "at": " input",
+       "next": "(\""
+      },
+      {
+       "activation": 9.274166107177734,
+       "before": [
+        " =",
+        " input",
+        "(\"",
+        "请",
+        "输入",
+        "一个",
+        "字符串",
+        "：",
+        "\")"
+       ],
+       "at": "print",
+       "next": "(\""
+      }
+     ]
+    },
+    {
+     "unit": 1588,
+     "chosen": "fits best",
+     "hits": 4,
+     "promotes": [
+      {
+       "piece": "):",
+       "score": 0.17190895974636078
+      },
+      {
+       "piece": "）：",
+       "score": 0.13190199434757233
+      },
+      {
+       "piece": ")`",
+       "score": 0.13124121725559235
+      },
+      {
+       "piece": " <=",
+       "score": 0.12624582648277283
+      },
+      {
+       "piece": "：**",
+       "score": 0.12469185143709183
+      },
+      {
+       "piece": ").",
+       "score": 0.12256688624620438
+      },
+      {
+       "piece": "亚",
+       "score": 0.12038684636354446
+      },
+      {
+       "piece": "方",
+       "score": 0.11906145513057709
+      },
+      {
+       "piece": "：",
+       "score": 0.11569389700889587
+      },
+      {
+       "piece": "')",
+       "score": 0.11179891228675842
+      }
+     ],
+     "strongest": [
+      {
+       "activation": 11.62351131439209,
+       "before": [
+        "人",
+        "姓",
+        "名",
+        "：",
+        "张",
+        "三",
+        "\\",
+        "n",
+        "活动"
+       ],
+       "at": "名称",
+       "next": "："
+      },
+      {
+       "activation": 10.83106803894043,
+       "before": [
+        ".",
+        " ",
+        "面",
+        "包",
+        "：",
+        "1",
+        "�",
+        "�",
+        "（"
+       ],
+       "at": "预算",
+       "next": "："
+      },
+      {
+       "activation": 10.014486312866211,
+       "before": [
+        "15",
+        "日",
+        " ",
+        "下",
+        "午",
+        "2",
+        "点",
+        "\\",
+        "n"
+       ],
+       "at": "地点",
+       "next": "："
+      },
+      {
+       "activation": 9.910693168640137,
+       "before": [
+        "写",
+        "一",
+        "封",
+        "邀请",
+        "信",
+        "，"
+       ],
+       "at": "内容",
+       "next": "包括"
+      },
+      {
+       "activation": 9.72209358215332,
+       "before": [
+        "鸡",
+        "�",
+        "�",
+        "肉",
+        "：",
+        "5",
+        "00",
+        "克",
+        "（"
+       ],
+       "at": "预算",
+       "next": "："
+      }
+     ]
+    },
+    {
+     "unit": 1853,
+     "chosen": "drawn at random",
+     "hits": 0,
+     "promotes": [
+      {
+       "piece": "33",
+       "score": 0.11321672797203064
+      },
+      {
+       "piece": "13",
+       "score": 0.10923570394515991
+      },
+      {
+       "piece": "67",
+       "score": 0.10475193709135056
+      },
+      {
+       "piece": "24",
+       "score": 0.09964831173419952
+      },
+      {
+       "piece": "三个",
+       "score": 0.09576982259750366
+      },
+      {
+       "piece": "16",
+       "score": 0.0957651361823082
+      },
+      {
+       "piece": "12",
+       "score": 0.0929451435804367
+      },
+      {
+       "piece": "01",
+       "score": 0.09199467301368713
+      },
+      {
+       "piece": "营",
+       "score": 0.09177824854850769
+      },
+      {
+       "piece": "11",
+       "score": 0.09026827663183212
+      }
+     ],
+     "strongest": [
+      {
+       "activation": 13.560029983520508,
+       "before": [
+        "气",
+        "温",
+        "最",
+        "高",
+        "可",
+        "达",
+        "28",
+        "°",
+        "C"
+       ],
+       "at": "，",
+       "next": "最"
+      },
+      {
+       "activation": 12.051106452941895,
+       "before": [
+        "左",
+        "右",
+        "。",
+        "夜",
+        "间",
+        "，",
+        "天气",
+        "多",
+        "云"
+       ],
+       "at": "，",
+       "next": "最"
+      },
+      {
+       "activation": 11.254656791687012,
+       "before": [
+        "晨",
+        "气",
+        "温",
+        "在",
+        "18",
+        "°",
+        "C",
+        "左",
+        "右"
+       ],
+       "at": "，",
+       "next": "午"
+      },
+      {
+       "activation": 11.219151496887207,
+       "before": [
+        "阳光",
+        "和",
+        "清",
+        "�",
+        "�",
+        "的",
+        "雨",
+        "水",
+        "中"
+       ],
+       "at": "。",
+       "next": "秋"
+      },
+      {
+       "activation": 10.790231704711914,
+       "before": [
+        "最",
+        "低",
+        "气",
+        "温",
+        "约",
+        "为",
+        "21",
+        "°",
+        "C"
+       ],
+       "at": "，",
+       "next": "相对"
+      }
+     ]
+    },
+    {
+     "unit": 812,
+     "chosen": "drawn at random",
+     "hits": 0,
+     "promotes": [
+      {
+       "piece": "扫",
+       "score": 0.13702495396137238
+      },
+      {
+       "piece": "网",
+       "score": 0.12787862122058868
+      },
+      {
+       "piece": "上下",
+       "score": 0.11224853992462158
+      },
+      {
+       "piece": "角度",
+       "score": 0.11136788129806519
+      },
+      {
+       "piece": " $\\",
+       "score": 0.11115286499261856
+      },
+      {
+       "piece": "起",
+       "score": 0.10937808454036713
+      },
+      {
+       "piece": "梯",
+       "score": 0.10542291402816772
+      },
+      {
+       "piece": "系",
+       "score": 0.10505811870098114
+      },
+      {
+       "piece": "架",
+       "score": 0.10318350046873093
+      },
+      {
+       "piece": "句话",
+       "score": 0.10194043070077896
+      }
+     ],
+     "strongest": [
+      {
+       "activation": 13.48105239868164,
+       "before": [
+        "翻译",
+        "成",
+        "中文",
+        "。",
+        "\n",
+        "S",
+        "he",
+        " always",
+        " arr"
+       ],
+       "at": "ives",
+       "next": " on"
+      },
+      {
+       "activation": 11.657447814941406,
+       "before": [
+        "答案",
+        ":",
+        " ",
+        "\n",
+        "Q",
+        ":",
+        " What",
+        " happ",
+        "en"
+       ],
+       "at": "ed",
+       "next": " when"
+      },
+      {
+       "activation": 10.776081085205078,
+       "before": [
+        "ives",
+        " on",
+        " time",
+        ".",
+        "S",
+        "he",
+        " ne",
+        "ver",
+        " arr"
+       ],
+       "at": "ives",
+       "next": " on"
+      },
+      {
+       "activation": 10.762022972106934,
+       "before": [
+        "参考",
+        "答案",
+        ":",
+        " ",
+        "\n",
+        "Q",
+        ":",
+        " What",
+        " happ"
+       ],
+       "at": "en",
+       "next": "ed"
+      },
+      {
+       "activation": 10.577982902526855,
+       "before": [
+        " are",
+        " you",
+        " do",
+        "ing",
+        " today",
+        " Is",
+        " ever",
+        "ything",
+        " go"
+       ],
+       "at": "ing",
+       "next": " well"
+      }
+     ]
+    },
+    {
+     "unit": 362,
+     "chosen": "drawn at random",
+     "hits": 0,
+     "promotes": [
+      {
+       "piece": "证",
+       "score": 0.10781218856573105
+      },
+      {
+       "piece": "载",
+       "score": 0.10300227999687195
+      },
+      {
+       "piece": "费",
+       "score": 0.08411818742752075
+      },
+      {
+       "piece": "差",
+       "score": 0.08366784453392029
+      },
+      {
+       "piece": "机",
+       "score": 0.0830041691660881
+      },
+      {
+       "piece": "奥",
+       "score": 0.08208048343658447
+      },
+      {
+       "piece": "超过",
+       "score": 0.08115755766630173
+      },
+      {
+       "piece": "量的",
+       "score": 0.07840778678655624
+      },
+      {
+       "piece": "证明",
+       "score": 0.07702833414077759
+      },
+      {
+       "piece": "价值",
+       "score": 0.07520588487386703
+      }
+     ],
+     "strongest": [
+      {
+       "activation": 9.856738090515137,
+       "before": [
+        "受",
+        "�",
+        "�",
+        "誉",
+        "，",
+        "同时也",
+        "广泛",
+        "应用于",
+        "个人"
+       ],
+       "at": "电脑",
+       "next": "、"
+      },
+      {
+       "activation": 9.821575164794922,
+       "before": [
+        "list",
+        " =",
+        " [",
+        "1",
+        ",",
+        " 2",
+        ",",
+        " 3",
+        ","
+       ],
+       "at": " 4",
+       "next": ","
+      },
+      {
+       "activation": 9.50743293762207,
+       "before": [
+        "折",
+        "旧",
+        "、",
+        "专",
+        "利",
+        "费用",
+        "、",
+        "股",
+        "息"
+       ],
+       "at": "收入",
+       "next": "等"
+      },
+      {
+       "activation": 9.467938423156738,
+       "before": [
+        "如下",
+        "：",
+        "\n",
+        "1",
+        ".",
+        " i",
+        "P",
+        "h",
+        "one"
+       ],
+       "at": " 11",
+       "next": " Pro"
+      },
+      {
+       "activation": 9.384561538696289,
+       "before": [
+        ".",
+        " ",
+        "租",
+        "金",
+        "收入",
+        "3",
+        ".",
+        " ",
+        "股票"
+       ],
+       "at": "投资",
+       "next": "回"
+      }
+     ]
+    },
+    {
+     "unit": 1167,
+     "chosen": "drawn at random",
+     "hits": 0,
+     "promotes": [
+      {
+       "piece": "16",
+       "score": 0.10626289248466492
+      },
+      {
+       "piece": "壤",
+       "score": 0.10527163743972778
+      },
+      {
+       "piece": "rans",
+       "score": 0.10426199436187744
+      },
+      {
+       "piece": "hel",
+       "score": 0.10298269987106323
+      },
+      {
+       "piece": "18",
+       "score": 0.098490871489048
+      },
+      {
+       "piece": "iz",
+       "score": 0.09737040102481842
+      },
+      {
+       "piece": "ention",
+       "score": 0.09399144351482391
+      },
+      {
+       "piece": "11",
+       "score": 0.09397680312395096
+      },
+      {
+       "piece": "к",
+       "score": 0.09237635135650635
+      },
+      {
+       "piece": "匀",
+       "score": 0.09161575883626938
+      }
+     ],
+     "strongest": [
+      {
+       "activation": 8.700695037841797,
+       "before": [
+        "在",
+        "阳光",
+        "下",
+        "》",
+        "。",
+        "剧",
+        "情",
+        "介绍",
+        "："
+       ],
+       "at": "该",
+       "next": "剧"
+      },
+      {
+       "activation": 7.333250522613525,
+       "before": [
+        "爱",
+        "在",
+        "阳光",
+        "下",
+        "》",
+        "。",
+        "剧",
+        "情",
+        "介绍"
+       ],
+       "at": "：",
+       "next": "该"
+      },
+      {
+       "activation": 7.102356910705566,
+       "before": [
+        "个",
+        "单词",
+        "的",
+        "首",
+        "字母",
+        "进行",
+        "大",
+        "写",
+        "。"
+       ],
+       "at": "对于",
+       "next": "第"
+      },
+      {
+       "activation": 7.082863807678223,
+       "before": [
+        "频率",
+        "分布",
+        "。",
+        "“",
+        "T",
+        "ay",
+        "l",
+        "or",
+        "”"
+       ],
+       "at": "作为",
+       "next": "男"
+      },
+      {
+       "activation": 6.701873302459717,
+       "before": [
+        "·",
+        "普",
+        "�",
+        "�",
+        "是一",
+        "位",
+        "国际",
+        "知",
+        "名"
+       ],
+       "at": "的",
+       "next": "建筑"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "moe": {
+  "conversations": 32,
+  "tokens_each": 256,
+  "real_tokens": 8192,
+  "graded_tokens": 6474,
+  "sizes": {
+   "experts": 4,
+   "experts_per_token": 1,
+   "expert_width": 2432,
+   "balance_coefficient": 0.0005,
+   "parameters": 198416640,
+   "dense_parameters": 63912192,
+   "feed_forward_parameters_per_block": 22416384,
+   "router_parameters_per_block": 3072,
+   "one_expert_parameters": 5603328
+  },
+  "dense_loss": 1.3482712507247925,
+  "loss": 1.3017545938491821,
+  "paired": {
+   "conversations": 31,
+   "mean_difference": -0.04236588627099991,
+   "standard_error": 0.011504924856126308,
+   "conversations_where_mixture_is_lower": 21
+  },
+  "unweighted_output_max_error": 0.0,
+  "routing": [
+   {
+    "layer": 1,
+    "most_routed_tokens": [
+     [
+      {
+       "piece": "\n",
+       "times": 69,
+       "share_of_that_token": 0.20783132530120482
+      },
+      {
+       "piece": ",",
+       "times": 44,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "<|im_start|>",
+       "times": 32,
+       "share_of_that_token": 0.47058823529411764
+      },
+      {
+       "piece": " \"",
+       "times": 24,
+       "share_of_that_token": 0.7272727272727273
+      },
+      {
+       "piece": "200",
+       "times": 24,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "（",
+       "times": 23,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": " ",
+       "times": 22,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "C",
+       "times": 22,
+       "share_of_that_token": 1.0
+      }
+     ],
+     [
+      {
+       "piece": "ass",
+       "times": 40,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "us",
+       "times": 33,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "er",
+       "times": 32,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "ist",
+       "times": 32,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "ant",
+       "times": 32,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "a",
+       "times": 10,
+       "share_of_that_token": 0.5882352941176471
+      },
+      {
+       "piece": "с",
+       "times": 8,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "ing",
+       "times": 8,
+       "share_of_that_token": 1.0
+      }
+     ],
+     [
+      {
+       "piece": "，",
+       "times": 314,
+       "share_of_that_token": 0.9181286549707602
+      },
+      {
+       "piece": "\n",
+       "times": 248,
+       "share_of_that_token": 0.7469879518072289
+      },
+      {
+       "piece": "。",
+       "times": 213,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "的",
+       "times": 137,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "、",
+       "times": 84,
+       "share_of_that_token": 0.9333333333333333
+      },
+      {
+       "piece": "是",
+       "times": 54,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "和",
+       "times": 47,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "我",
+       "times": 43,
+       "share_of_that_token": 0.9347826086956522
+      }
+     ],
+     [
+      {
+       "piece": ".",
+       "times": 82,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "中",
+       "times": 36,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "2",
+       "times": 33,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "<|im_start|>",
+       "times": 31,
+       "share_of_that_token": 0.45588235294117646
+      },
+      {
+       "piece": "，",
+       "times": 28,
+       "share_of_that_token": 0.08187134502923976
+      },
+      {
+       "piece": "在",
+       "times": 27,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "等",
+       "times": 26,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "对",
+       "times": 26,
+       "share_of_that_token": 1.0
+      }
+     ]
+    ],
+    "load": [
+     0.3192138671875,
+     0.0848388671875,
+     0.29052734375,
+     0.305419921875
+    ],
+    "mean_probability": [
+     0.32148492336273193,
+     0.07792246341705322,
+     0.2516114413738251,
+     0.3489811420440674
+    ],
+    "top_probability_mean": 0.5119779706001282,
+    "entropy_bits": 1.4607484340667725,
+    "balance_term": 1.1556763648986816,
+    "same_token_same_expert": 0.9284156976744186,
+    "same_token_same_expert_if_shuffled": 0.42420058139534883,
+    "largest_load_among_those_tokens": 0.37445494186046513
+   },
+   {
+    "layer": 2,
+    "most_routed_tokens": [
+     [
+      {
+       "piece": ",",
+       "times": 44,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "年",
+       "times": 23,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "C",
+       "times": 20,
+       "share_of_that_token": 0.9090909090909091
+      },
+      {
+       "piece": "3",
+       "times": 19,
+       "share_of_that_token": 0.8260869565217391
+      },
+      {
+       "piece": "接",
+       "times": 19,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "化",
+       "times": 18,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "<think>",
+       "times": 18,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "或者",
+       "times": 16,
+       "share_of_that_token": 1.0
+      }
+     ],
+     [
+      {
+       "piece": "\n",
+       "times": 332,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "的",
+       "times": 137,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": ".",
+       "times": 81,
+       "share_of_that_token": 0.9878048780487805
+      },
+      {
+       "piece": "和",
+       "times": 47,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "中",
+       "times": 36,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": " **",
+       "times": 36,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "、",
+       "times": 32,
+       "share_of_that_token": 0.35555555555555557
+      },
+      {
+       "piece": "我",
+       "times": 32,
+       "share_of_that_token": 0.6956521739130435
+      }
+     ],
+     [
+      {
+       "piece": "，",
+       "times": 339,
+       "share_of_that_token": 0.9912280701754386
+      },
+      {
+       "piece": "。",
+       "times": 213,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "、",
+       "times": 57,
+       "share_of_that_token": 0.6333333333333333
+      },
+      {
+       "piece": "是",
+       "times": 54,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "**：",
+       "times": 32,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": " \"",
+       "times": 29,
+       "share_of_that_token": 0.8787878787878788
+      },
+      {
+       "piece": "用户",
+       "times": 29,
+       "share_of_that_token": 0.9666666666666667
+      },
+      {
+       "piece": "2",
+       "times": 28,
+       "share_of_that_token": 0.8484848484848485
+      }
+     ],
+     [
+      {
+       "piece": "<|im_start|>",
+       "times": 68,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "ass",
+       "times": 40,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "<|im_end|>",
+       "times": 36,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "us",
+       "times": 33,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "er",
+       "times": 32,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "ist",
+       "times": 32,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "ant",
+       "times": 32,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "text",
+       "times": 8,
+       "share_of_that_token": 1.0
+      }
+     ]
+    ],
+    "load": [
+     0.2840576171875,
+     0.314453125,
+     0.313232421875,
+     0.0882568359375
+    ],
+    "mean_probability": [
+     0.30631399154663086,
+     0.29643774032592773,
+     0.31629467010498047,
+     0.08095361292362213
+    ],
+    "top_probability_mean": 0.4903731048107147,
+    "entropy_bits": 1.525558352470398,
+    "balance_term": 1.1457802057266235,
+    "same_token_same_expert": 0.9118822674418605,
+    "same_token_same_expert_if_shuffled": 0.42527252906976737,
+    "largest_load_among_those_tokens": 0.3488372093023256
+   },
+   {
+    "layer": 3,
+    "most_routed_tokens": [
+     [
+      {
+       "piece": "\n",
+       "times": 97,
+       "share_of_that_token": 0.2921686746987952
+      },
+      {
+       "piece": "<|im_start|>",
+       "times": 68,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "ass",
+       "times": 40,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": ".",
+       "times": 37,
+       "share_of_that_token": 0.45121951219512196
+      },
+      {
+       "piece": "<|im_end|>",
+       "times": 35,
+       "share_of_that_token": 0.9722222222222222
+      },
+      {
+       "piece": "us",
+       "times": 33,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "er",
+       "times": 32,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "ist",
+       "times": 32,
+       "share_of_that_token": 1.0
+      }
+     ],
+     [
+      {
+       "piece": "、",
+       "times": 62,
+       "share_of_that_token": 0.6888888888888889
+      },
+      {
+       "piece": "的",
+       "times": 52,
+       "share_of_that_token": 0.3795620437956204
+      },
+      {
+       "piece": "和",
+       "times": 38,
+       "share_of_that_token": 0.8085106382978723
+      },
+      {
+       "piece": "中",
+       "times": 36,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "有",
+       "times": 28,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "在",
+       "times": 26,
+       "share_of_that_token": 0.9629629629629629
+      },
+      {
+       "piece": "“",
+       "times": 26,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "不",
+       "times": 25,
+       "share_of_that_token": 1.0
+      }
+     ],
+     [
+      {
+       "piece": "\n",
+       "times": 133,
+       "share_of_that_token": 0.4006024096385542
+      },
+      {
+       "piece": "。",
+       "times": 72,
+       "share_of_that_token": 0.3380281690140845
+      },
+      {
+       "piece": "用户",
+       "times": 30,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": ",",
+       "times": 27,
+       "share_of_that_token": 0.6136363636363636
+      },
+      {
+       "piece": "首先",
+       "times": 21,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": ".",
+       "times": 19,
+       "share_of_that_token": 0.23170731707317074
+      },
+      {
+       "piece": "任务",
+       "times": 18,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "细胞",
+       "times": 16,
+       "share_of_that_token": 1.0
+      }
+     ],
+     [
+      {
+       "piece": "，",
+       "times": 317,
+       "share_of_that_token": 0.9269005847953217
+      },
+      {
+       "piece": "。",
+       "times": 135,
+       "share_of_that_token": 0.6338028169014085
+      },
+      {
+       "piece": "\n",
+       "times": 97,
+       "share_of_that_token": 0.2921686746987952
+      },
+      {
+       "piece": "的",
+       "times": 85,
+       "share_of_that_token": 0.6204379562043796
+      },
+      {
+       "piece": "我",
+       "times": 44,
+       "share_of_that_token": 0.9565217391304348
+      },
+      {
+       "piece": "是",
+       "times": 36,
+       "share_of_that_token": 0.6666666666666666
+      },
+      {
+       "piece": " **",
+       "times": 34,
+       "share_of_that_token": 0.9444444444444444
+      },
+      {
+       "piece": "**：",
+       "times": 32,
+       "share_of_that_token": 1.0
+      }
+     ]
+    ],
+    "load": [
+     0.2264404296875,
+     0.330078125,
+     0.215576171875,
+     0.2279052734375
+    ],
+    "mean_probability": [
+     0.20338159799575806,
+     0.31103208661079407,
+     0.233524888753891,
+     0.2520614564418793
+    ],
+    "top_probability_mean": 0.6842210292816162,
+    "entropy_bits": 1.0638951063156128,
+    "balance_term": 1.0260288715362549,
+    "same_token_same_expert": 0.8415697674418605,
+    "same_token_same_expert_if_shuffled": 0.4032067587209302,
+    "largest_load_among_those_tokens": 0.303234011627907
+   },
+   {
+    "layer": 4,
+    "most_routed_tokens": [
+     [
+      {
+       "piece": "，",
+       "times": 166,
+       "share_of_that_token": 0.4853801169590643
+      },
+      {
+       "piece": "。",
+       "times": 157,
+       "share_of_that_token": 0.7370892018779343
+      },
+      {
+       "piece": ".",
+       "times": 61,
+       "share_of_that_token": 0.7439024390243902
+      },
+      {
+       "piece": " **",
+       "times": 32,
+       "share_of_that_token": 0.8888888888888888
+      },
+      {
+       "piece": "**：",
+       "times": 30,
+       "share_of_that_token": 0.9375
+      },
+      {
+       "piece": "\n",
+       "times": 23,
+       "share_of_that_token": 0.06927710843373494
+      },
+      {
+       "piece": "\"",
+       "times": 22,
+       "share_of_that_token": 0.88
+      },
+      {
+       "piece": " the",
+       "times": 18,
+       "share_of_that_token": 0.72
+      }
+     ],
+     [
+      {
+       "piece": "的",
+       "times": 119,
+       "share_of_that_token": 0.8686131386861314
+      },
+      {
+       "piece": "、",
+       "times": 74,
+       "share_of_that_token": 0.8222222222222222
+      },
+      {
+       "piece": "和",
+       "times": 39,
+       "share_of_that_token": 0.8297872340425532
+      },
+      {
+       "piece": "中",
+       "times": 31,
+       "share_of_that_token": 0.8611111111111112
+      },
+      {
+       "piece": "是",
+       "times": 30,
+       "share_of_that_token": 0.5555555555555556
+      },
+      {
+       "piece": "与",
+       "times": 24,
+       "share_of_that_token": 0.96
+      },
+      {
+       "piece": "在",
+       "times": 23,
+       "share_of_that_token": 0.8518518518518519
+      },
+      {
+       "piece": "年",
+       "times": 23,
+       "share_of_that_token": 1.0
+      }
+     ],
+     [
+      {
+       "piece": "\n",
+       "times": 204,
+       "share_of_that_token": 0.6144578313253012
+      },
+      {
+       "piece": "ass",
+       "times": 40,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "ist",
+       "times": 32,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "2",
+       "times": 31,
+       "share_of_that_token": 0.9393939393939394
+      },
+      {
+       "piece": "us",
+       "times": 30,
+       "share_of_that_token": 0.9090909090909091
+      },
+      {
+       "piece": "<|im_end|>",
+       "times": 30,
+       "share_of_that_token": 0.8333333333333334
+      },
+      {
+       "piece": "可能",
+       "times": 27,
+       "share_of_that_token": 0.8709677419354839
+      },
+      {
+       "piece": "ant",
+       "times": 25,
+       "share_of_that_token": 0.78125
+      }
+     ],
+     [
+      {
+       "piece": "，",
+       "times": 169,
+       "share_of_that_token": 0.49415204678362573
+      },
+      {
+       "piece": "\n",
+       "times": 105,
+       "share_of_that_token": 0.31626506024096385
+      },
+      {
+       "piece": "<|im_start|>",
+       "times": 68,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "。",
+       "times": 54,
+       "share_of_that_token": 0.2535211267605634
+      },
+      {
+       "piece": "我",
+       "times": 46,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "er",
+       "times": 32,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "？",
+       "times": 29,
+       "share_of_that_token": 0.90625
+      },
+      {
+       "piece": "用户",
+       "times": 28,
+       "share_of_that_token": 0.9333333333333333
+      }
+     ]
+    ],
+    "load": [
+     0.20458984375,
+     0.307373046875,
+     0.188232421875,
+     0.2998046875
+    ],
+    "mean_probability": [
+     0.21908962726593018,
+     0.2711350917816162,
+     0.20985355973243713,
+     0.29992175102233887
+    ],
+    "top_probability_mean": 0.6371944546699524,
+    "entropy_bits": 1.2675020694732666,
+    "balance_term": 1.0303293466567993,
+    "same_token_same_expert": 0.8090479651162791,
+    "same_token_same_expert_if_shuffled": 0.40483284883720927,
+    "largest_load_among_those_tokens": 0.3230377906976744
+   },
+   {
+    "layer": 5,
+    "most_routed_tokens": [
+     [
+      {
+       "piece": "任务",
+       "times": 18,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "200",
+       "times": 18,
+       "share_of_that_token": 0.75
+      },
+      {
+       "piece": "2",
+       "times": 16,
+       "share_of_that_token": 0.48484848484848486
+      },
+      {
+       "piece": "化",
+       "times": 15,
+       "share_of_that_token": 0.8333333333333334
+      },
+      {
+       "piece": "结构",
+       "times": 14,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "复杂度",
+       "times": 13,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "角色",
+       "times": 13,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "内容",
+       "times": 11,
+       "share_of_that_token": 1.0
+      }
+     ],
+     [
+      {
+       "piece": "<|im_start|>",
+       "times": 68,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "ass",
+       "times": 36,
+       "share_of_that_token": 0.9
+      },
+      {
+       "piece": "us",
+       "times": 32,
+       "share_of_that_token": 0.9696969696969697
+      },
+      {
+       "piece": "er",
+       "times": 32,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "ist",
+       "times": 32,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "书",
+       "times": 22,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "2",
+       "times": 17,
+       "share_of_that_token": 0.5151515151515151
+      },
+      {
+       "piece": "语",
+       "times": 17,
+       "share_of_that_token": 0.9444444444444444
+      }
+     ],
+     [
+      {
+       "piece": "的",
+       "times": 137,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "、",
+       "times": 90,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "是",
+       "times": 54,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "和",
+       "times": 47,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "我",
+       "times": 45,
+       "share_of_that_token": 0.9782608695652174
+      },
+      {
+       "piece": " **",
+       "times": 36,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "中",
+       "times": 33,
+       "share_of_that_token": 0.9166666666666666
+      },
+      {
+       "piece": "可能",
+       "times": 31,
+       "share_of_that_token": 1.0
+      }
+     ],
+     [
+      {
+       "piece": "，",
+       "times": 341,
+       "share_of_that_token": 0.9970760233918129
+      },
+      {
+       "piece": "\n",
+       "times": 331,
+       "share_of_that_token": 0.9969879518072289
+      },
+      {
+       "piece": "。",
+       "times": 213,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": ".",
+       "times": 56,
+       "share_of_that_token": 0.6829268292682927
+      },
+      {
+       "piece": "<|im_end|>",
+       "times": 36,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": ",",
+       "times": 36,
+       "share_of_that_token": 0.8181818181818182
+      },
+      {
+       "piece": "？",
+       "times": 32,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "**：",
+       "times": 32,
+       "share_of_that_token": 1.0
+      }
+     ]
+    ],
+    "load": [
+     0.1689453125,
+     0.3037109375,
+     0.3460693359375,
+     0.1812744140625
+    ],
+    "mean_probability": [
+     0.18103930354118347,
+     0.27434322237968445,
+     0.3329601287841797,
+     0.21165737509727478
+    ],
+    "top_probability_mean": 0.7926358580589294,
+    "entropy_bits": 0.798534095287323,
+    "balance_term": 1.0700085163116455,
+    "same_token_same_expert": 0.8911700581395349,
+    "same_token_same_expert_if_shuffled": 0.42294694767441865,
+    "largest_load_among_those_tokens": 0.35410610465116277
+   },
+   {
+    "layer": 6,
+    "most_routed_tokens": [
+     [
+      {
+       "piece": "的",
+       "times": 126,
+       "share_of_that_token": 0.9197080291970803
+      },
+      {
+       "piece": "、",
+       "times": 80,
+       "share_of_that_token": 0.8888888888888888
+      },
+      {
+       "piece": "是",
+       "times": 53,
+       "share_of_that_token": 0.9814814814814815
+      },
+      {
+       "piece": "和",
+       "times": 43,
+       "share_of_that_token": 0.9148936170212766
+      },
+      {
+       "piece": " \"",
+       "times": 33,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "有",
+       "times": 28,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": " **",
+       "times": 26,
+       "share_of_that_token": 0.7222222222222222
+      },
+      {
+       "piece": "“",
+       "times": 26,
+       "share_of_that_token": 1.0
+      }
+     ],
+     [
+      {
+       "piece": "等",
+       "times": 26,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "2",
+       "times": 23,
+       "share_of_that_token": 0.696969696969697
+      },
+      {
+       "piece": "书",
+       "times": 22,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "年",
+       "times": 20,
+       "share_of_that_token": 0.8695652173913043
+      },
+      {
+       "piece": "H",
+       "times": 18,
+       "share_of_that_token": 0.8571428571428571
+      },
+      {
+       "piece": "任务",
+       "times": 18,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "化",
+       "times": 18,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "<think>",
+       "times": 18,
+       "share_of_that_token": 1.0
+      }
+     ],
+     [
+      {
+       "piece": "\n",
+       "times": 327,
+       "share_of_that_token": 0.9849397590361446
+      },
+      {
+       "piece": "，",
+       "times": 291,
+       "share_of_that_token": 0.8508771929824561
+      },
+      {
+       "piece": "。",
+       "times": 210,
+       "share_of_that_token": 0.9859154929577465
+      },
+      {
+       "piece": "<|im_start|>",
+       "times": 63,
+       "share_of_that_token": 0.9264705882352942
+      },
+      {
+       "piece": "<|im_end|>",
+       "times": 36,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "ass",
+       "times": 32,
+       "share_of_that_token": 0.8
+      },
+      {
+       "piece": "ist",
+       "times": 32,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "？",
+       "times": 32,
+       "share_of_that_token": 1.0
+      }
+     ],
+     [
+      {
+       "piece": "，",
+       "times": 48,
+       "share_of_that_token": 0.14035087719298245
+      },
+      {
+       "piece": "我",
+       "times": 46,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": ".",
+       "times": 40,
+       "share_of_that_token": 0.4878048780487805
+      },
+      {
+       "piece": "可能",
+       "times": 31,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "用户",
+       "times": 30,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "（",
+       "times": 23,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "需要",
+       "times": 22,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "要",
+       "times": 22,
+       "share_of_that_token": 0.9166666666666666
+      }
+     ]
+    ],
+    "load": [
+     0.2666015625,
+     0.3394775390625,
+     0.18994140625,
+     0.2039794921875
+    ],
+    "mean_probability": [
+     0.27212339639663696,
+     0.31269919872283936,
+     0.18656125664710999,
+     0.22861608862876892
+    ],
+    "top_probability_mean": 0.8307210803031921,
+    "entropy_bits": 0.683410108089447,
+    "balance_term": 1.043086290359497,
+    "same_token_same_expert": 0.8762718023255814,
+    "same_token_same_expert_if_shuffled": 0.41051053779069757,
+    "largest_load_among_those_tokens": 0.2761627906976744
+   },
+   {
+    "layer": 7,
+    "most_routed_tokens": [
+     [
+      {
+       "piece": "<|im_start|>",
+       "times": 36,
+       "share_of_that_token": 0.5294117647058824
+      },
+      {
+       "piece": "H",
+       "times": 20,
+       "share_of_that_token": 0.9523809523809523
+      },
+      {
+       "piece": "、",
+       "times": 19,
+       "share_of_that_token": 0.2111111111111111
+      },
+      {
+       "piece": "（",
+       "times": 16,
+       "share_of_that_token": 0.6956521739130435
+      },
+      {
+       "piece": "2",
+       "times": 13,
+       "share_of_that_token": 0.3939393939393939
+      },
+      {
+       "piece": "}",
+       "times": 13,
+       "share_of_that_token": 0.8666666666666667
+      },
+      {
+       "piece": "{",
+       "times": 12,
+       "share_of_that_token": 0.8
+      },
+      {
+       "piece": "�",
+       "times": 12,
+       "share_of_that_token": 1.0
+      }
+     ],
+     [
+      {
+       "piece": "，",
+       "times": 288,
+       "share_of_that_token": 0.8421052631578947
+      },
+      {
+       "piece": "\n",
+       "times": 212,
+       "share_of_that_token": 0.6385542168674698
+      },
+      {
+       "piece": "。",
+       "times": 201,
+       "share_of_that_token": 0.9436619718309859
+      },
+      {
+       "piece": "**：",
+       "times": 32,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": " **",
+       "times": 27,
+       "share_of_that_token": 0.75
+      },
+      {
+       "piece": "200",
+       "times": 24,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "？",
+       "times": 21,
+       "share_of_that_token": 0.65625
+      },
+      {
+       "piece": "2",
+       "times": 20,
+       "share_of_that_token": 0.6060606060606061
+      }
+     ],
+     [
+      {
+       "piece": ".",
+       "times": 72,
+       "share_of_that_token": 0.8780487804878049
+      },
+      {
+       "piece": "\n",
+       "times": 52,
+       "share_of_that_token": 0.1566265060240964
+      },
+      {
+       "piece": "<|im_start|>",
+       "times": 32,
+       "share_of_that_token": 0.47058823529411764
+      },
+      {
+       "piece": "us",
+       "times": 32,
+       "share_of_that_token": 0.9696969696969697
+      },
+      {
+       "piece": "er",
+       "times": 32,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "ass",
+       "times": 32,
+       "share_of_that_token": 0.8
+      },
+      {
+       "piece": "ist",
+       "times": 32,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": ",",
+       "times": 24,
+       "share_of_that_token": 0.5454545454545454
+      }
+     ],
+     [
+      {
+       "piece": "的",
+       "times": 117,
+       "share_of_that_token": 0.8540145985401459
+      },
+      {
+       "piece": "\n",
+       "times": 65,
+       "share_of_that_token": 0.19578313253012047
+      },
+      {
+       "piece": "、",
+       "times": 54,
+       "share_of_that_token": 0.6
+      },
+      {
+       "piece": "，",
+       "times": 50,
+       "share_of_that_token": 0.14619883040935672
+      },
+      {
+       "piece": "我",
+       "times": 46,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "是",
+       "times": 38,
+       "share_of_that_token": 0.7037037037037037
+      },
+      {
+       "piece": "用户",
+       "times": 30,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "中",
+       "times": 28,
+       "share_of_that_token": 0.7777777777777778
+      }
+     ]
+    ],
+    "load": [
+     0.1385498046875,
+     0.3001708984375,
+     0.1097412109375,
+     0.4515380859375
+    ],
+    "mean_probability": [
+     0.1595735251903534,
+     0.33556318283081055,
+     0.10373862087726593,
+     0.40112465620040894
+    ],
+    "top_probability_mean": 0.716202974319458,
+    "entropy_bits": 0.9433187246322632,
+    "balance_term": 1.2613706588745117,
+    "same_token_same_expert": 0.7667151162790697,
+    "same_token_same_expert_if_shuffled": 0.4919149709302325,
+    "largest_load_among_those_tokens": 0.4375
+   },
+   {
+    "layer": 8,
+    "most_routed_tokens": [
+     [
+      {
+       "piece": "<|im_start|>",
+       "times": 63,
+       "share_of_that_token": 0.9264705882352942
+      },
+      {
+       "piece": "ass",
+       "times": 33,
+       "share_of_that_token": 0.825
+      },
+      {
+       "piece": "ist",
+       "times": 31,
+       "share_of_that_token": 0.96875
+      },
+      {
+       "piece": ",",
+       "times": 17,
+       "share_of_that_token": 0.38636363636363635
+      },
+      {
+       "piece": " the",
+       "times": 11,
+       "share_of_that_token": 0.44
+      },
+      {
+       "piece": "1",
+       "times": 11,
+       "share_of_that_token": 0.7333333333333333
+      },
+      {
+       "piece": "C",
+       "times": 11,
+       "share_of_that_token": 0.5
+      },
+      {
+       "piece": "P",
+       "times": 8,
+       "share_of_that_token": 1.0
+      }
+     ],
+     [
+      {
+       "piece": "us",
+       "times": 33,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "er",
+       "times": 32,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "H",
+       "times": 20,
+       "share_of_that_token": 0.9523809523809523
+      },
+      {
+       "piece": "2",
+       "times": 16,
+       "share_of_that_token": 0.48484848484848486
+      },
+      {
+       "piece": "200",
+       "times": 14,
+       "share_of_that_token": 0.5833333333333334
+      },
+      {
+       "piece": "3",
+       "times": 13,
+       "share_of_that_token": 0.5652173913043478
+      },
+      {
+       "piece": "�",
+       "times": 12,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "《",
+       "times": 11,
+       "share_of_that_token": 1.0
+      }
+     ],
+     [
+      {
+       "piece": "，",
+       "times": 342,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "\n",
+       "times": 327,
+       "share_of_that_token": 0.9849397590361446
+      },
+      {
+       "piece": "。",
+       "times": 213,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": ".",
+       "times": 79,
+       "share_of_that_token": 0.9634146341463414
+      },
+      {
+       "piece": "是",
+       "times": 54,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "、",
+       "times": 48,
+       "share_of_that_token": 0.5333333333333333
+      },
+      {
+       "piece": "我",
+       "times": 46,
+       "share_of_that_token": 1.0
+      },
+      {
+       "piece": "<|im_end|>",
+       "times": 36,
+       "share_of_that_token": 1.0
+      }
+     ],
+     [
+      {
+       "piece": "的",
+       "times": 126,
+       "share_of_that_token": 0.9197080291970803
+      },
+      {
+       "piece": "、",
+       "times": 41,
+       "share_of_that_token": 0.45555555555555555
+      },
+      {
+       "piece": "中",
+       "times": 35,
+       "share_of_that_token": 0.9722222222222222
+      },
+      {
+       "piece": "ant",
+       "times": 25,
+       "share_of_that_token": 0.78125
+      },
+      {
+       "piece": "等",
+       "times": 25,
+       "share_of_that_token": 0.9615384615384616
+      },
+      {
+       "piece": "和",
+       "times": 22,
+       "share_of_that_token": 0.46808510638297873
+      },
+      {
+       "piece": "年",
+       "times": 22,
+       "share_of_that_token": 0.9565217391304348
+      },
+      {
+       "piece": "有",
+       "times": 21,
+       "share_of_that_token": 0.75
+      }
+     ]
+    ],
+    "load": [
+     0.0948486328125,
+     0.1185302734375,
+     0.3631591796875,
+     0.4234619140625
+    ],
+    "mean_probability": [
+     0.10033129900693893,
+     0.13273373246192932,
+     0.3719702363014221,
+     0.3949647545814514
+    ],
+    "top_probability_mean": 0.8737030625343323,
+    "entropy_bits": 0.4810364246368408,
+    "balance_term": 1.3103446960449219,
+    "same_token_same_expert": 0.8610101744186046,
+    "same_token_same_expert_if_shuffled": 0.48808139534883727,
+    "largest_load_among_those_tokens": 0.45094476744186046
+   }
+  ],
+  "overrides": {
+   "as_routed": 1.3017545938491821,
+   "second_choice_everywhere": 6.910765647888184,
+   "random_expert_everywhere": 6.847204208374023,
+   "second_choice_in_one_block": [
+    3.3725197315216064,
+    2.4115278720855713,
+    1.9868875741958618,
+    2.060565710067749,
+    2.041797637939453,
+    1.8795956373214722,
+    1.5985714197158813,
+    1.8918421268463135
+   ]
+  },
+  "training": {
+   "balance_loss": 0.0042867595329880714,
+   "task_loss": 0.9821301698684692,
+   "balance_loss_if_even": 0.004,
+   "balance_loss_if_one_expert": 0.016,
+   "router_gradient_from_task_loss": 0.33680468797683716,
+   "router_gradient_from_balance_loss": 0.0002612470125313848
+  },
+  "example": {
+   "gloss": "User: Introduce Beijing in one sentence. Assistant: Beijing is the capital of China, and a famous cultural city with more than three thousand years of history.",
+   "tokens": [
+    "<|im_start|>",
+    "us",
+    "er",
+    "\n",
+    "请",
+    "用",
+    "一",
+    "句话",
+    "介绍",
+    "一下",
+    "北京",
+    "。",
+    "<|im_end|>",
+    "\n",
+    "<|im_start|>",
+    "ass",
+    "ist",
+    "ant",
+    "\n",
+    "<think>",
+    "\n",
+    "\n",
+    "</think>",
+    "\n",
+    "\n",
+    "北京",
+    "是中国",
+    "的",
+    "首",
+    "都",
+    "，",
+    "也",
+    "是一",
+    "座",
+    "有着",
+    "三",
+    "千",
+    "多",
+    "年",
+    "历史",
+    "的",
+    "文化",
+    "名",
+    "城",
+    "。",
+    "<|im_end|>",
+    "\n"
+   ],
+   "blocks": [
+    {
+     "expert": [
+      0,
+      1,
+      1,
+      0,
+      0,
+      2,
+      2,
+      3,
+      3,
+      3,
+      3,
+      2,
+      2,
+      2,
+      3,
+      1,
+      1,
+      1,
+      0,
+      0,
+      2,
+      2,
+      0,
+      0,
+      0,
+      3,
+      0,
+      2,
+      0,
+      2,
+      2,
+      2,
+      2,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0,
+      3,
+      2,
+      3,
+      0,
+      3,
+      2,
+      2,
+      2
+     ],
+     "probability": [
+      0.632,
+      0.754,
+      0.647,
+      0.391,
+      0.369,
+      0.448,
+      0.474,
+      0.656,
+      0.518,
+      0.503,
+      0.467,
+      0.392,
+      0.428,
+      0.383,
+      0.422,
+      0.768,
+      0.876,
+      0.96,
+      0.384,
+      0.499,
+      0.379,
+      0.369,
+      0.384,
+      0.362,
+      0.356,
+      0.475,
+      0.404,
+      0.496,
+      0.465,
+      0.5,
+      0.41,
+      0.412,
+      0.426,
+      0.414,
+      0.39,
+      0.481,
+      0.642,
+      0.45,
+      0.446,
+      0.598,
+      0.47,
+      0.651,
+      0.491,
+      0.472,
+      0.432,
+      0.472,
+      0.387
+     ]
+    },
+    {
+     "expert": [
+      3,
+      3,
+      3,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      1,
+      2,
+      3,
+      1,
+      3,
+      3,
+      3,
+      3,
+      1,
+      0,
+      1,
+      1,
+      0,
+      1,
+      1,
+      1,
+      2,
+      1,
+      0,
+      1,
+      2,
+      1,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      2,
+      1,
+      2,
+      2,
+      3,
+      1
+     ],
+     "probability": [
+      0.804,
+      0.957,
+      0.846,
+      0.661,
+      0.465,
+      0.45,
+      0.38,
+      0.39,
+      0.443,
+      0.488,
+      0.419,
+      0.479,
+      0.764,
+      0.689,
+      0.798,
+      0.9,
+      0.915,
+      0.806,
+      0.568,
+      0.563,
+      0.801,
+      0.824,
+      0.488,
+      0.853,
+      0.794,
+      0.419,
+      0.444,
+      0.436,
+      0.453,
+      0.397,
+      0.522,
+      0.381,
+      0.403,
+      0.571,
+      0.435,
+      0.451,
+      0.452,
+      0.509,
+      0.567,
+      0.564,
+      0.546,
+      0.492,
+      0.396,
+      0.443,
+      0.58,
+      0.723,
+      0.674
+     ]
+    },
+    {
+     "expert": [
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      3,
+      3,
+      0,
+      3,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      2,
+      0,
+      3,
+      1,
+      0,
+      1,
+      3,
+      1,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      2,
+      3,
+      2,
+      0,
+      0,
+      2,
+      0,
+      2
+     ],
+     "probability": [
+      0.989,
+      0.888,
+      0.969,
+      0.949,
+      0.43,
+      0.669,
+      0.891,
+      0.975,
+      0.343,
+      0.491,
+      0.899,
+      0.387,
+      0.462,
+      0.444,
+      0.954,
+      0.8,
+      0.858,
+      0.824,
+      0.448,
+      0.655,
+      0.401,
+      0.447,
+      0.532,
+      0.912,
+      0.381,
+      0.876,
+      0.692,
+      0.542,
+      0.823,
+      0.771,
+      0.471,
+      0.725,
+      0.414,
+      0.791,
+      0.873,
+      0.9,
+      0.985,
+      0.703,
+      0.995,
+      0.971,
+      0.603,
+      0.998,
+      0.845,
+      0.712,
+      0.483,
+      0.464,
+      0.367
+     ]
+    },
+    {
+     "expert": [
+      3,
+      2,
+      3,
+      2,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      0,
+      3,
+      2,
+      3,
+      3,
+      2,
+      2,
+      2,
+      3,
+      1,
+      2,
+      0,
+      1,
+      3,
+      3,
+      0,
+      1,
+      1,
+      1,
+      1,
+      3,
+      1,
+      3,
+      3,
+      1,
+      3,
+      0,
+      1,
+      1,
+      1,
+      1,
+      2,
+      3,
+      0,
+      0,
+      2,
+      3
+     ],
+     "probability": [
+      0.92,
+      0.449,
+      0.881,
+      0.556,
+      0.999,
+      0.473,
+      0.994,
+      0.999,
+      0.975,
+      0.997,
+      0.525,
+      0.968,
+      0.541,
+      0.996,
+      0.95,
+      0.802,
+      0.533,
+      0.591,
+      0.784,
+      0.657,
+      0.364,
+      0.629,
+      0.486,
+      0.528,
+      0.843,
+      0.555,
+      0.518,
+      0.622,
+      0.782,
+      0.833,
+      0.404,
+      0.56,
+      0.961,
+      0.95,
+      0.436,
+      0.913,
+      0.823,
+      0.361,
+      0.769,
+      0.526,
+      0.422,
+      0.452,
+      0.564,
+      0.953,
+      0.501,
+      0.603,
+      0.891
+     ]
+    },
+    {
+     "expert": [
+      1,
+      1,
+      1,
+      3,
+      2,
+      2,
+      1,
+      1,
+      2,
+      2,
+      1,
+      3,
+      3,
+      3,
+      1,
+      1,
+      1,
+      3,
+      3,
+      2,
+      3,
+      3,
+      1,
+      3,
+      3,
+      1,
+      2,
+      2,
+      1,
+      2,
+      3,
+      2,
+      1,
+      2,
+      2,
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      0,
+      1,
+      1,
+      3,
+      3,
+      3
+     ],
+     "probability": [
+      0.726,
+      0.931,
+      0.853,
+      0.956,
+      0.887,
+      0.563,
+      0.99,
+      0.977,
+      0.512,
+      0.695,
+      0.952,
+      0.974,
+      0.968,
+      0.998,
+      0.699,
+      0.613,
+      0.762,
+      0.446,
+      0.999,
+      0.5,
+      0.994,
+      0.954,
+      0.828,
+      0.891,
+      1.0,
+      0.743,
+      0.939,
+      0.917,
+      0.991,
+      0.751,
+      0.856,
+      0.993,
+      0.696,
+      0.584,
+      0.996,
+      0.974,
+      0.996,
+      0.983,
+      0.947,
+      0.602,
+      0.92,
+      0.995,
+      0.967,
+      0.829,
+      0.998,
+      0.996,
+      0.998
+     ]
+    },
+    {
+     "expert": [
+      2,
+      2,
+      2,
+      2,
+      3,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      1,
+      2,
+      2,
+      3,
+      2,
+      2,
+      3,
+      0,
+      0,
+      0,
+      1,
+      2,
+      3,
+      0,
+      0,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      1,
+      1,
+      2,
+      2,
+      2
+     ],
+     "probability": [
+      0.898,
+      0.952,
+      0.854,
+      0.984,
+      0.83,
+      0.772,
+      0.993,
+      0.883,
+      0.355,
+      0.64,
+      0.472,
+      0.841,
+      0.82,
+      0.899,
+      0.841,
+      0.95,
+      0.806,
+      0.696,
+      0.952,
+      0.897,
+      0.976,
+      0.911,
+      0.699,
+      0.491,
+      0.95,
+      0.606,
+      0.987,
+      0.992,
+      0.986,
+      0.833,
+      0.995,
+      0.993,
+      0.987,
+      0.986,
+      0.983,
+      0.971,
+      0.764,
+      0.492,
+      0.938,
+      0.986,
+      0.954,
+      0.987,
+      0.974,
+      0.909,
+      0.92,
+      0.623,
+      0.866
+     ]
+    },
+    {
+     "expert": [
+      2,
+      2,
+      2,
+      2,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      0,
+      2,
+      2,
+      2,
+      3,
+      3,
+      3,
+      3,
+      3,
+      1,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      1,
+      1,
+      2,
+      1
+     ],
+     "probability": [
+      0.37,
+      0.995,
+      0.691,
+      0.798,
+      0.749,
+      0.89,
+      0.977,
+      0.883,
+      0.696,
+      0.693,
+      0.735,
+      0.624,
+      0.377,
+      0.705,
+      0.449,
+      0.962,
+      0.995,
+      0.497,
+      0.599,
+      0.903,
+      0.657,
+      0.635,
+      0.523,
+      0.428,
+      0.625,
+      0.944,
+      0.981,
+      0.987,
+      0.949,
+      0.764,
+      0.722,
+      0.908,
+      0.983,
+      0.889,
+      0.906,
+      0.951,
+      0.785,
+      0.834,
+      0.754,
+      0.641,
+      0.881,
+      0.675,
+      0.737,
+      0.612,
+      0.95,
+      0.376,
+      0.793
+     ]
+    },
+    {
+     "expert": [
+      0,
+      1,
+      1,
+      2,
+      2,
+      3,
+      3,
+      3,
+      1,
+      2,
+      3,
+      2,
+      2,
+      2,
+      0,
+      0,
+      0,
+      0,
+      2,
+      3,
+      2,
+      2,
+      1,
+      1,
+      2,
+      3,
+      3,
+      3,
+      3,
+      3,
+      2,
+      2,
+      3,
+      3,
+      3,
+      3,
+      2,
+      2,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      2,
+      2,
+      2
+     ],
+     "probability": [
+      0.981,
+      0.694,
+      0.878,
+      0.991,
+      0.993,
+      0.665,
+      0.902,
+      0.978,
+      0.434,
+      0.613,
+      0.635,
+      0.994,
+      0.867,
+      0.999,
+      0.973,
+      0.892,
+      0.986,
+      0.54,
+      1.0,
+      0.637,
+      0.987,
+      0.976,
+      0.651,
+      0.522,
+      1.0,
+      0.972,
+      0.972,
+      0.995,
+      0.996,
+      0.994,
+      0.998,
+      0.992,
+      0.941,
+      0.926,
+      0.974,
+      0.692,
+      0.793,
+      0.734,
+      0.992,
+      0.985,
+      0.993,
+      0.986,
+      0.897,
+      0.99,
+      0.998,
+      0.944,
+      0.97
+     ]
+    }
+   ]
+  }
+ }
+}
