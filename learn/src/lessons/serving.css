@@ -1,0 +1,31 @@
+/* Lesson 14: one scored question, and the lines a stream sends */
+.mcq__body { padding: 18px 20px 20px; }
+.mcq__pick { display: flex; flex-wrap: wrap; gap: 4px; }
+.mcq__pick button { min-inline-size: 32px; block-size: 32px; padding: 0 8px; border: 0; border-radius: 999px; background: transparent; color: var(--soft); font: 500 13px/1 var(--font-text); font-variant-numeric: tabular-nums; cursor: pointer; }
+.mcq__pick button:hover { background: rgb(255 255 255 / 0.1); }
+.mcq__pick button[aria-pressed='true'] { background: var(--paper); color: var(--stage); }
+.mcq__q { margin: 0 0 16px; font: 400 17px/1.5 var(--font-read); color: var(--paper); text-wrap: pretty; }
+.mcq ol.mcq__rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mcq__row { display: grid; grid-template-columns: minmax(0, 1fr) 4.5rem minmax(72px, 9rem); gap: 4px 16px; align-items: center; padding: 9px 12px; border-radius: 8px; background: var(--tile); outline: 2px solid transparent; outline-offset: -2px; transition: outline-color 0.2s; }
+.mcq__row--picked { outline-color: var(--hot); }
+.mcq__text { overflow-wrap: anywhere; font-size: 15px; color: var(--paper); }
+.mcq__text small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--soft); }
+.mcq__text small b { font-weight: 500; color: var(--paper); }
+.mcq__value { text-align: end; font: 500 14px/1 var(--font-text); font-variant-numeric: tabular-nums; color: var(--paper); }
+.mcq__track { block-size: 8px; border-radius: 4px; background: rgb(255 255 255 / 0.06); }
+.mcq__track i { display: block; block-size: 100%; min-inline-size: 4px; border-radius: 4px; background: var(--blue); transition: inline-size 0.4s ease-out, background-color 0.3s; }
+.mcq__row--picked .mcq__track i { background: var(--hot); }
+.mcq__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 12px 20px 14px; border-top: 1px solid var(--rule); background: #131a22; }
+.mcq__verdict { margin: 0; min-block-size: 1.5em; font-size: 14px; color: #d6dade; }
+@media (max-width: 560px) {
+  .mcq__row { grid-template-columns: minmax(0, 1fr) 4.5rem; }
+  .mcq__track { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mcq__row, .mcq__track i { transition: none; }
+}
+
+/* the lines of a streamed reply, as they arrive */
+.wire { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); font: 400 13px/1.6 var(--font-mono); overflow-x: auto; white-space: pre; }
+.wire i { font-style: normal; color: var(--muted); }
+.mcq li.mcq__row { margin: 0; }

@@ -1,0 +1,33 @@
+/* Lesson 7: the schedule figure and the run, snapshot by snapshot */
+.sched { block-size: 170px; }
+.accum { display: flex; gap: 4px; margin-top: 16px; }
+.accum i { flex: 1 1 0; max-inline-size: 44px; block-size: 10px; border-radius: 2px; background: rgb(255 255 255 / 0.1); }
+.accum i.accum__on { background: var(--blue); }
+.accum i.accum__on:last-child { background: var(--hot); }
+
+.run__chart { block-size: 220px; }
+.run__level { stroke: rgb(255 255 255 / 0.3); stroke-width: 1; stroke-dasharray: 2 4; vector-effect: non-scaling-stroke; }
+.run__dot { fill: var(--stage); stroke: var(--paper); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.run__dot--on { fill: var(--hot); stroke: var(--hot); }
+.run__ticks { position: relative; block-size: 20px; margin-top: 6px; font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.run__ticks span { position: absolute; translate: -50% 0; white-space: nowrap; }
+.run__ticks span:first-child { translate: 0 0; }
+.run__ticks span:last-child { translate: -100% 0; }
+.run__key { display: flex; flex-wrap: wrap; gap: 6px 20px; min-block-size: 0; }
+.run__swatch-dot { display: inline-block; inline-size: 9px; block-size: 9px; margin-inline-end: 7px; border: 1.5px solid var(--paper); border-radius: 50%; vertical-align: middle; }
+.run__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 28px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--rule); }
+.run__bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.run__bars li { display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr) 3rem; align-items: center; gap: 10px; font-size: 13px; color: var(--soft); }
+.run__bars b { text-align: end; color: var(--paper); font-weight: 500; font-variant-numeric: tabular-nums; }
+.run__track { block-size: 10px; border-radius: 3px; background: rgb(255 255 255 / 0.05); }
+.run__track i { display: block; block-size: 100%; border-radius: 3px; background: var(--blue); transition: inline-size 0.5s ease-out; }
+.run__bars li:last-child .run__track i { background: var(--hot); }
+.run__sample + .run__sample { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--rule); }
+.run__prompt { margin: 0 0 4px; font-size: 13px; color: var(--soft); }
+.run__prompt em { font-style: normal; }
+.run__text { margin: 0; font: 400 14px/1.55 var(--font-mono); color: var(--paper); overflow-wrap: anywhere; min-block-size: 3.1em; }
+.run .unit__english { margin: 4px 0 0; font-size: 13px; color: var(--soft); }
+.run .lab__player { grid-template-columns: auto minmax(0, 1fr); }
+@media (max-width: 799px) {
+  .run__body { grid-template-columns: minmax(0, 1fr); }
+}

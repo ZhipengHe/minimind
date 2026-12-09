@@ -1,0 +1,1198 @@
+{
+ "readme": {
+  "rows": {
+   "minimind-3": {
+    "ceval": 24.89,
+    "cmmlu": 25.38,
+    "arc": 28.49,
+    "piqa": 50.65,
+    "obqa": 23.6,
+    "hellaswag": 28.28,
+    "siqa": 34.19
+   },
+   "minimind-3-exam": {
+    "ceval": 30.98,
+    "cmmlu": 26.12,
+    "arc": 35.61,
+    "piqa": 56.26,
+    "obqa": 24.2,
+    "hellaswag": 28.4,
+    "siqa": 34.19
+   }
+  },
+  "standard_errors": {
+   "obqa": 1.9,
+   "ceval": 1.2,
+   "piqa": 1.2,
+   "siqa": 1.1,
+   "arc": 0.9,
+   "hellaswag": 0.5,
+   "cmmlu": 0.4
+  },
+  "average_gain_claimed_for_the_adapter": 2.9
+ },
+ "missing": [],
+ "arc_easy": {
+  "questions": 2376,
+  "questions_by_number_of_choices": {
+   "3": 7,
+   "4": 2365,
+   "5": 4
+  },
+  "share_right_by_guessing": 0.25016133557800224,
+  "share_right_by_always_taking_the_longest_choice": 0.26557239057239057,
+  "share_right_by_always_taking_the_shortest_choice": 0.24494949494949494,
+  "share_of_answers_by_position": [
+   0.25084175084175087,
+   0.24621212121212122,
+   0.26641414141414144,
+   0.2361111111111111
+  ],
+  "share_of_questions_where_the_position_holds_a_shortest_choice": [
+   0.5980639730639731,
+   0.25841750841750843,
+   0.19486531986531985,
+   0.2112794612794613
+  ],
+  "share_of_questions_with_more_than_one_shortest_choice": 0.20244107744107745,
+  "share_a_blind_pick_is_a_shortest_choice": 0.315993265993266,
+  "share_a_blind_pick_is_a_longest_choice": 0.3134750280583614,
+  "mean_characters_of_a_choice": 22.58257025576255,
+  "variants": {
+   "chat_template": {
+    "weights": "full_sft_768.pth",
+    "wrapper": "chat",
+    "seconds": 244.77478003501892,
+    "text_read": "<|im_start|>user\nQuestion: Which statement best explains why photosynthesis is the foundation of most food webs?\nAnswer:<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "text_scored": "Sunlight is the source of energy for nearly all ecosystems.",
+    "accuracy": {
+     "share": 0.35395622895622897,
+     "standard_error": 0.009812370644174563,
+     "questions": 2376,
+     "right": 841
+    },
+    "accuracy_per_character": {
+     "share": 0.34553872053872053,
+     "standard_error": 0.009757948730670473,
+     "questions": 2376,
+     "right": 821
+    },
+    "share_of_picks_by_position": [
+     0.31986531986531985,
+     0.27230639730639733,
+     0.21927609427609426,
+     0.18855218855218855
+    ],
+    "share_of_picks_that_are_a_shortest_choice": 0.46296296296296297,
+    "share_of_picks_that_are_a_longest_choice": 0.18644781144781145,
+    "share_of_picks_per_character_that_are_a_shortest_choice": 0.10858585858585859,
+    "share_of_picks_per_character_that_are_a_longest_choice": 0.5900673400673401
+   },
+   "assistant_header_only": {
+    "weights": "full_sft_768.pth",
+    "wrapper": "chat_without_the_empty_thinking_block",
+    "seconds": 228.67022514343262,
+    "text_read": "<|im_start|>user\nQuestion: Which statement best explains why photosynthesis is the foundation of most food webs?\nAnswer:<|im_end|>\n<|im_start|>assistant\n",
+    "text_scored": "Sunlight is the source of energy for nearly all ecosystems.",
+    "accuracy": {
+     "share": 0.34764309764309764,
+     "standard_error": 0.009771868846831044,
+     "questions": 2376,
+     "right": 826
+    },
+    "accuracy_per_character": {
+     "share": 0.32786195286195285,
+     "standard_error": 0.009632587076170127,
+     "questions": 2376,
+     "right": 779
+    },
+    "share_of_picks_by_position": [
+     0.31776094276094274,
+     0.2760942760942761,
+     0.21675084175084175,
+     0.1893939393939394
+    ],
+    "share_of_picks_that_are_a_shortest_choice": 0.46254208754208753,
+    "share_of_picks_that_are_a_longest_choice": 0.19234006734006734,
+    "share_of_picks_per_character_that_are_a_shortest_choice": 0.10143097643097643,
+    "share_of_picks_per_character_that_are_a_longest_choice": 0.6106902356902357
+   },
+   "plain": {
+    "weights": "full_sft_768.pth",
+    "wrapper": "plain",
+    "seconds": 196.19099760055542,
+    "text_read": "Question: Which statement best explains why photosynthesis is the foundation of most food webs?\nAnswer:",
+    "text_scored": " Sunlight is the source of energy for nearly all ecosystems.",
+    "accuracy": {
+     "share": 0.2904040404040404,
+     "standard_error": 0.009314833302936466,
+     "questions": 2376,
+     "right": 690
+    },
+    "accuracy_per_character": {
+     "share": 0.2836700336700337,
+     "standard_error": 0.009249781691140508,
+     "questions": 2376,
+     "right": 674
+    },
+    "share_of_picks_by_position": [
+     0.36658249158249157,
+     0.2478956228956229,
+     0.19234006734006734,
+     0.19318181818181818
+    ],
+    "share_of_picks_that_are_a_shortest_choice": 0.5824915824915825,
+    "share_of_picks_that_are_a_longest_choice": 0.14057239057239057,
+    "share_of_picks_per_character_that_are_a_shortest_choice": 0.20075757575757575,
+    "share_of_picks_per_character_that_are_a_longest_choice": 0.4537037037037037
+   },
+   "exam_adapter": {
+    "weights": "local_merge_exam_768.pth",
+    "wrapper": "chat",
+    "seconds": 244.97079205513,
+    "text_read": "<|im_start|>user\nQuestion: Which statement best explains why photosynthesis is the foundation of most food webs?\nAnswer:<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "text_scored": "Sunlight is the source of energy for nearly all ecosystems.",
+    "accuracy": {
+     "share": 0.3560606060606061,
+     "standard_error": 0.009825454608416157,
+     "questions": 2376,
+     "right": 846
+    },
+    "accuracy_per_character": {
+     "share": 0.3653198653198653,
+     "standard_error": 0.009880576614806942,
+     "questions": 2376,
+     "right": 868
+    },
+    "share_of_picks_by_position": [
+     0.3421717171717172,
+     0.2689393939393939,
+     0.20202020202020202,
+     0.18686868686868688
+    ],
+    "share_of_picks_that_are_a_shortest_choice": 0.5063131313131313,
+    "share_of_picks_that_are_a_longest_choice": 0.17045454545454544,
+    "share_of_picks_per_character_that_are_a_shortest_choice": 0.14267676767676768,
+    "share_of_picks_per_character_that_are_a_longest_choice": 0.5277777777777778
+   },
+   "pretrained_plain": {
+    "weights": "pretrain_768.pth",
+    "wrapper": "plain",
+    "seconds": 203.06277108192444,
+    "text_read": "Question: Which statement best explains why photosynthesis is the foundation of most food webs?\nAnswer:",
+    "text_scored": " Sunlight is the source of energy for nearly all ecosystems.",
+    "accuracy": {
+     "share": 0.26725589225589225,
+     "standard_error": 0.009080463246017426,
+     "questions": 2376,
+     "right": 635
+    },
+    "accuracy_per_character": {
+     "share": 0.2815656565656566,
+     "standard_error": 0.009228934764519166,
+     "questions": 2376,
+     "right": 669
+    },
+    "share_of_picks_by_position": [
+     0.35774410774410775,
+     0.25925925925925924,
+     0.19654882154882156,
+     0.18644781144781145
+    ],
+    "share_of_picks_that_are_a_shortest_choice": 0.5555555555555556,
+    "share_of_picks_that_are_a_longest_choice": 0.14183501683501684,
+    "share_of_picks_per_character_that_are_a_shortest_choice": 0.19318181818181818,
+    "share_of_picks_per_character_that_are_a_longest_choice": 0.4553872053872054
+   }
+  },
+  "share_of_answers_that_are_a_shortest_choice": 0.32112794612794615,
+  "share_of_answers_that_are_a_longest_choice": 0.3181818181818182,
+  "pairs": [
+   {
+    "first": "chat_template",
+    "second": "exam_adapter",
+    "questions": 2376,
+    "both_right": 622,
+    "only_the_first_right": 219,
+    "only_the_second_right": 224,
+    "neither_right": 1311,
+    "difference": 0.0021043771043771087,
+    "standard_error_as_a_pair": 0.008858297652959252,
+    "standard_error_as_two_separate_tests": 0.013883120031400013,
+    "chance_of_a_split_this_uneven": 0.8493003845205254
+   },
+   {
+    "first": "chat_template",
+    "second": "plain",
+    "questions": 2376,
+    "both_right": 392,
+    "only_the_first_right": 449,
+    "only_the_second_right": 298,
+    "neither_right": 1237,
+    "difference": -0.06355218855218858,
+    "standard_error_as_a_pair": 0.011428946406443138,
+    "standard_error_as_two_separate_tests": 0.013526703087074723,
+    "chance_of_a_split_this_uneven": 3.6643916444562086e-08
+   },
+   {
+    "first": "chat_template",
+    "second": "assistant_header_only",
+    "questions": 2376,
+    "both_right": 765,
+    "only_the_first_right": 76,
+    "only_the_second_right": 61,
+    "neither_right": 1474,
+    "difference": -0.006313131313131326,
+    "standard_error_as_a_pair": 0.004924517658829081,
+    "standard_error_as_two_separate_tests": 0.013845263676829863,
+    "chance_of_a_split_this_uneven": 0.23153716588439505
+   },
+   {
+    "first": "pretrained_plain",
+    "second": "plain",
+    "questions": 2376,
+    "both_right": 474,
+    "only_the_first_right": 161,
+    "only_the_second_right": 216,
+    "neither_right": 1525,
+    "difference": 0.02314814814814814,
+    "standard_error_as_a_pair": 0.008158112323213963,
+    "standard_error_as_two_separate_tests": 0.01300575685197509,
+    "chance_of_a_split_this_uneven": 0.005347629238824086
+   }
+  ],
+  "examples": [
+   {
+    "id": "Mercury_417466",
+    "question": "Which statement best explains why photosynthesis is the foundation of most food webs?",
+    "choices": [
+     "Sunlight is the source of energy for nearly all ecosystems.",
+     "Most ecosystems are found on land instead of in water.",
+     "Carbon dioxide is more available than other gases.",
+     "The producers in all ecosystems are plants."
+    ],
+    "labels": [
+     "A",
+     "B",
+     "C",
+     "D"
+    ],
+    "answer": 0,
+    "log_likelihoods": [
+     -42.587158203125,
+     -49.87591552734375,
+     -42.421165466308594,
+     -46.34285354614258
+    ],
+    "tokens": [
+     18,
+     16,
+     15,
+     14
+    ]
+   },
+   {
+    "id": "Mercury_7081673",
+    "question": "Which piece of safety equipment is used to keep mold spores from entering the respiratory system?",
+    "choices": [
+     "safety goggles",
+     "breathing mask",
+     "rubber gloves",
+     "lead apron"
+    ],
+    "labels": [
+     "A",
+     "B",
+     "C",
+     "D"
+    ],
+    "answer": 1,
+    "log_likelihoods": [
+     -24.78445816040039,
+     -28.283981323242188,
+     -24.10830307006836,
+     -33.1831169128418
+    ],
+    "tokens": [
+     7,
+     7,
+     6,
+     5
+    ]
+   },
+   {
+    "id": "Mercury_7239733",
+    "question": "Meiosis is a type of cell division in which germ cells divide to produce haploid cells. Where does meiosis occur?",
+    "choices": [
+     "brain cells",
+     "bone cells",
+     "muscle cells",
+     "ovary cells"
+    ],
+    "labels": [
+     "A",
+     "B",
+     "C",
+     "D"
+    ],
+    "answer": 3,
+    "log_likelihoods": [
+     -19.64251708984375,
+     -17.612567901611328,
+     -14.768393516540527,
+     -22.050189971923828
+    ],
+    "tokens": [
+     6,
+     5,
+     6,
+     5
+    ]
+   },
+   {
+    "id": "NYSEDREGENTS_2015_4_8",
+    "question": "Which characteristic describes the texture of a kitten's fur?",
+    "choices": [
+     "gray",
+     "warm",
+     "long",
+     "soft"
+    ],
+    "labels": [
+     "A",
+     "B",
+     "C",
+     "D"
+    ],
+    "answer": 3,
+    "log_likelihoods": [
+     -17.68096923828125,
+     -16.43072509765625,
+     -14.105523109436035,
+     -13.77983570098877
+    ],
+    "tokens": [
+     2,
+     2,
+     2,
+     1
+    ]
+   },
+   {
+    "id": "Mercury_7037258",
+    "question": "Which best describes the structure of an atom?",
+    "choices": [
+     "a lightweight core surrounded by neutral particles",
+     "a massive core surrounded by negatively-charged particles",
+     "a network of interacting positive and negative particles",
+     "overlapping layers of neutral, positive, and negative particles"
+    ],
+    "labels": [
+     "A",
+     "B",
+     "C",
+     "D"
+    ],
+    "answer": 1,
+    "log_likelihoods": [
+     -52.7189826965332,
+     -61.297271728515625,
+     -48.40219497680664,
+     -62.22763442993164
+    ],
+    "tokens": [
+     15,
+     21,
+     12,
+     20
+    ]
+   },
+   {
+    "id": "CSZ20679",
+    "question": "To express the distance between the Milky Way galaxy and other galaxies, the most appropriate unit of measurement is the",
+    "choices": [
+     "meter.",
+     "kilometer.",
+     "light-year.",
+     "astronomical unit."
+    ],
+    "labels": [
+     "A",
+     "B",
+     "C",
+     "D"
+    ],
+    "answer": 2,
+    "log_likelihoods": [
+     -15.494672775268555,
+     -20.754392623901367,
+     -36.703575134277344,
+     -27.694503784179688
+    ],
+    "tokens": [
+     3,
+     5,
+     5,
+     7
+    ]
+   },
+   {
+    "id": "Mercury_182158",
+    "question": "A student has just completed a laboratory activity. What is the last action that the student should perform before leaving the lab area?",
+    "choices": [
+     "wash hands",
+     "turn off all equipment",
+     "put away all glassware",
+     "wash instruments and table tops"
+    ],
+    "labels": [
+     "A",
+     "B",
+     "C",
+     "D"
+    ],
+    "answer": 0,
+    "log_likelihoods": [
+     -27.441173553466797,
+     -35.376338958740234,
+     -57.260955810546875,
+     -59.02519226074219
+    ],
+    "tokens": [
+     4,
+     7,
+     8,
+     10
+    ]
+   },
+   {
+    "id": "Mercury_7216668",
+    "question": "Students are investigating the effects of different fertilizers on plant growth. Which units would be best to measure the mass of the fertilizer used?",
+    "choices": [
+     "meters",
+     "centimeters",
+     "grams",
+     "milligrams"
+    ],
+    "labels": [
+     "A",
+     "B",
+     "C",
+     "D"
+    ],
+    "answer": 2,
+    "log_likelihoods": [
+     -15.879692077636719,
+     -17.005338668823242,
+     -16.78532600402832,
+     -21.072677612304688
+    ],
+    "tokens": [
+     2,
+     3,
+     2,
+     5
+    ]
+   },
+   {
+    "id": "MCAS_2001_5_19",
+    "question": "Plants use sunlight to make",
+    "choices": [
+     "soil.",
+     "minerals.",
+     "food.",
+     "water."
+    ],
+    "labels": [
+     "A",
+     "B",
+     "C",
+     "D"
+    ],
+    "answer": 2,
+    "log_likelihoods": [
+     -21.009504318237305,
+     -21.5261287689209,
+     -17.320938110351562,
+     -15.794198989868164
+    ],
+    "tokens": [
+     3,
+     4,
+     3,
+     3
+    ]
+   },
+   {
+    "id": "Mercury_SC_413631",
+    "question": "Which of these correctly identifies the way materials are transported in a plant?",
+    "choices": [
+     "Xylem carries water from the roots to the leaves.",
+     "Phloem carries minerals from the roots to the leaves.",
+     "Xylem carries sugars from the flowers to the stems.",
+     "Phloem carries water from the flowers to the stems."
+    ],
+    "labels": [
+     "A",
+     "B",
+     "C",
+     "D"
+    ],
+    "answer": 0,
+    "log_likelihoods": [
+     -45.019927978515625,
+     -57.71269607543945,
+     -56.26031494140625,
+     -54.26747131347656
+    ],
+    "tokens": [
+     15,
+     18,
+     16,
+     16
+    ]
+   },
+   {
+    "id": "MCAS_2005_5_10",
+    "question": "When trees develop leaves in the spring, 10 changes occur on the forest floor. Why does the development of leaves cause changes on the forest floor?",
+    "choices": [
+     "Rainfall increases.",
+     "Sunlight is reduced.",
+     "Wind speed increases.",
+     "Animal migration is stopped."
+    ],
+    "labels": [
+     "A",
+     "B",
+     "C",
+     "D"
+    ],
+    "answer": 1,
+    "log_likelihoods": [
+     -22.067283630371094,
+     -30.24301528930664,
+     -26.158679962158203,
+     -46.15156555175781
+    ],
+    "tokens": [
+     7,
+     7,
+     7,
+     11
+    ]
+   },
+   {
+    "id": "Mercury_7166145",
+    "question": "The circulatory system and the endocrine system work together in the human body. Which describes one way in which these systems interact?",
+    "choices": [
+     "taking in oxygen and transporting it to cells of the body",
+     "releasing hormones and transporting them to cells of the body",
+     "absorbing nutrients from food and transporting them to cells in the body",
+     "collecting waste products from the cells and transporting it out of the body"
+    ],
+    "labels": [
+     "A",
+     "B",
+     "C",
+     "D"
+    ],
+    "answer": 1,
+    "log_likelihoods": [
+     -67.49769592285156,
+     -62.494964599609375,
+     -50.96329879760742,
+     -49.96065902709961
+    ],
+    "tokens": [
+     20,
+     21,
+     25,
+     21
+    ]
+   }
+  ]
+ },
+ "harness_arc_easy": {
+  "version": "0.4.13",
+  "command": "uv run --python .venv --no-project --with lm-eval lm_eval --model hf --model_args pretrained=out/hf/minimind-3,dtype=auto --tasks arc_easy --batch_size 16 --device cpu --trust_remote_code --apply_chat_template --log_samples --output_path out/eval/lm_eval_arc",
+  "accuracy": 0.3547979797979798,
+  "standard_error": 0.009817629113069697,
+  "accuracy_per_character": 0.3463804713804714,
+  "right": 843,
+  "questions": 2376,
+  "questions_with_the_same_strings_as_this_scorer": 2376,
+  "largest_difference_in_a_score": 0.14101409912109375,
+  "mean_difference_in_a_score": 0.017178707630880488,
+  "questions_where_the_top_two_scores_are_equal": 7,
+  "questions_where_the_pick_differs": 5,
+  "of_those_the_harness_right": 2,
+  "of_those_the_scorer_right": 0,
+  "largest_gap_between_the_top_two_where_the_pick_differs": 0.057964324951171875
+ },
+ "harness_arc_easy_without_the_template": {
+  "version": "0.4.13",
+  "command": "uv run --python .venv --no-project --with lm-eval lm_eval --model hf --model_args pretrained=out/hf/minimind-3,dtype=auto --tasks arc_easy --batch_size 16 --device cpu --trust_remote_code --log_samples --output_path out/eval/lm_eval_arc_plain",
+  "accuracy": 0.289983164983165,
+  "standard_error": 0.009310840970769034,
+  "accuracy_per_character": 0.28324915824915825,
+  "right": 689,
+  "questions": 2376,
+  "questions_with_the_same_strings_as_this_scorer": 2376,
+  "largest_difference_in_a_score": 0.3533477783203125,
+  "mean_difference_in_a_score": 0.031052756443301972,
+  "questions_where_the_top_two_scores_are_equal": 2,
+  "questions_where_the_pick_differs": 2,
+  "of_those_the_harness_right": 0,
+  "of_those_the_scorer_right": 1,
+  "largest_gap_between_the_top_two_where_the_pick_differs": 0.00646209716796875
+ },
+ "harness_arc_easy_with_the_exam_adapter": {
+  "version": "0.4.13",
+  "command": "uv run --python .venv --no-project --with lm-eval lm_eval --model hf --model_args pretrained=out/hf/minimind-3-exam,dtype=auto --tasks arc_easy --batch_size 16 --device cpu --trust_remote_code --apply_chat_template --log_samples --output_path out/eval/lm_eval_arc_exam",
+  "accuracy": 0.3560606060606061,
+  "standard_error": 0.009825454608416313,
+  "accuracy_per_character": 0.3648989898989899,
+  "right": 846,
+  "questions": 2376,
+  "questions_with_the_same_strings_as_this_scorer": 2376,
+  "largest_difference_in_a_score": 0.08253097534179688,
+  "mean_difference_in_a_score": 0.012346095936299708,
+  "questions_where_the_top_two_scores_are_equal": 2,
+  "questions_where_the_pick_differs": 4,
+  "of_those_the_harness_right": 1,
+  "of_those_the_scorer_right": 1,
+  "largest_gap_between_the_top_two_where_the_pick_differs": 0.01480865478515625
+ },
+ "ceval": {
+  "released": {
+   "subjects": 52,
+   "questions": 1346,
+   "accuracy_reported": 0.2585438335809807,
+   "standard_error_reported": 0.011844072518079358,
+   "accuracy": {
+    "share": 0.2585438335809807,
+    "standard_error": 0.011938470498457952,
+    "questions": 1346,
+    "right": 348
+   },
+   "share_of_picks_by_letter": [
+    0.05200594353640416,
+    0.003714710252600297,
+    0.7659732540861813,
+    0.17830609212481427
+   ],
+   "share_of_answers_by_letter": [
+    0.2303120356612184,
+    0.25185735512630014,
+    0.2555720653789004,
+    0.262258543833581
+   ],
+   "example": {
+    "text_read": "<|im_start|>system\n以下是中国关于注册会计师的单项选择题，请选出其中的正确答案。\n\n<|im_end|>\n<|im_start|>user\n下列关于税法基本原则的表述中，不正确的是____。\nA. 税收法定原则包括税收要件法定原则和税务合法性原则\nB. 税收公平原则源于法律上的平等性原则\nC. 税收效率原则包含经济效率和行政效率两个方面\nD. 税务机关按法定程序依法征税，可以自由做出减征、停征或免征税款的决定\n答案：<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "text_scored": [
+     "A",
+     "B",
+     "C",
+     "D"
+    ]
+   }
+  },
+  "with_the_exam_adapter": {
+   "subjects": 52,
+   "questions": 1346,
+   "accuracy_reported": 0.30683506686478457,
+   "standard_error_reported": 0.012667418074598908,
+   "accuracy": {
+    "share": 0.30683506686478457,
+    "standard_error": 0.012575047831340303,
+    "questions": 1346,
+    "right": 413
+   },
+   "share_of_picks_by_letter": [
+    0.02600297176820208,
+    0.3974739970282318,
+    0.19836552748885586,
+    0.37815750371471024
+   ],
+   "share_of_answers_by_letter": [
+    0.2303120356612184,
+    0.25185735512630014,
+    0.2555720653789004,
+    0.262258543833581
+   ],
+   "example": {
+    "text_read": "<|im_start|>system\n以下是中国关于注册会计师的单项选择题，请选出其中的正确答案。\n\n<|im_end|>\n<|im_start|>user\n下列关于税法基本原则的表述中，不正确的是____。\nA. 税收法定原则包括税收要件法定原则和税务合法性原则\nB. 税收公平原则源于法律上的平等性原则\nC. 税收效率原则包含经济效率和行政效率两个方面\nD. 税务机关按法定程序依法征税，可以自由做出减征、停征或免征税款的决定\n答案：<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "text_scored": [
+     "A",
+     "B",
+     "C",
+     "D"
+    ]
+   }
+  },
+  "pair": {
+   "questions": 1346,
+   "both_right": 121,
+   "only_the_first_right": 227,
+   "only_the_second_right": 292,
+   "neither_right": 706,
+   "difference": 0.04829123328380386,
+   "standard_error_as_a_pair": 0.01687412715276811,
+   "standard_error_as_two_separate_tests": 0.017333076289541418,
+   "chance_of_a_split_this_uneven": 0.00491712121097149
+  }
+ },
+ "readme_cells": [
+  {
+   "test": "arc",
+   "model": "minimind-3",
+   "readme_percent": 28.49,
+   "questions": 2376,
+   "with_the_template": 843,
+   "without_the_template": 689,
+   "readme_right": 677,
+   "readme_percent_from_that_count": 28.493265993265993
+  },
+  {
+   "test": "arc",
+   "model": "minimind-3-exam",
+   "readme_percent": 35.61,
+   "questions": 2376,
+   "with_the_template": 846,
+   "without_the_template": 680,
+   "readme_right": 846,
+   "readme_percent_from_that_count": 35.60606060606061
+  },
+  {
+   "test": "ceval",
+   "model": "minimind-3",
+   "readme_percent": 24.89,
+   "questions": 1346,
+   "with_the_template": 348,
+   "without_the_template": 327,
+   "readme_right": 335,
+   "readme_percent_from_that_count": 24.88855869242199
+  },
+  {
+   "test": "ceval",
+   "model": "minimind-3-exam",
+   "readme_percent": 30.98,
+   "questions": 1346,
+   "with_the_template": 413,
+   "without_the_template": 331,
+   "readme_right": 417,
+   "readme_percent_from_that_count": 30.98068350668648
+  }
+ ],
+ "convert": {
+  "tensors_in_the_weight_file": 91,
+  "tensors_the_library_s_class_expects": 91,
+  "same_names_and_shapes": true,
+  "class_written_in_the_config": "Qwen3ForCausalLM",
+  "files": {
+   "chat_template.jinja": 3979,
+   "config.json": 901,
+   "generation_config.json": 73,
+   "model.safetensors": 127834168,
+   "special_tokens_map.json": 1111,
+   "tokenizer.json": 451182,
+   "tokenizer_config.json": 7880
+  },
+  "weight_file_megabytes": 137.683346,
+  "against_the_repository_s_class": {
+   "texts": 3,
+   "positions": 76,
+   "largest_logit_difference": 6.020069122314453e-05,
+   "largest_logit": 25.7082462310791,
+   "positions_with_the_same_top_token": 76
+  },
+  "against_the_published_folder": {
+   "tensors": 90,
+   "tensors_equal_bit_for_bit": 90,
+   "other_files": 5,
+   "other_files_with_the_same_text": 5
+  },
+  "merged_adapter": {
+   "matrices_changed": 16,
+   "matrices": 58,
+   "values_in_those_matrices": 9437184,
+   "values_changed_in_the_16_bit_file": 9345686,
+   "adapter_megabytes": 0.797543,
+   "largest_logit_difference_between_merged_and_kept_beside": 0.012438058853149414,
+   "largest_logit_difference_the_adapter_makes": 14.578245162963867
+  }
+ },
+ "sample": {
+  "temperature": 0.85,
+  "top_p": 0.95,
+  "seeds": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "longest_answer_in_tokens": 64,
+  "longest_answer_in_the_script": 8192,
+  "prompts": [
+   {
+    "prompt": "你有什么特长？",
+    "sampled": [
+     "作为一个AI，我没有个人特长或特长。我的存在是为了提供帮助、解答问题和提供信息。如果你需要了解某个特定领域的知识，比如编程、科学、技术、文化、艺术等，我都可以在这里找到相关的信息。如果你需要帮助规划路线、解决问题或提供相关",
+     "作为一个AI模型，我具备许多特长，包括但不限于：\n\n1. **语言理解与生成**：能够理解并生成人类语言，包括但不限于英语、西班牙语、法语、德语等。\n2. **逻辑推理**：能够分析和推理逻辑关系，包括因果",
+     "作为AI助手，我专注于提供准确、快速的信息和帮助。以下是一些我的特长：\n\n1. **信息查询**：我可以快速获取和整理各种信息，包括新闻、天气、股票、健康、历史、科技、文化等。\n\n2. **日程管理**：我可以帮助用户管理",
+     "作为AI助手，我具备多种特长，但我更可能发挥出各自的特长。以下是一些可能具有优势的特长：\n\n1. **自然语言处理（NLP）**：我可以理解、生成和翻译人类语言，包括但不限于问答、文本摘要、翻译、对话系统等。\n"
+    ],
+    "without_sampling": "作为AI助手，我具备多种特长，包括但不限于：\n\n1. **语言理解与生成**：能够理解并生成人类语言，包括中文、英文、日文、韩文等，以及各种主题的文本。\n\n2. **信息检索与知识检索**：能够从大量",
+    "different_answers": 4,
+    "tokens_shared_at_the_start": {
+     "mean": 2.0,
+     "largest": 5
+    }
+   },
+   {
+    "prompt": "为什么天空是蓝色的",
+    "sampled": [
+     "天空是蓝色的原因主要有以下几点：\n\n1. **反射与散射**：蓝色光线具有反射光线的能力。当你在天空中移动时，你将不再看到蓝色的光，这就是为什么我们看到的天空是蓝色的",
+     "天空呈现蓝色的原因主要是由于光的散射和散射的方向。当太阳光进入地球大气层时，大部分部分（称为色散散射）将被散射出来，并且这些散射路径被进一步扩大。具体来说，如果太阳",
+     "天空之所以是蓝色的，主要是因为地球的大气层中的氧气主要由氮气和氧气组成。地球大气层主要由气体分子构成，这些分子中的分子可以自由运动，使得空气中的氧气能够与空气中的氧气分子",
+     "天空的蓝色是由大气中的气体（如水蒸气和空气）以及天空中其他颜色（如蔚蓝、橙色、紫色、黄色、橙色、红色、紫色等）以及它们对可见光的影响共同"
+    ],
+    "without_sampling": "天空之所以呈现蓝色，主要是因为大气中的气体和微粒散射了太阳光中的蓝色光。以下是几个关键原因：\n\n1. **散射效应**：大气中的气体和微粒会散射太阳光中的蓝色",
+    "different_answers": 4,
+    "tokens_shared_at_the_start": {
+     "mean": 2.0,
+     "largest": 2
+    }
+   },
+   {
+    "prompt": "请用Python写一个计算斐波那契数列的函数",
+    "sampled": [
+     "要计算斐波那契数列的斐波那契数列，我们可以定义一个函数，该函数接受两个参数：第一个斐波那契数（前两个数是0和1）和第二个数（第二个数是0和1）。函数将返回斐波那",
+     "当然可以！下面是一个使用Python编写的计算斐波那契数列的函数，你可以根据需要修改和扩展这个函数以满足不同的需求：\n\n```python\ndef fibonacci(n):\n    if n <= 0:\n        print(\"输入的数字应为正整数\")\n        return\n    \n    if n == 1",
+     "下面是一个使用Python编写的计算斐波那契数列函数：\n\n```python\ndef fibonacci(n):\n    if n <= 0:\n        return \"输入的值应为正整数。\"\n    elif n == 1:\n        return [0]\n    elif n == 2:\n        return [",
+     "当然，下面是一个使用递归和动态规划两种方法来计算斐波那契数列的Python函数：\n\n### 递归方法\n递归方法基于斐波那契数列的定义。递归方法通常使用一个循环来逐步计算斐波那契数列的值。\n\n```python\ndef f"
+    ],
+    "without_sampling": "当然，下面是一个使用Python编写的计算斐波那契数列的函数。斐波那契数列是一个数列，其中每个数字是前两个数字的和，通常从0和1开始。\n\n```python\ndef fibonacci(n):\n    if n <= 0:\n        return []",
+    "different_answers": 4,
+    "tokens_shared_at_the_start": {
+     "mean": 0.0,
+     "largest": 0
+    }
+   },
+   {
+    "prompt": "解释一下\"光合作用\"的基本过程",
+    "sampled": [
+     "光合作用是植物、某些细菌和藻类利用阳光、空气和水共同作用，将二氧化碳和水转化为能量和氧气的过程。这个过程主要发生在植物叶片中，也就是植物的叶子中。\n\n光合作用的主要过程包括：\n",
+     "光合作用是植物、某些细菌和藻类利用光能将二氧化碳和水转化为有机物和氧气的过程。这一过程在植物细胞中发挥着至关重要的作用，主要分为两个阶段：光反应和暗反应。\n\n1. **光反应**：光",
+     "\"光合作用\"的基本过程可以分为两个主要阶段：光反应和暗反应。\n\n### 光反应\n\n光反应发生在光能的转换和利用过程中，通过光反应产生ATP（三磷酸腺苷）和NADPH（还原型烟",
+     "\"光合作用\"是植物、某些细菌和藻类中利用光能将二氧化碳和水转化为有机物和氧气的过程。这个过程主要分为两个阶段：\n\n### 1. 光反应（ATP和NADPH）\n\n- **光反应"
+    ],
+    "without_sampling": "光合作用是植物、某些细菌和藻类利用光能将二氧化碳和水转化为有机物质（如葡萄糖）和氧气的过程。这个过程主要发生在植物的叶子中，通过叶绿体内的叶绿素吸收阳光，将",
+    "different_answers": 4,
+    "tokens_shared_at_the_start": {
+     "mean": 3.1666666666666665,
+     "largest": 14
+    }
+   },
+   {
+    "prompt": "如果明天下雨，我应该如何出门",
+    "sampled": [
+     "如果明天下雨，你可以按照以下步骤出门：\n\n1. **准备雨具**：确保你有足够的雨具，如雨衣、雨伞等。如果可能，携带雨伞或雨衣。\n\n2. **规划路线**：尽量选择一个适合下",
+     "如果明天下雨，出门的最佳方法是考虑天气预报和出行安排。以下是一些建议：\n\n1. **查看天气预报**：首先，查看你所在地区的天气预报。许多地方的天气预报提供了大致的预警信息，如暴雨、大雪",
+     "明天下雨是户外活动的好时机，可以选择在室内活动，或者你计划出门。以下是一些实用的建议：\n\n1. **雨具出门**：如果可能，携带雨伞或雨衣。如果可能，带上雨衣，雨衣可以",
+     "如果你明天下雨，你应该准备一些出门的衣物和防水措施：\n\n1. **检查门窗**：确保门窗锁好，没有损坏，以防止雨水进出。\n\n2. **穿着适当**：穿着长袖衣物和长"
+    ],
+    "without_sampling": "如果明天下雨，出门前最好带伞或准备一些防水的衣物，以应对可能的雨水。以下是一些基本的出门建议：\n\n1. **携带雨具**：出门前至少准备一双雨伞或雨衣，以防突然下",
+    "different_answers": 4,
+    "tokens_shared_at_the_start": {
+     "mean": 1.0,
+     "largest": 6
+    }
+   },
+   {
+    "prompt": "比较一下猫和狗作为宠物的优缺点",
+    "sampled": [
+     "猫和狗作为宠物的优点和缺点可以从多个角度进行比较：\n\n### 优点：\n\n1. **独立性**：猫和狗通常被认为是独立的个体，不需要像狗那样频繁地照顾一只猫。它们可以在不同的",
+     "猫和狗作为宠物的优缺点如下：\n\n优点：\n\n1. **情感需求高**：猫通常被认为是温和、安静的动物，能够安静地陪伴主人，增强主人与猫之间的亲密联系。\n\n2.",
+     "猫和狗作为宠物，各有其独特的优点和缺点。下面是对这两种宠物的简要比较：\n\n### 猫：优点\n\n1. **独立性强**：猫通常比狗更独立，不需要像狗那样频繁的互动和",
+     "猫和狗作为宠物，各有其独特的优缺点，下面分别进行比较：\n\n### 猫的优点：\n\n1. **独立性与保护性**：猫是相对独立的动物，不像狗那样有太多的生存空间和社交需求。"
+    ],
+    "without_sampling": "猫和狗作为宠物的优缺点如下：\n\n优点：\n1. 独立性：猫和狗都非常独立，不需要像狗那样频繁地照顾它们，这使得它们在家庭中非常受欢迎。\n2. 社交性：猫和狗都",
+    "different_answers": 4,
+    "tokens_shared_at_the_start": {
+     "mean": 8.333333333333334,
+     "largest": 13
+    }
+   },
+   {
+    "prompt": "解释什么是机器学习",
+    "sampled": [
+     "机器学习是人工智能的一个分支，它使计算机能够在不进行明确编程的情况下从数据中学习并改进性能，而无需明确编程。机器学习是人工智能的一个重要分支，它使计算机能够从数据中学习，从而实现自动化的决策和预测。\n\n机器学习的核心思想是：通过算法",
+     "机器学习是人工智能的一个分支，它使计算机能够在不进行明确编程的情况下从数据中学习和改进。简单来说，机器学习就是让计算机通过经验来学习并改进它们的决策和行动能力。",
+     "## 什么是机器学习\n\n机器学习是人工智能的一个分支，它让计算机能够在不被明确编程的情况下，通过分析大量数据来自动学习和改进。简单来说，就是让计算机通过学习数据规律、识别模式和做出预测。\n\n### 核心概念\n\n- **数据：输入",
+     "机器学习是人工智能的一个分支，它使计算机能够从数据中学习并做出预测或决策，而无需明确编程。简单来说，机器学习是让计算机通过数据和经验来学习和改进其性能的能力。"
+    ],
+    "without_sampling": "机器学习是人工智能的一个分支，它使计算机能够在不进行明确编程的情况下从数据中学习并改进其性能。简单来说，机器学习就是让计算机通过经验自动改进其性能的过程。\n\n机器学习的核心思想是：通过算法让计算机从数据中学习规律，并利用这些规律",
+    "different_answers": 4,
+    "tokens_shared_at_the_start": {
+     "mean": 7.0,
+     "largest": 20
+    }
+   },
+   {
+    "prompt": "推荐一些中国的美食",
+    "sampled": [
+     "中国的美食文化非常丰富多彩，除了传统的川菜、粤菜、苏菜、荔枝这些美食类型，还有很多其他值得尝试的美食。以下是一些广受欢迎的中国美食：\n\n1. **麻婆豆腐**：这是一",
+     "中国是一个独特的城市，以其丰富的文化、美食和多样化的饮食文化而闻名。以下是一些推荐的美食：\n\n1. **北京烤鸭**：北京烤鸭是中国的代表性美食，以皮脆肉嫩、色泽红亮而闻名。",
+     "中国美食文化丰富多彩，每一种美食背后都有其深厚的历史和特色。以下是一些广受欢迎的中国美食推荐：\n\n1. **北京烤鸭**：北京烤鸭是北京的代表性美食，以其皮脆肉嫩、色",
+     "中国美食丰富多彩，丰富多样，每一种菜系都有其独特的魅力和特色。以下是一些推荐的中国美食：\n\n1. **北京烤鸭**：是中国北京的代表之一，以其皮脆肉嫩、色泽红润而闻名。烤"
+    ],
+    "without_sampling": "中国美食文化丰富多彩，不同地区和口味的特色美食也各有特色。以下是一些广受欢迎的中国美食推荐：\n\n1. **北京烤鸭**：北京烤鸭是中国最著名的菜肴之一，以其皮脆肉嫩、色",
+    "different_answers": 4,
+    "tokens_shared_at_the_start": {
+     "mean": 1.3333333333333333,
+     "largest": 3
+    }
+   }
+  ]
+ },
+ "serve": {
+  "address_in_the_script": {
+   "host": "0.0.0.0",
+   "port": 8998
+  },
+  "address_used_here": "127.0.0.1",
+  "values_stored_as": "float16",
+  "threads": 6,
+  "processor_in_use_before_the_timings_percent": 23.7,
+  "in_one_piece": {
+   "status": 200,
+   "keys": [
+    "id",
+    "object",
+    "created",
+    "model",
+    "choices"
+   ],
+   "keys_of_the_message": [
+    "role",
+    "content"
+   ],
+   "finish_reason": "stop",
+   "content": "天空之所以呈现蓝色，主要是因为大气中的气体和微粒散射了太阳光中的蓝色光。以下是几个关键原因：\n\n1. **散射效应**：大气中的气体和微粒会散射太阳光中的蓝色光。当太阳光照射到大气层时，蓝色光被散射到各个方向，而红色光则被散射",
+   "seconds": 1.2572924999985844,
+   "new_tokens": 96,
+   "prompt_tokens": 24,
+   "tokens_a_second": 79.9045939124145,
+   "question": "为什么天空是蓝色的",
+   "token_cap": 96,
+   "has_a_usage_count": false
+  },
+  "as_a_stream": {
+   "status": 200,
+   "content_type": "text/event-stream; charset=utf-8",
+   "events": 85,
+   "first_lines": [
+    "data: {\"choices\": [{\"delta\": {\"content\": \"天\"}}]}",
+    "",
+    "data: {\"choices\": [{\"delta\": {\"content\": \"空\"}}]}",
+    "",
+    "data: {\"choices\": [{\"delta\": {\"content\": \"之\"}}]}",
+    ""
+   ],
+   "last_lines": [
+    "data: {\"choices\": [{\"delta\": {\"content\": \"射\"}}]}",
+    "data: {\"choices\": [{\"delta\": {}, \"finish_reason\": \"stop\"}]}"
+   ],
+   "keys_of_an_event": [
+    "choices"
+   ],
+   "ends_with_a_done_line": false,
+   "seconds_to_the_first_event": 0.031164399930275977,
+   "seconds": 1.124848699895665,
+   "new_tokens": 96,
+   "tokens_a_second": 86.16167250954852,
+   "same_text_as_in_one_piece": true,
+   "characters": 113
+  },
+  "defaults": {
+   "temperature": 0.7,
+   "top_p": 0.92,
+   "max_tokens": 8192,
+   "stream": true
+  },
+  "positions_the_model_was_built_for": 32768,
+  "thinking": [
+   {
+    "token_cap": 192,
+    "new_tokens": 192,
+    "as_a_stream": {
+     "reasoning_characters": 258,
+     "content_characters": 0,
+     "reasoning": "嗯，用户问为什么天空是蓝色的，这个问题看起来有点奇怪。首先，我得回忆一下天空的颜色。蓝色通常是因为阳光照射到蓝色的表面，所以看起来是蓝色的。但为什么会有人会这样呢？可能用户有误解，或者是想测试我的理解能力。\n\n我应该先解释蓝色的颜色，然后解释为什么天空是蓝色的。可能用户是想测试我的语言能力，或者是想了解天空的颜色背后的原因。我需要确保回答既准确又易懂，避免使用过于专业的术语，但又要保持准确性。\n\n另外，用户可能对天空的颜色有误解，或者想了解为什么天空是蓝色的。这时候，我应该用简单明了的语言，解释蓝色的颜色背后的",
+     "content": ""
+    },
+    "in_one_piece": {
+     "keys_of_the_message": [
+      "role",
+      "content"
+     ],
+     "reasoning_characters": 0,
+     "content_characters": 258,
+     "content": "嗯，用户问为什么天空是蓝色的，这个问题看起来有点奇怪。首先，我得回忆一下天空的颜色。蓝色通常是因为阳光照射到蓝色的表面，所以看起来是蓝色的。但为什么会有人会这样呢？可能用户有误解，或者是想测试我的理解能力。\n\n我应该先解释蓝色的颜色，然后解释为什么天空是蓝色的。可能用户是想测试我的语言能力，或者是想了解天空的颜色背后的原因。我需要确保回答既准确又易懂，避免使用过于专业的术语，但又要保持准确性。\n\n另外，用户可能对天空的颜色有误解，或者想了解为什么天空是蓝色的。这时候，我应该用简单明了的语言，解释蓝色的颜色背后的"
+    }
+   },
+   {
+    "token_cap": 1024,
+    "new_tokens": 603,
+    "as_a_stream": {
+     "reasoning_characters": 497,
+     "content_characters": 298,
+     "reasoning": "嗯，用户问为什么天空是蓝色的，这个问题看起来有点奇怪。首先，我得回忆一下天空的颜色。蓝色通常是因为阳光照射到蓝色的表面，所以看起来是蓝色的。但为什么会有人会这样呢？可能用户有误解，或者是想测试我的理解能力。\n\n我应该先解释蓝色的颜色，然后解释为什么天空是蓝色的。可能用户是想测试我的语言能力，或者是想了解天空的颜色背后的原因。我需要确保回答既准确又易懂，避免使用过于专业的术语，但又要保持准确性。\n\n另外，用户可能对天空的颜色有误解，或者想了解为什么天空是蓝色的。这时候，我应该用简单明了的语言，解释蓝色的颜色背后的原因，比如阳光、云层、大气层等。同时，可以提到天空的颜色是因为阳光照射到蓝色的表面，所以看起来是蓝色的。\n\n还要注意用户可能的深层需求，比如他们可能想了解天空的颜色背后的科学原理，或者想确认我的理解是否正确。因此，在回答中可以适当提到天空的颜色背后的科学原理，比如光的折射、反射、反射等，这样用户能更好地理解。\n\n最后，确保回答结构清晰，先解释蓝色的颜色，再解释为什么是蓝色，最后总结天空的颜色背后的科学原理。这样用户就能清楚地理解为什么天空是蓝色的原因，以及背后的科学原理。\n",
+     "content": "天空是蓝色的，这是因为阳光照射到蓝色的表面，使得蓝色的表面被光线反射，从而呈现出蓝色的颜色。以下是详细解释：\n\n1. **光的折射**：当阳光照射到蓝色的表面时，光线会被反射回来，形成我们看到的蓝色光。这种现象称为光的折射。\n\n2. **反射**：当阳光照射到蓝色的表面时，光线会被反射回来，形成我们看到的蓝色光。\n\n3. **反射**：当阳光照射到蓝色的表面时，光线会被反射回来，形成我们看到的蓝色光。\n\n4. **反射**：当阳光照射到蓝色的表面时，光线会被反射回来，形成我们看到的蓝色光。\n\n因此，天空是蓝色的，是因为阳光照射到蓝色的表面，使得蓝色的表面被反射回来，形成我们看到的蓝色光。\n"
+    },
+    "in_one_piece": {
+     "keys_of_the_message": [
+      "role",
+      "content",
+      "reasoning_content"
+     ],
+     "reasoning_characters": 496,
+     "content_characters": 297,
+     "content": "天空是蓝色的，这是因为阳光照射到蓝色的表面，使得蓝色的表面被光线反射，从而呈现出蓝色的颜色。以下是详细解释：\n\n1. **光的折射**：当阳光照射到蓝色的表面时，光线会被反射回来，形成我们看到的蓝色光。这种现象称为光的折射。\n\n2. **反射**：当阳光照射到蓝色的表面时，光线会被反射回来，形成我们看到的蓝色光。\n\n3. **反射**：当阳光照射到蓝色的表面时，光线会被反射回来，形成我们看到的蓝色光。\n\n4. **反射**：当阳光照射到蓝色的表面时，光线会被反射回来，形成我们看到的蓝色光。\n\n因此，天空是蓝色的，是因为阳光照射到蓝色的表面，使得蓝色的表面被反射回来，形成我们看到的蓝色光。"
+    }
+   }
+  ],
+  "tool": {
+   "question": "北京今天天气怎么样？",
+   "tool": "get_current_weather",
+   "stream": {
+    "events_with_a_tool_call": [
+     {
+      "choices": [
+       {
+        "delta": {
+         "tool_calls": [
+          {
+           "id": "call_1796830640_0",
+           "type": "function",
+           "function": {
+            "name": "get_current_weather",
+            "arguments": "{\"location\": \"北京\"}"
+           },
+           "index": 0
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "content": "",
+    "finish_reason": "tool_calls"
+   },
+   "in_one_piece": {
+    "message": {
+     "role": "assistant",
+     "content": "",
+     "tool_calls": [
+      {
+       "id": "call_1796830641_0",
+       "type": "function",
+       "function": {
+        "name": "get_current_weather",
+        "arguments": "{\"location\": \"北京\"}"
+       }
+      }
+     ]
+    },
+    "finish_reason": "tool_calls"
+   }
+  },
+  "client_library": {
+   "in_one_piece": {
+    "worked": true,
+    "same_text": true
+   },
+   "as_a_stream": {
+    "worked": true,
+    "chunks": 85,
+    "same_text": true,
+    "a_chunk_has_an_id": false
+   },
+   "listing_models": {
+    "worked": false,
+    "error": "NotFoundError: Error code: 404 - {'detail': 'Not Found'}"
+   }
+  },
+  "refusals": {
+   "no_model_field": {
+    "status": 422,
+    "body": "{\"detail\":[{\"type\":\"missing\",\"loc\":[\"body\",\"model\"],\"msg\":\"Field required\",\"input\":{\"messages\":[{\"role\":\"user\",\"content\":\"为什么天空是蓝色的\"}],\"temperature\":0,\"max_tokens\":8,\"stream\":false}}]}"
+   },
+   "negative_temperature": {
+    "status": 422,
+    "body": "{\"detail\":[{\"type\":\"greater_than_equal\",\"loc\":[\"body\",\"temperature\"],\"msg\":\"Input should be greater than or equal to 0\",\"input\":-1,\"ctx\":{\"ge\":0.0}}]}"
+   },
+   "no_messages_in_one_piece": {
+    "status": 500,
+    "body": "{\"detail\":\"list index out of range\"}"
+   },
+   "no_messages_as_a_stream": {
+    "status": 200,
+    "body": "data: {\"error\": \"list index out of range\"}\n\n"
+   },
+   "a_message_without_content": {
+    "status": 200,
+    "body": "{\"id\":\"chatcmpl-1796830643\",\"object\":\"chat.completion\",\"created\":1796830643,\"model\":\"minimind\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"Hello! How can I assist you today?\"},\"finish_reason\":\"stop\"}]}"
+   },
+   "a_role_the_template_does_not_know": {
+    "status": 200,
+    "body": "{\"id\":\"chatcmpl-1796830644\",\"object\":\"chat.completion\",\"created\":1796830644,\"model\":\"minimind\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"1. **Definition**: The statement is a\"},\"finish_reason\":\"stop\"}]}"
+   },
+   "any_model_name": "minimind"
+  },
+  "client_leaves": {
+   "question": "请写一篇关于春天的长文章",
+   "token_cap": 300,
+   "events_read": 1,
+   "seconds_until_the_client_left": 0.03644010005518794,
+   "seconds_the_model_kept_running_after": 4.0779518999625,
+   "new_tokens": 300,
+   "default_token_cap": 8192
+  },
+  "clients_at_once": [
+   {
+    "clients": 1,
+    "seconds": 1.1516985999187455,
+    "new_tokens": 96,
+    "tokens_a_second_each": 84.53897507033167,
+    "tokens_a_second_in_total": 83.35514170701691
+   },
+   {
+    "clients": 2,
+    "seconds": 1.5932278000982478,
+    "new_tokens": 192,
+    "tokens_a_second_each": 60.88112608200596,
+    "tokens_a_second_in_total": 120.51007394432871
+   },
+   {
+    "clients": 4,
+    "seconds": 2.912673900020309,
+    "new_tokens": 384,
+    "tokens_a_second_each": 33.210066828480215,
+    "tokens_a_second_in_total": 131.83762178022144
+   }
+  ],
+  "tokens_a_second_on_this_processor": {
+   "16_bit": 87.96705926007898,
+   "32_bit": 89.53722127443426
+  },
+  "seconds_to_score_a_question": {
+   "questions": 100,
+   "16_bit": 0.10849916700040922,
+   "32_bit": 0.100726963999914
+  },
+  "processor_in_use_after_the_timings_percent": 19.7
+ }
+}

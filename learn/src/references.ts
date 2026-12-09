@@ -68,9 +68,12 @@ const REGISTRY = {
   loshchilov2017: { authors: 'Ilya Loshchilov and Frank Hutter', year: 2017, title: 'SGDR: Stochastic Gradient Descent with Warm Restarts', venue: 'ICLR 2017', url: 'https://arxiv.org/abs/1608.03983' },
   pascanu2013: { authors: 'Razvan Pascanu, Tomas Mikolov and Yoshua Bengio', year: 2013, title: 'On the difficulty of training Recurrent Neural Networks', venue: 'ICML 2013', url: 'https://proceedings.mlr.press/v28/pascanu13.html' },
   micikevicius2018: { authors: 'Paulius Micikevicius, Sharan Narang, Jonah Alben, Gregory Diamos, Erich Elsen, David Garcia, Boris Ginsburg, Michael Houston, Oleksii Kuchaiev, Ganesh Venkatesh and Hao Wu', year: 2018, title: 'Mixed Precision Training', venue: 'ICLR 2018', url: 'https://arxiv.org/abs/1710.03740' },
+  khandelwal2018: { authors: 'Urvashi Khandelwal, He He, Peng Qi and Dan Jurafsky', year: 2018, title: 'Sharp Nearby, Fuzzy Far Away: How Neural Language Models Use Context', venue: 'ACL 2018', url: 'https://doi.org/10.18653/v1/p18-1027' },
 
   // choosing the next token
   hinton2015: { authors: 'Geoffrey Hinton, Oriol Vinyals and Jeff Dean', year: 2015, title: 'Distilling the Knowledge in a Neural Network', venue: 'arXiv preprint 1503.02531', url: 'https://arxiv.org/abs/1503.02531' },
+  bucila2006: { authors: 'Cristian Buciluǎ, Rich Caruana and Alexandru Niculescu-Mizil', year: 2006, title: 'Model compression', venue: 'KDD 2006', url: 'https://doi.org/10.1145/1150402.1150464' },
+  sanh2019: { authors: 'Victor Sanh, Lysandre Debut, Julien Chaumond and Thomas Wolf', year: 2019, title: 'DistilBERT, a distilled version of BERT: smaller, faster, cheaper and lighter', venue: 'arXiv preprint 1910.01108', url: 'https://arxiv.org/abs/1910.01108' },
   fan2018: { authors: 'Angela Fan, Mike Lewis and Yann Dauphin', year: 2018, title: 'Hierarchical Neural Story Generation', venue: 'ACL 2018', url: 'https://doi.org/10.18653/v1/p18-1082' },
   holtzman2020: { authors: 'Ari Holtzman, Jan Buys, Li Du, Maxwell Forbes and Yejin Choi', year: 2020, title: 'The Curious Case of Neural Text Degeneration', venue: 'ICLR 2020', url: 'https://arxiv.org/abs/1904.09751' },
   keskar2019: { authors: 'Nitish Shirish Keskar, Bryan McCann, Lav R. Varshney, Caiming Xiong and Richard Socher', year: 2019, title: 'CTRL: A Conditional Transformer Language Model for Controllable Generation', venue: 'arXiv preprint 1909.05858', url: 'https://arxiv.org/abs/1909.05858' },
@@ -80,6 +83,26 @@ const REGISTRY = {
   devlin2019: { authors: 'Jacob Devlin, Ming-Wei Chang, Kenton Lee and Kristina Toutanova', year: 2019, title: 'BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding', venue: 'NAACL 2019', url: 'https://doi.org/10.18653/v1/n19-1423' },
   kirkpatrick2017: { authors: 'James Kirkpatrick, Razvan Pascanu, Neil Rabinowitz, Joel Veness, Guillaume Desjardins and 9 others', year: 2017, title: 'Overcoming catastrophic forgetting in neural networks', venue: 'Proceedings of the National Academy of Sciences 114(13), 3521–3526', url: 'https://doi.org/10.1073/pnas.1611835114' },
   wei2022: { authors: 'Jason Wei, Maarten Bosma, Vincent Y. Zhao, Kelvin Guu, Adams Wei Yu, Brian Lester, Nan Du, Andrew M. Dai and Quoc V. Le', year: 2022, title: 'Finetuned Language Models Are Zero-Shot Learners', venue: 'ICLR 2022', url: 'https://arxiv.org/abs/2109.01652' },
+  hu2022: { authors: 'Edward J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang and Weizhu Chen', year: 2022, title: 'LoRA: Low-Rank Adaptation of Large Language Models', venue: 'ICLR 2022', url: 'https://arxiv.org/abs/2106.09685' },
+  houlsby2019: { authors: 'Neil Houlsby, Andrei Giurgiu, Stanislaw Jastrzebski, Bruna Morrone, Quentin de Laroussilhe, Andrea Gesmundo, Mona Attariyan and Sylvain Gelly', year: 2019, title: 'Parameter-Efficient Transfer Learning for NLP', venue: 'ICML 2019', url: 'https://arxiv.org/abs/1902.00751' },
+  li2018: { authors: 'Chunyuan Li, Heerad Farkhoor, Rosanne Liu and Jason Yosinski', year: 2018, title: 'Measuring the Intrinsic Dimension of Objective Landscapes', venue: 'ICLR 2018', url: 'https://arxiv.org/abs/1804.08838' },
+  aghajanyan2021: { authors: 'Armen Aghajanyan, Luke Zettlemoyer and Sonal Gupta', year: 2021, title: 'Intrinsic Dimensionality Explains the Effectiveness of Language Model Fine-Tuning', venue: 'ACL 2021', url: 'https://arxiv.org/abs/2012.13255' },
+
+  // learning from preferences
+  rafailov2023: { authors: 'Rafael Rafailov, Archit Sharma, Eric Mitchell, Stefano Ermon, Christopher D. Manning and Chelsea Finn', year: 2023, title: 'Direct Preference Optimization: Your Language Model is Secretly a Reward Model', venue: 'NeurIPS 2023', url: 'https://arxiv.org/abs/2305.18290' },
+  bradley1952: { authors: 'Ralph Allan Bradley and Milton E. Terry', year: 1952, title: 'Rank Analysis of Incomplete Block Designs: I. The Method of Paired Comparisons', venue: 'Biometrika 39(3/4), 324–345', url: 'https://doi.org/10.1093/biomet/39.3-4.324' },
+  christiano2017: { authors: 'Paul F. Christiano, Jan Leike, Tom B. Brown, Miljan Martic, Shane Legg and Dario Amodei', year: 2017, title: 'Deep Reinforcement Learning from Human Preferences', venue: 'NeurIPS 2017', url: 'https://arxiv.org/abs/1706.03741' },
+  ouyang2022: { authors: 'Long Ouyang, Jeffrey Wu, Xu Jiang, Diogo Almeida, Carroll L. Wainwright and 15 others', year: 2022, title: 'Training Language Models to Follow Instructions with Human Feedback', venue: 'NeurIPS 2022', url: 'https://arxiv.org/abs/2203.02155' },
+
+  // learning from a reward
+  williams1992: { authors: 'Ronald J. Williams', year: 1992, title: 'Simple Statistical Gradient-Following Algorithms for Connectionist Reinforcement Learning', venue: 'Machine Learning 8, 229–256', url: 'https://doi.org/10.1007/BF00992696' },
+  sutton1999: { authors: 'Richard S. Sutton, David McAllester, Satinder Singh and Yishay Mansour', year: 1999, title: 'Policy Gradient Methods for Reinforcement Learning with Function Approximation', venue: 'NeurIPS 1999', url: 'https://proceedings.neurips.cc/paper_files/paper/1999/file/464d828b85b0bed98e80ade0a5c43b0f-Paper.pdf' },
+  schulman2015: { authors: 'John Schulman, Sergey Levine, Philipp Moritz, Michael I. Jordan and Pieter Abbeel', year: 2015, title: 'Trust Region Policy Optimization', venue: 'ICML 2015', url: 'https://arxiv.org/abs/1502.05477' },
+  schulman2016: { authors: 'John Schulman, Philipp Moritz, Sergey Levine, Michael I. Jordan and Pieter Abbeel', year: 2016, title: 'High-Dimensional Continuous Control Using Generalized Advantage Estimation', venue: 'ICLR 2016', url: 'https://arxiv.org/abs/1506.02438' },
+  schulman2017: { authors: 'John Schulman, Filip Wolski, Prafulla Dhariwal, Alec Radford and Oleg Klimov', year: 2017, title: 'Proximal Policy Optimization Algorithms', venue: 'arXiv preprint 1707.06347', url: 'https://arxiv.org/abs/1707.06347' },
+  shao2024: { authors: 'Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, Junxiao Song, Xiao Bi, Haowei Zhang, Mingchuan Zhang, Y. K. Li, Y. Wu and Daya Guo', year: 2024, title: 'DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models', venue: 'arXiv preprint 2402.03300', url: 'https://arxiv.org/abs/2402.03300' },
+  minimax2025: { authors: 'MiniMax (Aili Chen, Aonian Li, Bangwei Gong, Binyang Jiang and 122 others)', year: 2025, title: 'MiniMax-M1: Scaling Test-Time Compute Efficiently with Lightning Attention', venue: 'arXiv preprint 2506.13585', url: 'https://arxiv.org/abs/2506.13585' },
+  cai2024: { authors: 'Zheng Cai, Maosong Cao, Haojiong Chen, Kai Chen, Keyu Chen and 95 others', year: 2024, title: 'InternLM2 Technical Report', venue: 'arXiv preprint 2403.17297', url: 'https://arxiv.org/abs/2403.17297' },
 
   // tokenization
   gage1994: { authors: 'Philip Gage', year: 1994, title: 'A New Algorithm for Data Compression', venue: 'C Users Journal 12(2), 23–38' },
@@ -91,6 +114,16 @@ const REGISTRY = {
   zouhar2023: { authors: 'Vilém Zouhar, Clara Meister, Juan Luis Gastaldi, Li Du, Tim Vieira, Mrinmaya Sachan and Ryan Cotterell', year: 2023, title: 'A Formal Perspective on Byte-Pair Encoding', venue: 'ACL 2023', url: 'https://arxiv.org/abs/2306.16837' },
   bostrom2020: { authors: 'Kaj Bostrom and Greg Durrett', year: 2020, title: 'Byte Pair Encoding is Suboptimal for Language Model Pretraining', venue: 'Findings of EMNLP 2020', url: 'https://arxiv.org/abs/2004.03720' },
   xue2022: { authors: 'Linting Xue, Aditya Barua, Noah Constant, Rami Al-Rfou, Sharan Narang, Mihir Kale, Adam Roberts and Colin Raffel', year: 2022, title: 'ByT5: Towards a Token-Free Future with Pre-trained Byte-to-Byte Models', venue: 'TACL 2022', url: 'https://arxiv.org/abs/2105.13626' },
+
+  // evaluation
+  clark2018: { authors: 'Peter Clark, Isaac Cowhey, Oren Etzioni, Tushar Khot, Ashish Sabharwal, Carissa Schoenick and Oyvind Tafjord', year: 2018, title: 'Think you have Solved Question Answering? Try ARC, the AI2 Reasoning Challenge', venue: 'arXiv preprint 1803.05457', url: 'https://arxiv.org/abs/1803.05457' },
+  brown2020: { authors: 'Tom B. Brown, Benjamin Mann, Nick Ryder, Melanie Subbiah, Jared Kaplan and 26 others', year: 2020, title: 'Language Models are Few-Shot Learners', venue: 'NeurIPS 2020 (the GPT-3 paper)', url: 'https://arxiv.org/abs/2005.14165' },
+  huang2023: { authors: 'Yuzhen Huang, Yuzhuo Bai, Zhihao Zhu, Junlei Zhang, Jinghan Zhang and 8 others', year: 2023, title: 'C-Eval: A Multi-Level Multi-Discipline Chinese Evaluation Suite for Foundation Models', venue: 'NeurIPS 2023', url: 'https://arxiv.org/abs/2305.08322' },
+  biderman2024: { authors: 'Stella Biderman, Hailey Schoelkopf, Lintang Sutawika, Leo Gao, Jonathan Tow and 25 others', year: 2024, title: 'Lessons from the Trenches on Reproducible Evaluation of Language Models', venue: 'arXiv preprint 2405.14782', url: 'https://arxiv.org/abs/2405.14782' },
+  sclar2024: { authors: 'Melanie Sclar, Yejin Choi, Yulia Tsvetkov and Alane Suhr', year: 2024, title: 'Quantifying Language Models’ Sensitivity to Spurious Features in Prompt Design or: How I learned to start worrying about prompt formatting', venue: 'ICLR 2024', url: 'https://arxiv.org/abs/2310.11324' },
+  zheng2024: { authors: 'Chujie Zheng, Hao Zhou, Fandong Meng, Jie Zhou and Minlie Huang', year: 2024, title: 'Large Language Models Are Not Robust Multiple Choice Selectors', venue: 'ICLR 2024', url: 'https://arxiv.org/abs/2309.03882' },
+  mcnemar1947: { authors: 'Quinn McNemar', year: 1947, title: 'Note on the Sampling Error of the Difference Between Correlated Proportions or Percentages', venue: 'Psychometrika 12(2), 153–157', url: 'https://doi.org/10.1007/BF02295996' },
+  dietterich1998: { authors: 'Thomas G. Dietterich', year: 1998, title: 'Approximate Statistical Tests for Comparing Supervised Classification Learning Algorithms', venue: 'Neural Computation 10(7), 1895–1923', url: 'https://doi.org/10.1162/089976698300017197' },
 } satisfies Record<string, Omit<Reference, 'id'>>;
 
 export type ReferenceId = keyof typeof REGISTRY;

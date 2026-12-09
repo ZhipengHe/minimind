@@ -4,6 +4,7 @@ import Data from './Data';
 import Decoding from './Decoding';
 import Embeddings from './Embeddings';
 import FeedForward from './FeedForward';
+import Serving from './Serving';
 import Tokenizer from './Tokenizer';
 
 export interface Lesson {
@@ -30,5 +31,5 @@ export const lessons: Lesson[] = [
   { slug: 'dpo', title: 'Preference tuning with DPO', group: 'Alignment and serving', reads: 'trainer/train_dpo.py' },
   { slug: 'policy-gradients', title: 'PPO and GRPO', group: 'Alignment and serving', reads: 'trainer/train_ppo.py' },
   { slug: 'agentic-rl', title: 'Tool use with agentic RL', group: 'Alignment and serving', reads: 'trainer/train_agent.py' },
-  { slug: 'serving', title: 'Evaluation and serving', group: 'Alignment and serving', reads: 'eval_llm.py' },
+  { slug: 'serving', title: 'Evaluation and serving', group: 'Alignment and serving', reads: 'eval_llm.py', page: Serving },
 ];
