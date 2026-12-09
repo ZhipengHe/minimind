@@ -65,8 +65,9 @@ def main():
     log_path = run_dir / "train.log"
     keep = {int(x) for x in own.keep.split(",") if x}
     weight = option(trainer_args, "--save_weight", None) or option(trainer_args, "--lora_name", own.name)
-    hidden = option(trainer_args, "--hidden_size", "768")
-    moe = "_moe" if option(trainer_args, "--use_moe", "0") == "1" else ""
+    # The distillation trainer names the saved model's size and kind after the student.
+    hidden = option(trainer_args, "--hidden_size", None) or option(trainer_args, "--student_hidden_size", "768")
+    moe = "_moe" if (option(trainer_args, "--use_moe", None) or option(trainer_args, "--student_use_moe", "0")) == "1" else ""
     saved = REPO / "checkpoints" / f"{weight}_{hidden}{moe}.pth"
     every = int(option(trainer_args, "--save_interval", "1000"))
 

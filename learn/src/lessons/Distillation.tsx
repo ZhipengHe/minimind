@@ -1,0 +1,642 @@
+import trainerSource from '@repo/trainer/train_distillation.py?raw';
+import { Check, Code, Experiment, NeedsResult, Predict, Tex, useResult } from '../components';
+import { pickReferences } from '../references';
+import { Deeper, makeReferences } from '../theory';
+import { SoftTargets, englishFor, type SoftExample } from './DistillationDemos';
+import { RunLines, type RunLine } from './RunLines';
+import './pretraining.css';
+
+type SetName = 'held_out_conversations' | 'medical_questions';
+interface Summary {
+  student_loss: number; student_loss_standard_error: number; teacher_loss: number; agreement_with_the_teacher: number;
+  distance_from_the_teacher: number; distance_from_the_teacher_standard_error: number; distance_at_the_training_temperature: number;
+  student_loss_change?: number; student_loss_change_standard_error?: number;
+  distance_from_the_teacher_change?: number; distance_from_the_teacher_change_standard_error?: number;
+}
+interface Pair extends Summary { teacher_minus_student: number; teacher_minus_student_standard_error: number; teacher_entropy: number; teacher_top_is_the_label: number; conversations: number }
+interface Log { steps: number[]; loss: number[]; label_loss: number[]; teacher_loss: number[]; learning_rate: number[] }
+interface SmallRun {
+  name: string; command: string; finished: boolean; student_weights_in_millions_as_logged: number | null; log: Log;
+  alpha: number; temperature: number; snapshots: ({ step: number } & Partial<Record<SetName, Summary>>)[];
+  held_out_loss_by_conversation: number[]; held_out_distance_by_conversation: number[];
+}
+interface GradientRow {
+  temperature: number; teacher_loss: number; gradient_of_the_teacher_loss: number; the_same_without_the_factor_of_temperature_squared: number;
+  cosine_with_the_gradient_of_the_label_loss: number; gradient_of_the_default_mix?: number;
+}
+interface Gradients { label_loss: number; gradient_of_the_label_loss: number; clip: number; alpha: number; by_temperature: GradientRow[] }
+interface DistillationResult {
+  data: { conversations_in_the_file: number; held_out: number; training: number; batch_size: number; steps: number; window: number; held_out_conversations_scored: number; held_out_left_out_for_a_question_the_training_file_asks?: number; medical_questions_scored?: number };
+  defaults: {
+    alpha: number; temperature: number; learning_rate: number; epochs: number; batch_size: number; window: number; grad_clip: number;
+    student: string; teacher: string; teacher_is_moe: boolean; student_is_moe: boolean;
+  };
+  models: { dense: { weights: number }; moe: { weights: number }; small: { weights: number; hidden_size: number; layers: number; learning_rate: number } };
+  released_pair: Partial<Record<SetName, Pair>>;
+  precision: {
+    type_of_the_student_scores_in_the_trainer: string;
+    label_loss: { as_the_trainer_computes_it: number; in_32_bit: number }; teacher_loss: { as_the_trainer_computes_it: number; in_32_bit: number };
+    largest_rounding_of_a_student_score: number; largest_student_score: number; cross_entropy_against_the_teacher: number; entropy_of_the_teacher: number;
+    temperature: number; their_difference_times_temperature_squared: number; graded_tokens: number;
+  };
+  gradients: Record<string, Gradients>;
+  example: SoftExample | null;
+  small_runs: SmallRun[];
+  rerun: { logged_lines_compared: number; largest_difference_in_a_logged_loss: number; held_out_difference: number; held_out_difference_standard_error: number } | null;
+  default_run: {
+    name: string; command: string; finished: boolean; log: Log; alpha: number; temperature: number; learning_rate: number;
+    snapshots: ({ step: number } & Partial<Record<SetName, Summary>>)[]; share_of_stored_values_unchanged: number;
+    from_the_trainer_s_own_weights?: Partial<Record<SetName, Summary>>; mean_move_of_a_weight?: number; median_size_of_a_weight?: number;
+  } | null;
+  writers: { name: string; replies: { text: string; ended: boolean }[] }[];
+  questions: { text: string; english: string | null }[];
+  new_tokens: number;
+  missing_runs: string[];
+}
+
+const RUN = 'uv run --python .venv python learn/lab/distillation.py';
+const { Cite, Sources } = makeReferences(pickReferences(['hinton2015', 'bucila2006', 'sanh2019', 'kingma2015']));
+
+const n = (v: number) => v.toLocaleString('en');
+const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`;
+const f2 = (v: number) => v.toFixed(2);
+const f3 = (v: number) => v.toFixed(3);
+const signed = (v: number, digits = 3) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(digits)}`;
+const sci = (v: number) => (v === 0 ? '0' : v.toExponential(1));
+const millions = (v: number) => `${(v / 1e6).toFixed(1)} million`;
+const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+/** The mean of a minus b over the same conversations, with its standard error. */
+const paired = (a: number[], b: number[]) => {
+  const d = a.map((v, i) => v - b[i]), m = mean(d);
+  return { mean: m, se: Math.sqrt(d.reduce((s, v) => s + (v - m) ** 2, 0) / (d.length - 1) / d.length) };
+};
+const apart = (g: { mean: number; se: number }) => Math.abs(g.mean) > 2 * g.se;
+const end = (r: SmallRun) => r.snapshots[r.snapshots.length - 1].held_out_conversations!;
+const SET_NAMES: Record<SetName, string> = {
+  held_out_conversations: 'Held-back conversations from the fine-tuning file, which both released models may have trained on',
+  medical_questions: 'Medical questions from lesson 9’s file, which neither is known to have trained on',
+};
+const isRerun = (r: SmallRun) => r.name.endsWith('_again');
+const label = (r: SmallRun, d: DistillationResult) =>
+  (r.alpha === 1 ? 'the labels alone' : r.alpha === 0 ? 'the teacher alone' : `labels and teacher, ${r.alpha === 0.5 ? 'half each' : `labels weighted ${r.alpha}`}`)
+  + (r.temperature !== d.defaults.temperature ? `, temperature ${r.temperature}` : '') + (isRerun(r) ? ', run a second time' : '');
+const tone = (r: SmallRun): RunLine<string>['tone'] => (isRerun(r) ? 'again' : r.alpha === 1 ? 'ramp1' : r.alpha === 0 ? 'contrast' : 'ramp3');
+const mainArms = (d: DistillationResult) => d.small_runs.filter(r => r.temperature === d.defaults.temperature);
+const arm = (d: DistillationResult, alpha: number) => mainArms(d).find(r => r.alpha === alpha && !isRerun(r));
+const WRITERS: Record<string, string> = {
+  'the released dense model': 'The released dense model, teacher of the small students',
+  'the released MoE model': 'The released MoE model, the default teacher',
+  local_distill_small_labels: 'Small student, the labels alone',
+  local_distill_small_mixed: 'Small student, labels and teacher',
+  local_distill_small_mixed_again: 'Small student, labels and teacher, second run',
+  local_distill_small_teacher: 'Small student, the teacher alone',
+  local_distill_small_mixed_t1: 'Small student, labels and teacher, temperature 1',
+  local_distill_small_mixed_t4: 'Small student, labels and teacher, temperature 4',
+  local_distill_default: 'The dense model after the default run',
+};
+
+export default function Distillation() {
+  const data = useResult<DistillationResult>('distillation.json');
+  return (
+    <>
+      <header className="head">
+        <h1>Distillation</h1>
+        <div className="head__meta">
+          <span>Lesson <b>10 of 14</b></span>
+          <span>Reads <b>trainer/train_distillation.py</b></span>
+          <span>Needs <b>the two released chat models and seven training runs on this machine, one GPU</b></span>
+        </div>
+      </header>
+      <p className="lede">
+        Every trainer so far graded the model against one right token at each position. This one
+        adds a second target: the whole distribution that another model, the teacher, gives at that
+        position. The lesson reads the loss that combines the two, checks its constants against the
+        paper they come from, and then puts the method’s central claim to a test on this machine.
+        Does a student that is shown a teacher’s distribution end up better than one that is shown
+        the labels alone?
+      </p>
+
+      <h2 id="targets">Two targets for one position</h2>
+      <p>
+        A label says which token came next in one text. It says nothing about the tokens that could
+        as well have come next, and a language has many positions where several could. A trained
+        model has an opinion about all of them: it gives every token of the vocabulary a
+        probability. The paper that named distillation built the method on that difference. A model
+        trained on labels, it observes, “assigns probabilities to all of the incorrect answers”, and
+        “the relative probabilities of incorrect answers tell us a lot about how the cumbersome model
+        tends to generalize”. Its proposal: “use the class probabilities produced by the cumbersome
+        model as ‘soft targets’ for training the small model”<Cite id="hinton2015" />. The cumbersome
+        model is the teacher, and the small one the student. The idea of training a small model on a
+        large one’s outputs is older<Cite id="bucila2006" />; what this paper added is the
+        temperature, which the figure lets you turn.
+      </p>
+      {data?.example ? <SoftTargets example={data.example} /> : <NeedsResult command={RUN} />}
+      <p>
+        Lesson 6 met the temperature as a way to write more or less predictably: divide every score
+        by it before the softmax, and a value above 1 flattens the distribution. Here it serves
+        another purpose. A confident teacher puts nearly all its probability on one token, and its
+        soft target is then hardly different from the label. Raising the temperature brings the
+        other tokens’ probabilities up to a size at which their order and their ratios can be
+        learned from. The paper’s procedure is “to raise the temperature of the final softmax until
+        the cumbersome model produces a suitably soft set of targets. We then use the same high
+        temperature when training the small model to match these soft
+        targets”<Cite id="hinton2015" />.
+      </p>
+
+      <h2 id="loss">The loss</h2>
+      <p>
+        The student is asked to do two things at every graded position: give the label a high
+        probability, and give every token the probability the teacher gives it. The first is lesson
+        2’s cross-entropy. The second is a distance between two distributions, the
+        Kullback-Leibler divergence, taken with both softened by the temperature <Tex>{String.raw`T`}</Tex>.
+        A weight <Tex>{String.raw`\alpha`}</Tex> sets the mix.
+      </p>
+      <Tex block>{String.raw`\mathcal{L} \;=\; \alpha\,\mathrm{CE}\big(y,\; p_s\big) \;+\; (1-\alpha)\,T^2\,\mathrm{KL}\big(p_t^{T} \,\|\, p_s^{T}\big), \qquad \mathrm{KL}(p \,\|\, q) = \sum_i p_i \log\frac{p_i}{q_i}`}</Tex>
+      <Code
+        source={trainerSource}
+        file="trainer/train_distillation.py"
+        show={[
+          { from: "def distillation_loss(student_logits, teacher_logits, temperature=1.0, reduction='batchmean'):", lines: 14 },
+          { from: 'with autocast_ctx:', lines: 3 },
+          { from: 'teacher_logits = teacher_model(input_ids).logits[..., :-1, :].contiguous()', lines: 3 },
+          { from: 'distill_loss = distillation_loss(', lines: 5 },
+          { from: 'loss = (alpha * ce_loss + (1 - alpha) * distill_loss) / args.accumulation_steps', lines: 1 },
+        ]}
+        notes={[
+          { at: 'teacher_probs = F.softmax(teacher_logits / temperature, dim=-1).detach()', text: 'The soft target: the teacher’s scores divided by the temperature, then the softmax. No gradient is kept for the teacher.' },
+          { at: 'student_log_probs = F.log_softmax(student_logits / temperature, dim=-1)', text: 'The student’s scores go through the same temperature. The two distributions are compared at the same softness.' },
+          { at: 'reduction=reduction', text: 'batchmean divides the summed divergence by the number of rows. The rows passed in are graded positions, so this is a mean per graded token, like the cross-entropy beside it.' },
+          { at: 'return (temperature ** 2) * kl', text: 'The factor T squared. A section below measures what it is for.' },
+          { at: 'student_logits = res.logits[..., :-1, :].contiguous()', text: 'The student’s scores for every position but the last, which has no next token. They are computed under autocast and leave it as 16-bit numbers.' },
+          { at: 'teacher_logits = teacher_model(input_ids).logits[..., :-1, :].contiguous()', text: 'The teacher reads the same tokens, outside autocast and inside torch.no_grad(), so nothing is kept for a backward pass. One forward pass of the teacher is the whole extra cost of the method.' },
+          { at: 'teacher_logits = teacher_logits[..., :vocab_size_student]', text: 'Allows a teacher with a larger vocabulary, as long as the student’s tokens come first in it. Both models here have the same 6,400.' },
+          { at: 'student_logits.view(-1, student_logits.size(-1))[loss_mask_flat == 1],', text: 'Only graded positions are compared, the assistant’s turns. On the user’s text the student is not asked to match the teacher.' },
+          { at: 'loss = (alpha * ce_loss + (1 - alpha) * distill_loss) / args.accumulation_steps', text: 'alpha is the weight of the labels. At 1 the teacher is ignored, though it is still run. At 0 the student never sees a label.' },
+        ]}
+      />
+      <p>
+        The label loss is taken at temperature 1 whatever <Tex>{String.raw`T`}</Tex> is, as in the
+        paper: “The second objective function is the cross entropy with the correct labels. This is
+        computed using exactly the same logits in softmax of the distilled model but at a temperature
+        of 1”<Cite id="hinton2015" />. The divergence has a second reading that makes its relation to
+        the label loss plain. It is the cross-entropy of the student against the teacher’s
+        distribution, minus the teacher’s own entropy. The entropy does not depend on the student,
+        so minimising the divergence is minimising a cross-entropy whose target is spread over many
+        tokens where the label’s is on one.
+      </p>
+      <Experiment<DistillationResult>
+        command={RUN}
+        result="distillation.json"
+        what={<>One batch of training conversations, with the released dense model as student and the released MoE model as teacher, the trainer’s default pair. Both losses computed twice: by the trainer’s own code path, and with every number in 32 bits.</>}
+      >
+        {d => {
+          const p = d.precision;
+          return (
+            <>
+              <div className="table-wrap">
+                <table className="data">
+                  <thead><tr><th>Loss on {n(p.graded_tokens)} graded tokens</th><th>As the trainer computes it</th><th>In 32 bits</th></tr></thead>
+                  <tbody>
+                    <tr><td>Label loss</td><td>{p.label_loss.as_the_trainer_computes_it.toFixed(4)}</td><td>{p.label_loss.in_32_bit.toFixed(4)}</td></tr>
+                    <tr><td>Teacher loss, at temperature {p.temperature}</td><td>{p.teacher_loss.as_the_trainer_computes_it.toFixed(4)}</td><td>{p.teacher_loss.in_32_bit.toFixed(4)}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                The student’s scores reach the loss as <code>{p.type_of_the_student_scores_in_the_trainer}</code>,
+                a 16-bit type, rounded by up to {f3(p.largest_rounding_of_a_student_score)} where the
+                largest score is {f2(p.largest_student_score)} in size. Computed separately in 64
+                bits, the cross-entropy of the student against the teacher’s softened distribution
+                is {p.cross_entropy_against_the_teacher.toFixed(4)} and the teacher’s entropy
+                is {p.entropy_of_the_teacher.toFixed(4)}. Their difference, times the temperature
+                squared, is {p.their_difference_times_temperature_squared.toFixed(4)}, to be compared
+                with the 32-bit teacher loss of the table, {p.teacher_loss.in_32_bit.toFixed(4)}.
+              </p>
+            </>
+          );
+        }}
+      </Experiment>
+
+      <h2 id="squared">Why the temperature is squared</h2>
+      <p>
+        The factor in front of the divergence is from the paper too, with its reason: “Since the
+        magnitudes of the gradients produced by the soft targets scale as 1/T² it is important to
+        multiply them by T² when using both hard and soft targets. This ensures that the relative
+        contributions of the hard and soft targets remain roughly unchanged if the temperature used
+        for distillation is changed”<Cite id="hinton2015" />. The claim can be checked directly, by
+        computing the gradient of each part of the loss at several temperatures.
+      </p>
+      {data ? (
+        <Predict
+          id="distill-squared"
+          question="Leave the factor out. Compared with temperature 1, how long is the gradient of the teacher loss at temperature 4?"
+          answer={{
+            kind: 'choice',
+            options: ['About the same length', 'Several times shorter', 'Several times longer'],
+            correct: (rows => {
+              const at = (t: number) => rows.find(r => r.temperature === t)!.the_same_without_the_factor_of_temperature_squared;
+              const ratio = at(4) / at(1);
+              return ratio < 0.5 ? 1 : ratio > 2 ? 2 : 0;
+            })(Object.values(data.gradients)[0].by_temperature),
+          }}
+        >
+          <p>
+            {(rows => {
+              const at = (t: number) => rows.find(r => r.temperature === t)!;
+              return <>Without the factor the gradient at temperature 4 is {f2(at(1).the_same_without_the_factor_of_temperature_squared / at(4).the_same_without_the_factor_of_temperature_squared)} times shorter than at temperature 1. With it, the two lengths are {f3(at(1).gradient_of_the_teacher_loss)} and {f3(at(4).gradient_of_the_teacher_loss)}.</>;
+            })(Object.values(data.gradients)[0].by_temperature)} A flatter target and a flatter student disagree by less at every token, and the
+            scores are divided by the temperature once more on the way back, which is where the two
+            factors of 1/T come from.
+          </p>
+        </Predict>
+      ) : <NeedsResult command={RUN} />}
+      <Experiment<DistillationResult>
+        command={RUN}
+        result="distillation.json"
+        what={<>The length of the gradient of each part of the loss over all the student’s weights, on one batch, in 32 bits. The cosine says whether the two parts pull the weights the same way: 1 is the same direction, 0 is unrelated.</>}
+      >
+        {d => (
+          <>
+            {Object.entries(d.gradients).map(([name, g]) => {
+              const mix = g.by_temperature.find(r => r.gradient_of_the_default_mix !== undefined);
+              return (
+                <div key={name}>
+                  <div className="table-wrap">
+                    <table className="data">
+                      <thead><tr><th>{name[0].toUpperCase() + name.slice(1)}</th><th>Teacher loss</th><th>Its gradient</th><th>Without the factor T²</th><th>Cosine with the label loss’s gradient</th></tr></thead>
+                      <tbody>
+                        <tr><td>Label loss</td><td>{f3(g.label_loss)}</td><td>{f3(g.gradient_of_the_label_loss)}</td><td>—</td><td>—</td></tr>
+                        {g.by_temperature.map(r => (
+                          <tr key={r.temperature}><td>Temperature {r.temperature}</td><td>{f3(r.teacher_loss)}</td><td>{f3(r.gradient_of_the_teacher_loss)}</td><td>{f3(r.the_same_without_the_factor_of_temperature_squared)}</td><td>{f2(r.cosine_with_the_gradient_of_the_label_loss)}</td></tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {mix && (
+                    <p>
+                      With the default weight of {g.alpha} on the labels and temperature {mix.temperature}, the
+                      gradient of the whole loss is {f3(mix.gradient_of_the_default_mix!)} long, and the
+                      trainer clips at {g.clip}{mix.gradient_of_the_default_mix! > g.clip ? ', so this batch’s gradient is scaled down before the update' : ', so this batch’s gradient is not clipped'}.
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+            <p>
+              One more thing decides what these lengths mean. Lesson 7 found that the size of an
+              Adam step does not follow the size of the gradient<Cite id="kingma2015" />. Doubling
+              the whole loss changes almost nothing about the update. What the factor and the
+              weight <Tex>{String.raw`\alpha`}</Tex> control is the ratio between the two parts,
+              that is, which of them decides the direction.
+            </p>
+          </>
+        )}
+      </Experiment>
+
+      <h2 id="defaults">Who teaches whom</h2>
+      <Code
+        source={trainerSource}
+        file="trainer/train_distillation.py"
+        show={[
+          { from: 'parser.add_argument("--epochs"', lines: 3 },
+          { from: "parser.add_argument('--student_hidden_size'", lines: 11 },
+        ]}
+        notes={[
+          { at: 'parser.add_argument("--learning_rate"', text: 'A lower rate than lesson 8’s fine-tuning uses. The student is expected to be a finished model already.' },
+          { at: "parser.add_argument('--teacher_use_moe'", text: 'The default teacher is the mixture-of-experts model of lesson 5, with the same width and depth as the student.' },
+          { at: "parser.add_argument('--from_student_weight'", text: 'The student starts from the fine-tuned chat model, not from random weights and not from the pretrained ones.' },
+          { at: "parser.add_argument('--from_teacher_weight'", text: 'The same name as the student’s. With the MoE switch on, it resolves to the MoE file: full_sft_768_moe.pth.' },
+          { at: "parser.add_argument('--alpha'", text: 'Half the loss from the labels, half from the teacher.' },
+          { at: "parser.add_argument('--temperature'", text: 'A mild softening. The paper reports runs at temperatures from 1 to 20, on digit images and on speech.' },
+        ]}
+      />
+      {data ? (
+        <p>
+          As it ships, then, the trainer teaches the dense chat model
+          of {millions(data.models.dense.weights)} weights from the MoE chat model
+          of {millions(data.models.moe.weights)}. The MoE model routes each token through one of four
+          feed-forward experts, so it uses about as many weights per token as the dense one. Both
+          were fine-tuned on the same kind of conversations. A teacher can only pass on what it has
+          and the student lacks, so the first thing to measure is whether this teacher is ahead of
+          this student at all.
+        </p>
+      ) : <NeedsResult command={RUN} />}
+      <Experiment<DistillationResult>
+        command={RUN}
+        result="distillation.json"
+        what={<>The two released models on the same conversations, rendered identically and cut at {data ? data.data.window : ''} tokens. Losses are per conversation, and the difference is taken conversation by conversation, with its standard error. The distance is the divergence of the student’s distribution from the teacher’s at temperature 1, in nats per graded token.</>}
+      >
+        {d => {
+          const sets = (Object.keys(d.released_pair) as SetName[]);
+          return (
+            <>
+              <div className="table-wrap">
+                <table className="data data--long">
+                  <thead><tr><th>Text</th><th>Dense model, the default student</th><th>MoE model, the default teacher</th><th>Teacher minus student</th><th>Their most probable token is the same</th><th>Distance between them</th></tr></thead>
+                  <tbody>
+                    {sets.map(s => {
+                      const r = d.released_pair[s]!;
+                      return (
+                        <tr key={s}>
+                          <td>{SET_NAMES[s]}</td><td>{f3(r.student_loss)}</td><td>{f3(r.teacher_loss)}</td>
+                          <td>{signed(r.teacher_minus_student)} ± {f3(r.teacher_minus_student_standard_error)}</td><td>{pct(r.agreement_with_the_teacher, 1)}</td><td>{f3(r.distance_from_the_teacher)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                {sets.map(s => {
+                  const r = d.released_pair[s]!, gap = { mean: r.teacher_minus_student, se: r.teacher_minus_student_standard_error };
+                  return <span key={s}>On the {s === 'medical_questions' ? 'medical questions' : 'held-back conversations'} the teacher’s loss is {!apart(gap) ? 'not distinguishable from the student’s' : gap.mean < 0 ? `lower than the student’s by ${f3(-gap.mean)}` : `higher than the student’s by ${f3(gap.mean)}`}. </span>;
+                })}
+              </p>
+            </>
+          );
+        }}
+      </Experiment>
+
+      <h2 id="small">A small student, taught three ways</h2>
+      {data ? (
+        <p>
+          The method was made for a different situation: a student much smaller than its teacher.
+          The trainer can build one. With two options it makes a student
+          of {data.models.small.layers} blocks and width {data.models.small.hidden_size}, {millions(data.models.small.weights)} weights
+          against the dense model’s {millions(data.models.dense.weights)}, and with a third it starts
+          that student from random weights. The teacher for these runs is the released dense model.
+          Each run reads the same {n(data.data.training)} conversations once, in the same order,
+          from the same starting weights. Only the loss differs: the labels alone, labels and
+          teacher in equal parts, or the teacher alone. A student that starts from nothing cannot
+          use the trainer’s default rate, so these runs use {data.models.small.learning_rate}, which
+          is not a default of this trainer. {n(data.data.held_out)} conversations were held back
+          from all of them, though the teacher may have trained on those.
+          {data.data.held_out_left_out_for_a_question_the_training_file_asks ? <> The file repeats questions: {n(data.data.held_out_left_out_for_a_question_the_training_file_asks)} of
+            the held-back conversations ask, word for word, what a training conversation asks, and are left out of the scoring.</> : null}
+        </p>
+      ) : <NeedsResult command={RUN} />}
+      {data && data.small_runs.length ? (
+        <RunLines
+          title="A small student, three losses"
+          measures={[
+            { value: 'loss', label: 'loss on the labels' },
+            { value: 'distance', label: 'distance from the teacher' },
+            { value: 'agreement', label: 'agreement with the teacher' },
+          ]}
+          format={v => v.toFixed(3)}
+          axis={name => `${name}, on held-back conversations`}
+          runs={mainArms(data).map(r => ({
+            label: label(r, data),
+            tone: tone(r),
+            points: r.snapshots.map(s => ({
+              step: s.step,
+              values: {
+                loss: { value: s.held_out_conversations!.student_loss, error: s.held_out_conversations!.student_loss_standard_error },
+                distance: { value: s.held_out_conversations!.distance_from_the_teacher, error: s.held_out_conversations!.distance_from_the_teacher_standard_error },
+                agreement: { value: s.held_out_conversations!.agreement_with_the_teacher },
+              },
+            })),
+          }))}
+        />
+      ) : <NeedsResult command={RUN} />}
+      {data && arm(data, 1) && arm(data, 0.5) && arm(data, 0) ? (
+        <Predict
+          id="distill-arms"
+          question="After one epoch, which small student has the lowest loss on the labels of the held-back conversations?"
+          answer={{
+            kind: 'choice',
+            options: ['The one trained on the labels alone', 'The one trained on labels and teacher, half each', 'The one trained on the teacher alone, which never saw a label'],
+            correct: (losses => losses.indexOf(Math.min(...losses)))([1, 0.5, 0].map(a => end(arm(data, a)!).student_loss)),
+          }}
+        >
+          <p>
+            The three losses are {[1, 0.5, 0].map(a => f3(end(arm(data, a)!).student_loss)).join(', ')}, in
+            the order of the options. The table below compares them conversation by conversation.
+          </p>
+        </Predict>
+      ) : null}
+      <Experiment<DistillationResult>
+        command={RUN}
+        result="distillation.json"
+        what={<>Each small student’s last saved weights on the {data ? n(data.data.held_out_conversations_scored) : ''} held-back conversations. The loss on the labels is per conversation with its standard error. The teacher is the released dense model, whose own loss on these conversations is in the first row.</>}
+      >
+        {d => {
+          const labels = arm(d, 1), mixed = arm(d, 0.5), teacher = arm(d, 0), second = d.small_runs.find(isRerun);
+          const rows = [...mainArms(d), ...d.small_runs.filter(r => r.temperature !== d.defaults.temperature)];
+          const against = (r: SmallRun | undefined) => (r && labels ? paired(r.held_out_loss_by_conversation, labels.held_out_loss_by_conversation) : null);
+          const gapMixed = against(mixed), gapTeacher = against(teacher);
+          const temperatures = d.small_runs.filter(r => r.alpha === 0.5 && !isRerun(r)).sort((a, b) => a.temperature - b.temperature);
+          return (
+            <>
+              <div className="table-wrap">
+                <table className="data data--long">
+                  <thead><tr><th>Trained on</th><th>Loss on the labels</th><th>Distance from the teacher</th><th>Same most probable token as the teacher</th></tr></thead>
+                  <tbody>
+                    {rows[0] && <tr><td>The teacher itself</td><td>{f3(end(rows[0]).teacher_loss)}</td><td>—</td><td>—</td></tr>}
+                    {rows.map(r => (
+                      <tr key={r.name}><td>{label(r, d)}</td><td>{f3(end(r).student_loss)} ± {f3(end(r).student_loss_standard_error)}</td><td>{f3(end(r).distance_from_the_teacher)}</td><td>{pct(end(r).agreement_with_the_teacher, 1)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {gapMixed && gapTeacher && (
+                <p>
+                  Conversation by conversation, against the student trained on the labels alone: the
+                  student with labels and teacher differs by {signed(gapMixed.mean)} ± {f3(gapMixed.se)} in
+                  its loss on the labels, and the student with the teacher alone
+                  by {signed(gapTeacher.mean)} ± {f3(gapTeacher.se)}. A negative number is a lower loss.
+                </p>
+              )}
+              {d.rerun && second && (
+                <p>
+                  The trainer fixes its random seed, so the second run of the mixed loss started from
+                  the same weights and read the same conversations in the same order. Its logged
+                  losses differ from the first run’s by at
+                  most {sci(d.rerun.largest_difference_in_a_logged_loss)} over {n(d.rerun.logged_lines_compared)} lines,
+                  and its loss on the held-back conversations
+                  by {signed(d.rerun.held_out_difference, 4)} ± {d.rerun.held_out_difference_standard_error.toFixed(4)}.
+                  That is the noise of this GPU. What another random start would change was not
+                  measured.
+                </p>
+              )}
+              {temperatures.length > 1 && labels && (
+                <p>
+                  The temperature, with the mix held at half each: {temperatures.map(r => {
+                    const gap = paired(r.held_out_loss_by_conversation, labels.held_out_loss_by_conversation);
+                    return `at ${r.temperature}, ${signed(gap.mean)} ± ${f3(gap.se)} against the labels alone`;
+                  }).join('; ')}.
+                </p>
+              )}
+            </>
+          );
+        }}
+      </Experiment>
+
+      <h2 id="default-run">The run the trainer makes by default</h2>
+      <p>
+        Back to the pair the trainer ships with: the dense chat model as student, the MoE chat model
+        as teacher, at the default rate, mix and temperature. The run here is one epoch over the
+        same training conversations. Its rate is lower than that of lesson 8’s fine-tuning, where
+        one step was already too small to show in a 16-bit file for part of the weights. So the
+        measurement is made on the 32-bit weights the trainer keeps for resuming, and the 16-bit
+        file is looked at separately.
+      </p>
+      <Experiment<DistillationResult>
+        command={RUN}
+        result="distillation.json"
+        what={<>The dense model before and after the default run, scored against the MoE teacher on the same conversations. Changes are per conversation, with standard errors.</>}
+      >
+        {d => {
+          const run = d.default_run, exact = run?.from_the_trainer_s_own_weights;
+          if (!run || !exact) return <NeedsResult command={RUN} />;
+          const sets = Object.keys(exact) as SetName[];
+          return (
+            <>
+              <div className="table-wrap">
+                <table className="data data--long">
+                  <thead><tr><th>Text</th><th>Loss on the labels, before</th><th>Change</th><th>Distance from the teacher, before</th><th>Change</th><th>Same most probable token, before and after</th></tr></thead>
+                  <tbody>
+                    {sets.map(s => {
+                      const after = exact[s]!, before = d.released_pair[s]!;
+                      return (
+                        <tr key={s}>
+                          <td>{SET_NAMES[s]}</td><td>{f3(before.student_loss)}</td><td>{signed(after.student_loss_change ?? 0)} ± {f3(after.student_loss_change_standard_error ?? 0)}</td>
+                          <td>{f3(before.distance_from_the_teacher)}</td><td>{signed(after.distance_from_the_teacher_change ?? 0)} ± {f3(after.distance_from_the_teacher_change_standard_error ?? 0)}</td>
+                          <td>{pct(before.agreement_with_the_teacher, 1)} and {pct(after.agreement_with_the_teacher, 1)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {run.mean_move_of_a_weight !== undefined && run.median_size_of_a_weight !== undefined && (
+                <p>
+                  Over the run the mean move of a weight is {sci(run.mean_move_of_a_weight)}, against a
+                  median weight of {f3(run.median_size_of_a_weight)} in size.
+                  In the 16-bit file the trainer saves, {pct(run.share_of_stored_values_unchanged, 1)} of
+                  the stored values are exactly what they were before the run.
+                </p>
+              )}
+            </>
+          );
+        }}
+      </Experiment>
+
+      <h2 id="writes">What each one writes</h2>
+      <Experiment<DistillationResult>
+        command={RUN}
+        result="distillation.json"
+        what={<>Each set of weights completes the same questions through the chat template, taking the most probable token at every step, for at most {data ? data.new_tokens : ''} tokens. One completion shows what a model can write and says nothing about how often it is right.</>}
+      >
+        {d => (
+          <div className="replies">
+            {d.questions.map((question, i) => (
+              <div className="replies__group" key={question.text}>
+                <h4>{question.text}{question.english && <> ({question.english})</>}</h4>
+                {d.writers.map(w => (
+                  <p key={w.name}>
+                    <span className="replies__cut">{WRITERS[w.name] ?? w.name}: </span>{w.replies[i].text.replace(/\n/g, ' ↵ ') || '(nothing)'}{!w.replies[i].ended && <span className="replies__cut"> (cut here)</span>}
+                    {englishFor(w.replies[i].text) && <span className="unit__english">{englishFor(w.replies[i].text)}</span>}
+                  </p>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+      </Experiment>
+
+      <Deeper title="Two meanings of distillation, and what the paper weighted differently">
+        <p>
+          The repository’s README separates two things that go by this name. What this trainer does
+          it calls white-box distillation: the student sees the teacher’s whole distribution, which
+          needs the teacher’s weights. The other it calls black-box: a stronger model writes answers,
+          and the student is fine-tuned on that text with the ordinary label loss. By that
+          description lesson 8 was already distillation in part: the README says the fine-tuning
+          data has “a considerable portion of this approach mixed in”, answers written by much
+          larger models. Only the white-box kind needs a loss of its own.
+        </p>
+        <p>
+          On the mix, the paper says two things. As a general finding, “the best results were
+          generally obtained by using a condiderably lower weight on the second objective
+          function”, the one with the labels (the spelling is the paper’s)<Cite id="hinton2015" />.
+          In its speech recognition experiment it “used a relative weight of 0.5 on the
+          cross-entropy for the hard targets”, which is this trainer’s default. It also gives the
+          reason to keep the labels at all: “the small model cannot exactly match the soft targets
+          and erring in the direction of the correct answer turns out to be helpful”.
+        </p>
+        <p>
+          The best-known distilled language model added a third term. DistilBERT was trained with “a
+          triple loss combining language modeling, distillation and cosine-distance losses”. The
+          last of the three, in the paper’s words, “will tend to align the directions of the student
+          and teacher hidden states vectors”. The result is a model 40% smaller “while retaining 97%
+          of its language understanding capabilities”<Cite id="sanh2019" />. This trainer compares
+          outputs only. Nothing inside
+          the two models is matched, which is what lets a dense student learn from an MoE teacher
+          whose layers are built differently.
+        </p>
+      </Deeper>
+
+      <h2 id="check">Check yourself</h2>
+      <Check question="The teacher loss is a divergence, the label loss a cross-entropy. In what sense are they the same kind of loss?">
+        <p>
+          The divergence from the teacher is the cross-entropy of the student against the teacher’s
+          distribution, minus the teacher’s entropy, and that entropy does not depend on the student.
+          So both parts push the student’s log-probabilities up, weighted by a target. For the label
+          loss the target puts all its weight on one token. For the teacher loss it spreads the
+          weight as the teacher does.
+        </p>
+      </Check>
+      <Check question="Why is the teacher loss multiplied by the temperature squared?">
+        <p>
+          Because its gradient shrinks by that factor as the temperature rises: once because softer
+          distributions differ by less, and once because the scores are divided by the temperature
+          before the softmax. Without the factor, raising the temperature would also quietly lower
+          the teacher’s share of the mixed loss. With it, the temperature and the mix can be chosen
+          separately.
+        </p>
+      </Check>
+      <Check question="With alpha set to 1 the teacher is ignored. Is that run then the same as lesson 8’s fine-tuning?">
+        <p>
+          In its loss, yes: the cross-entropy on the labels over the assistant’s turns. The trainer
+          still loads the teacher and runs it on every batch, so the run costs a teacher’s forward
+          pass for nothing. It also differs from lesson 8’s defaults in its window, batch size and
+          learning rate.
+        </p>
+      </Check>
+      <Check question="The student’s scores are compared with the teacher’s only at graded positions. What does that leave out?">
+        <p>
+          Everything the teacher thinks about the user’s text and the turn markers. The mask that
+          keeps the label loss to the assistant’s turns is applied to the teacher loss as well, so
+          the student is taught the teacher’s distribution only where a reply is being written.
+        </p>
+      </Check>
+      <Check question="Before spending a run on distillation, what is the one measurement worth making first?">
+        <p>
+          Whether the teacher is better than the student on text that matters, scored the same way
+          on the same tokens. A teacher that is not ahead has nothing to add but its disagreements.
+          The comparison is a forward pass of each model over a held-back set.
+        </p>
+      </Check>
+
+      <h2 id="sources">Sources</h2>
+      <Sources
+        groups={[
+          {
+            title: 'The method',
+            items: [
+              { id: 'hinton2015', why: 'The paper this trainer follows: soft targets, the temperature, the factor of T squared and the mix with the label loss are all in its sections 1 and 2.' },
+              { id: 'bucila2006', why: 'The earlier work the method builds on: a small model trained to reproduce the outputs of a large ensemble, on data the ensemble labelled.' },
+              { id: 'sanh2019', why: 'Distillation applied to a pretrained language model, with a third loss that matches hidden states. A short paper, and the usual reference for what the method buys in size and speed.' },
+            ],
+          },
+          {
+            title: 'Reading the size of a gradient',
+            items: [
+              { id: 'kingma2015', why: 'Section 2 again: an Adam step is bounded by the learning rate and does not grow with the gradient, which is why the scale of a loss matters less than the ratio between its parts.' },
+            ],
+          },
+        ]}
+      />
+    </>
+  );
+}

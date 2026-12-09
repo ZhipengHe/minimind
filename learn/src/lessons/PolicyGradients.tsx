@@ -1,0 +1,1147 @@
+import type { ReactNode } from 'react';
+import engineSource from '@repo/trainer/rollout_engine.py?raw';
+import grpoSource from '@repo/trainer/train_grpo.py?raw';
+import ppoSource from '@repo/trainer/train_ppo.py?raw';
+import { Check, Code, Experiment, NeedsResult, Predict, Tex, useResult } from '../components';
+import { pickReferences } from '../references';
+import { Deeper, makeReferences } from '../theory';
+import { PRINTED, ScoredGroup, Writers, type Example, type Parts, type Sample } from './PolicyGradientsDemos';
+import { RunLines, type RunLine } from './RunLines';
+import './pretraining.css';
+
+interface Summary {
+  prompts: number; completions: number; reward: number; reward_standard_error: number; parts: Parts; standard_deviation_of_each_part: Parts;
+  variance_within_a_group: number; variance_between_prompts: number; share_of_groups_with_no_spread: number; median_spread_within_a_group: number;
+  tokens_mean: number; tokens_median: number; share_ended: number; share_longer_than: Record<string, number>; share_with_thinking_opened: number;
+  share_that_closed_its_thinking_among_opened: number | null; share_with_reward_model_score_at_a_limit: number;
+}
+interface Diff { difference: number; standard_error: number }
+type Against = Record<'reward' | keyof Parts | 'tokens' | 'ended', Diff>;
+interface CriticTest {
+  completions: number; mean_reward: number; variance_of_the_reward: number;
+  at: { where: string; mean_value: number; standard_deviation_of_the_value: number; mean_squared_error: number; share_of_the_reward_s_variance_explained: number; correlation_with_the_reward: number | null }[];
+}
+interface Model {
+  name: string; kind: 'released' | 'run'; scored?: Summary; samples?: Sample[]; against_the_start?: Against;
+  trainer?: string; times_the_default_rates?: number; command?: string; seconds?: number; log?: Record<string, number[]>;
+  log_ratio_at_the_first_pass?: { step: number[]; largest_log_ratio: number[]; mean_size_of_the_log_ratio: number[] } | null;
+  logged_reward?: { first_quarter: number; first_quarter_standard_error: number; last_quarter: number; last_quarter_standard_error: number; steps_in_a_quarter: number };
+  early_stops?: { limit: number; steps: number; steps_whose_logged_value_is_above_the_limit: number; steps_whose_logged_value_rules_a_stop_out: number };
+  learning_rate?: number; summed_learning_rates?: number; mean_move_of_a_weight?: number; largest_move_of_a_weight?: number;
+  share_of_weights_unchanged_in_32_bit?: number; share_of_stored_values_equal_to_the_starting_file?: number;
+  critic?: { trained: CriticTest; before_training: CriticTest };
+  scored_from_the_32_bit_weights?: Summary; the_32_bit_weights_against_the_start?: Against;
+}
+interface Ratio {
+  largest_log_ratio: number; mean_size_of_the_log_ratio: number; lowest_ratio: number; highest_ratio: number;
+  share_outside_the_clip: number; share_above_the_upper_limit: number; approximate_kl: number;
+}
+interface SecondPass {
+  cosine_between_the_gradients: number; gradient_length: { grpo: number; cispo: number };
+  share_of_tokens_whose_gradient_the_clip_removes: number; share_of_tokens_above_the_upper_limit: number;
+}
+interface GrpoStep {
+  step: number; advantage_mean: number; advantage_standard_deviation: number; ratio_at_the_update: Ratio; logged_kl_to_the_reference: number;
+  loss: { grpo: number; cispo: number }; gradient_length: { grpo: number; cispo: number }; cosine_between_the_gradients_of_the_two_losses: number;
+  second_look_as_the_trainer_computes_it: Ratio; second_look_in_32_bit: Ratio; share_of_weights_changed_so_far: number;
+  share_changed_as_the_16_bit_forward_pass_sees_them: number; two_losses_at_a_second_pass: { as_the_trainer_computes_it: SecondPass; in_32_bit: SecondPass };
+}
+interface PpoPass {
+  pass: number; stopped_early: boolean; approximate_kl: number; approximate_kl_in_32_bit: number; share_outside_the_clip: number; share_outside_the_clip_in_32_bit: number;
+  largest_log_ratio: number; kl_penalty_to_the_reference: number; policy_loss: number; value_loss: number; gradient_length: { actor: number; critic: number };
+  mean_move_of_a_weight_in_learning_rates: number; share_of_weights_changed_as_the_16_bit_forward_pass_sees_them: number;
+}
+interface PpoStep {
+  step: number; reward: number; rewards: number[]; tokens: number[]; value_of_a_token: { mean: number; standard_deviation: number };
+  share_of_tokens_where_the_critic_s_part_is_the_larger: number;
+  advantage_before_it_is_normalised: { tokens_from_the_end: string; tokens: number; mean_size_of_the_reward_s_part: number; mean_size_of_the_critic_s_part: number; mean_size: number }[];
+  passes: PpoPass[]; as_the_trainer_logs_it: { approx_kl: number; clip_fraction: number; kl_ref: number; critic_loss: number };
+}
+interface Bound { steps_of_a_default_run: number; summed_learning_rates_of_a_default_run: number; largest_step_in_learning_rates: number; largest_move_of_a_stored_value: number; share_of_stored_values_that_moved_further_than_a_default_run_can: number }
+interface PolicyResult {
+  defaults: {
+    group: number; batch_size: number; prompt_window: number; longest_completion: number; beta: number; epsilon: number; epsilon_high: number;
+    learning_rate: number; grad_clip: number; thinking_ratio: number; loss_type: string;
+    ppo: {
+      learning_rate: number; critic_learning_rate: number; clip_epsilon: number; kl_coef: number; gamma: number; lam: number; ppo_update_iters: number;
+      early_stop_kl: number; batch_size: number; mini_batch_size: number; vf_coef: number; cliprange_value: number; grad_clip: number; prompt_window: number;
+    };
+  };
+  prompts_in_the_file: number;
+  prompts_met_in_fine_tuning?: {
+    prompts: number; distinct_prompts: number; prompts_that_are_a_conversation_there_without_its_last_message: number; of_those_with_a_reply_of_the_assistant_as_that_last_message: number;
+    scoring_prompts: number; scoring_prompts_that_are_a_conversation_there_without_its_last_message: number;
+  } | null;
+  split: { prompts_in_the_file: number; kept_for_scoring: number; training: number; batch_size: number; steps: number; steps_of_a_default_run: number; longest_completion: number; longest_completion_by_default: number } | null;
+  start: Summary; examples: Example[];
+  sampling: {
+    temperature: number; top_p: number; top_k: number; repetition_penalty: number; tokens: number; mean_gap_between_the_sampling_and_the_stored_log_probability: number;
+    median_gap: number; mean_tokens_left_to_sample_from: number; median_tokens_left_to_sample_from: number; share_of_positions_with_one_token_left: number;
+    mean_probability_of_the_kept_tokens_before_filtering: number; share_of_sampled_tokens_outside_the_kept_set_when_recomputed_in_32_bit: number;
+    mean_difference_of_the_stored_log_probability_from_32_bit: number;
+  };
+  released_in_the_first_measurement: Record<string, { share_of_stored_values_equal_to_the_starting_file?: number; mean_move_of_a_stored_value?: number; reward_difference_by_prompt?: number; reward_difference_standard_error?: number }>;
+  scored_in_the_first_measurement: Record<string, Summary>;
+  advantage_standard_deviation_by_construction: number;
+  start_scored_again: { scored: Summary; samples: Sample[]; against_the_first_measurement: Diff } | null;
+  single_updates: { longest_completion: number; grpo: GrpoStep[]; ppo: PpoStep[]; released: Record<string, Bound> } | null;
+  models: Model[];
+  pairs: { first: string; second: string; what: string; first_minus_second: Against }[];
+  missing_runs: string[];
+}
+
+const RUN = 'uv run --python .venv python learn/lab/policy_gradients.py';
+const SAMPLED_AGAIN = 'the starting model sampled again';
+const RELEASED = { grpo: 'the released GRPO weights', ppo: 'the released PPO weights' };
+const { Cite, Sources } = makeReferences(pickReferences(['williams1992', 'sutton1999', 'schulman2015', 'schulman2016', 'schulman2017', 'ouyang2022', 'shao2024', 'minimax2025', 'cai2024', 'kingma2015']));
+
+const n = (v: number) => v.toLocaleString('en');
+const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`;
+const f1 = (v: number) => v.toFixed(1);
+const f2 = (v: number) => v.toFixed(2);
+const f3 = (v: number) => v.toFixed(3);
+const f4 = (v: number) => v.toFixed(4);
+const signed = (v: number, digits = 3) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(digits)}`;
+const sci = (v: number) => (v === 0 ? '0' : Math.abs(v) >= 0.01 ? v.toFixed(3) : v.toExponential(1).replace('e-', ' × 10⁻').replace(/⁻(\d+)$/, (_, e: string) => `⁻${[...e].map(c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(c)]).join('')}`));
+const apart = (d: Diff) => Math.abs(d.difference) > 2 * d.standard_error;
+const pm = (d: Diff, digits = 2) => `${signed(d.difference, digits)} ± ${d.standard_error.toFixed(digits)}`;
+const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+const isGrpo = (m: Model) => m.trainer === 'train_grpo.py';
+const label = (m: Model) => m.kind === 'released'
+  ? (m.name === RELEASED.grpo ? 'Released GRPO weights' : 'Released PPO weights')
+  : `${isGrpo(m) ? 'GRPO' : 'PPO'}${m.name.includes('clip_loss') ? ' with the clipped loss' : ''}, ${m.times_the_default_rates === 1 ? 'default rates' : `${m.times_the_default_rates} times the default rates`}${m.name.endsWith('_again') ? ', second run' : ''}`;
+const runs = (d: PolicyResult) => d.models.filter(m => m.kind === 'run');
+const find = (d: PolicyResult, name: string) => d.models.find(m => m.name === name);
+const PART_ROWS: [keyof Parts, string, string][] = [
+  ['length', 'Length of the whole completion', '+0.5 for 20 to 800 characters, −0.5 otherwise'],
+  ['thinking_length', 'Length of the thinking', '+1.0 for 20 to 300 characters before the closing tag, −0.5 otherwise, 0 without a closing tag'],
+  ['one_closing_tag', 'Number of closing tags', '+0.25 for exactly one, −0.25 for more, 0 for none'],
+  ['repetition', 'Repetition in the answer', '0 down to −0.5'],
+  ['reward_model', 'Score of the reward model', '−3 to +3'],
+];
+const TONE = (m: Model): RunLine<string>['tone'] => (m.name.includes('clip_loss') ? 'contrast' : m.name.endsWith('_again') ? 'again' : m.times_the_default_rates === 1 ? 'ramp1' : 'ramp3');
+
+/** The log of a run in bins of `width` steps: the mean of each column and, for the reward, its standard error over the steps of the bin. */
+function binned(m: Model, width: number) {
+  const log = m.log!;
+  const points: RunLine<'reward' | 'length' | 'kl'>['points'] = [];
+  for (let from = 0; from + width <= log.step.length; from += width) {
+    const part = (key: string) => log[key].slice(from, from + width);
+    const r = part('reward'), centre = mean(r);
+    points.push({
+      step: log.step[from + width - 1],
+      values: {
+        reward: { value: centre, error: Math.sqrt(r.reduce((a, b) => a + (b - centre) ** 2, 0) / (r.length - 1) / r.length) },
+        length: { value: mean(part('avg_response_len')) },
+        kl: { value: mean(part('kl_ref')) },
+      },
+    });
+  }
+  return points;
+}
+
+function AgainstRow({ name, a, lead, extra }: { name: string; a: Against; lead?: ReactNode; extra?: ReactNode }) {
+  return (
+    <tr>
+      <th scope="row">{name}</th>{lead}
+      <td>{pm(a.reward)}</td><td>{pm(a.reward_model)}</td><td>{pm(a.thinking_length)}</td><td>{pm(a.length)}</td><td>{pm(a.repetition)}</td>
+      <td>{signed(a.tokens.difference, 0)} ± {a.tokens.standard_error.toFixed(0)}</td><td>{signed(a.ended.difference * 100, 1)} ± {(a.ended.standard_error * 100).toFixed(1)}</td>
+      {extra}
+    </tr>
+  );
+}
+const AGAINST_HEAD = <><th>Change of the reward</th><th>Reward model’s score</th><th>Thinking length term</th><th>Length term</th><th>Repetition term</th><th>Tokens</th><th>Ended by itself, points</th></>;
+
+export default function PolicyGradients() {
+  const data = useResult<PolicyResult>('policy_gradients.json');
+  const updates = data?.single_updates ?? null;
+  return (
+    <>
+      <header className="head">
+        <h1>PPO, GRPO and CISPO</h1>
+        <div className="head__meta">
+          <span>Lesson <b>12 of 14</b></span>
+          <span>Reads <b>trainer/train_grpo.py, trainer/train_ppo.py, trainer/rollout_engine.py</b></span>
+          <span>Needs <b>the released chat model, a reward model and seven training runs on this machine, one GPU</b></span>
+        </div>
+      </header>
+      <p className="lede">
+        Lesson 11 tuned the model on two replies that someone else had written. In this lesson the
+        model writes the replies itself, a second model gives each one a score, and that score is
+        all the training has to go on. There is no right token at any position, and the score
+        cannot be differentiated with respect to the weights, because a draw of random tokens sits
+        between them. The lesson derives the gradient that gets around the draw, reads the two
+        trainers built on it, and measures what their default commands do and do not change.
+      </p>
+
+      <h2 id="gradient">A gradient through a sample</h2>
+      <p>
+        Call the model the policy <Tex>{String.raw`\pi_\theta`}</Tex>, as lesson 11 did. For a
+        prompt <Tex>{String.raw`x`}</Tex> it samples a completion <Tex>{String.raw`y`}</Tex>, and
+        some rule gives the completion a reward <Tex>{String.raw`R(x, y)`}</Tex>. The goal is a
+        high reward on average over what the model would write:
+      </p>
+      <Tex block>{String.raw`J(\theta) \;=\; \mathbb{E}_{y \sim \pi_\theta(\cdot \mid x)}\big[R(x, y)\big] \;=\; \sum_{y} \pi_\theta(y \mid x)\, R(x, y)`}</Tex>
+      <p>
+        The reward does not depend on the weights. Only the probabilities of the completions do.
+        Differentiating the sum and using <Tex>{String.raw`\nabla \pi = \pi\, \nabla \log \pi`}</Tex> turns
+        the result back into an average over samples:
+      </p>
+      <Tex block>{String.raw`\nabla_\theta J \;=\; \sum_{y} \pi_\theta(y \mid x)\, \nabla_\theta \log \pi_\theta(y \mid x)\, R(x, y) \;=\; \mathbb{E}_{y \sim \pi_\theta}\Big[R(x, y)\, \nabla_\theta \log \pi_\theta(y \mid x)\Big]`}</Tex>
+      <p>
+        This is the REINFORCE estimator<Cite id="williams1992" />. Nothing in it asks for a
+        derivative of the reward, so the reward can be any program: a regular expression, a count
+        of characters, another neural network. The log-probability of a completion is the sum over
+        its tokens, <Tex>{String.raw`\log \pi_\theta(y \mid x) = \sum_t \log \pi_\theta(y_t \mid x, y_{<t})`}</Tex>,
+        which is the quantity lesson 8 maximised for the labels of a conversation. So one step of
+        this gradient is one step of fine-tuning in which the labels are the model’s own sample and
+        the whole example carries a weight, its reward. A sample with a high reward is made more
+        probable, a sample with a negative reward less.
+      </p>
+      <p>
+        The estimator is correct on average and very noisy. One way to cut the noise costs nothing:
+        subtract from the reward a number <Tex>{String.raw`b(x)`}</Tex> that does not depend on the
+        sample. The expectation does not move, because
+      </p>
+      <Tex block>{String.raw`\mathbb{E}_{y \sim \pi_\theta}\big[b(x)\, \nabla_\theta \log \pi_\theta(y \mid x)\big] \;=\; b(x)\, \nabla_\theta \sum_y \pi_\theta(y \mid x) \;=\; b(x)\, \nabla_\theta 1 \;=\; 0`}</Tex>
+      <p>
+        and the variance can fall a great deal<Cite id="williams1992" /><Cite id="sutton1999" />.
+        The number <Tex>{String.raw`b`}</Tex> is called the baseline and the
+        difference <Tex>{String.raw`A = R - b`}</Tex> the advantage: how much better this sample did
+        than what was expected for its prompt. With a baseline, a sample that did exactly as
+        expected contributes nothing, and only the differences between samples teach. The two
+        trainers of this lesson differ mainly in where they get the baseline. GRPO samples several
+        completions for a prompt and uses their mean. PPO trains a second network to predict the
+        reward.
+      </p>
+      <Predict
+        id="pg-constant-reward"
+        question="Every completion of a batch gets the same reward of +3, the highest the reward model can give. The baseline is the mean reward of the batch. What does the batch teach?"
+        answer={{ kind: 'choice', options: ['To write more completions like these, strongly', 'Nothing: every advantage is zero', 'To write completions unlike these'], correct: 1 }}
+      >
+        <p>
+          Nothing. The advantage is the reward minus the baseline, and here that is zero for every
+          sample. Without a baseline the same batch would push all its samples up, and how hard
+          would depend on the arbitrary zero point of the reward. A policy gradient with a baseline
+          learns from differences between samples, never from the level.
+        </p>
+      </Predict>
+
+      <h2 id="reward">The reward</h2>
+      <p>
+        Both trainers compute the reward with the same function. The prompts come
+        from <code>dataset/rlaif.jsonl</code>{data ? <>, {n(data.prompts_in_the_file)} conversations whose last message is dropped</> : null},
+        so the model answers the user’s question without being shown any reference answer. With a
+        probability of {data ? data.defaults.thinking_ratio : 0.9} the prompt ends in an
+        opened <code>&lt;think&gt;</code> tag, which asks for reasoning before the answer.
+      </p>
+      {data?.prompts_met_in_fine_tuning && (() => {
+        const met = data.prompts_met_in_fine_tuning!;
+        const there = met.prompts_that_are_a_conversation_there_without_its_last_message;
+        const answered = met.of_those_with_a_reply_of_the_assistant_as_that_last_message;
+        return (
+          <p>
+            The prompts are not new to the model. {there === met.prompts ? <>Every one of the {n(met.prompts)}</> : <>{n(there)} of the {n(met.prompts)}</>} is
+            a conversation of lesson 8’s fine-tuning file, <code>dataset/sft_t2t_mini.jsonl</code>,
+            with its last message left empty{answered === there ? null : <>, and in {n(answered)} of them that message is a reply of
+            the assistant</>}. The trainers start from the released chat model. If it was fine-tuned
+            on that file, as the README’s recipe has it, it was already trained to
+            continue {answered === met.prompts ? 'each of these prompts' : 'those prompts'} with one
+            particular reply. That reply is not in this file, and neither trainer reads it: from
+            here on the only signal is the reward.
+          </p>
+        );
+      })()}
+      <Code
+        source={grpoSource}
+        file="trainer/train_grpo.py"
+        show={[
+          { from: 'def rep_penalty(text, n=3, cap=0.5):', lines: 4 },
+          { from: 'answer = response', lines: 8 },
+          { from: 'score = reward_model.get_score(messages, answer)', lines: 1 },
+          { from: 'rewards += reward_model_scores', lines: 1 },
+        ]}
+        notes={[
+          { at: 'toks = re.findall(r"\\w+|[^\\w\\s]", text.lower())', text: 'The rule’s words: every run of letters and digits is one word, and so is every punctuation mark. Chinese is written without spaces, so a whole clause between two punctuation marks counts as a single word.' },
+          { at: 'return min(cap, (len(grams) - len(set(grams))) * cap * 2 / len(grams)) if grams else 0.0', text: 'The share of three-word sequences that repeat an earlier one, doubled and capped at 0.5. It is subtracted from the reward. With clauses as words, a phrase repeated inside one clause is not seen at all. Lesson 13 measures what that lets through.' },
+          { at: 'rewards[response_idx] += 0.5 if 20 <= len(response.strip()) <= 800 else -0.5', text: 'A length rule in characters, not tokens. A completion of 20 to 800 characters gains half a point and any other loses half a point.' },
+          { at: "if '</think>' in response:", text: 'The next three lines apply only when the completion closes its thinking. A completion that never closes it gets neither the bonus nor the penalty.' },
+          { at: 'rewards[response_idx] += 1.0 if 20 <= len(thinking_content.strip()) <= 300 else -0.5', text: 'The largest rule-based term: a full point for thinking of 20 to 300 characters, minus half a point for thinking that is shorter or longer.' },
+          { at: 'answer = answer_content.strip()', text: 'Only the text after the closing tag goes to the reward model and to the repetition rule.' },
+          { at: 'score = reward_model.get_score(messages, answer)', text: 'A second language model reads the conversation and the answer and returns one number, which the wrapper clips to between −3 and +3.' },
+        ]}
+      />
+      <p>
+        The second model is InternLM2-1.8B-Reward, a 1.8 billion parameter model of the InternLM2
+        family<Cite id="cai2024" /> that its authors trained to score replies. It is about thirty
+        times the size of the model it judges. The README calls this arrangement RLAIF, reinforcement
+        learning from AI feedback, in contrast to the human comparisons of lesson
+        11<Cite id="ouyang2022" />. Before any training, it helps to know what this reward says
+        about the starting model.
+      </p>
+      <Experiment<PolicyResult>
+        command={`${RUN} before`}
+        result="policy_gradients.json"
+        what={<>The chat model the trainers start from, on {data ? data.start.prompts : ''} prompts held back from every run, {data ? data.defaults.group : ''} completions per prompt, sampled by the trainers’ own rollout code with completions of up to {data ? n(data.defaults.longest_completion) : ''} tokens. Each term of the reward is averaged over the {data ? n(data.start.completions) : ''} completions.</>}
+      >
+        {d => {
+          const s = d.start;
+          const widest = [...PART_ROWS].sort((a, b) => s.standard_deviation_of_each_part[b[0]] - s.standard_deviation_of_each_part[a[0]])[0];
+          const between = s.variance_between_prompts, within = s.variance_within_a_group;
+          return (
+            <>
+              <div className="table-wrap">
+                <table className="data data--long">
+                  <thead><tr><th>Term</th><th>Rule</th><th>Mean</th><th>Standard deviation</th></tr></thead>
+                  <tbody>
+                    {PART_ROWS.map(([key, name, rule]) => (
+                      <tr key={key}><th scope="row">{name}</th><td>{rule}</td><td>{signed(s.parts[key])}</td><td>{f3(s.standard_deviation_of_each_part[key])}</td></tr>
+                    ))}
+                    <tr><th scope="row">The reward, their sum</th><td></td><td>{signed(s.reward)} ± {f3(s.reward_standard_error)}</td><td></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                The term that varies most from one completion to the next
+                is the {widest[1].toLowerCase()}, with a standard deviation
+                of {f2(s.standard_deviation_of_each_part[widest[0]])}. A policy gradient follows
+                differences in reward, so this is the term the training will mostly listen to.
+                {' '}{pct(s.share_with_reward_model_score_at_a_limit, 1)} of the reward model’s scores sit
+                at one of its two limits, where a better or worse answer no longer changes the
+                number.
+              </p>
+              <p>
+                The rewards differ in two ways. The mean reward of a prompt’s completions varies
+                from prompt to prompt with a variance of {f2(between)}: some questions are easy to
+                answer acceptably and some are not. Within one prompt, the completions vary around
+                their own mean with a variance of {f2(within)}. Only the second kind says anything
+                about which completion was the better one.
+                {between > within
+                  ? <> The first kind is {f1(between / within)} times as large, and a baseline that knows the prompt removes it. That is the practical case for a baseline per prompt.</>
+                  : <> Here the second kind is the larger one.</>}
+              </p>
+              <p>
+                A completion is {n(Math.round(s.tokens_mean))} tokens long on average, with a median
+                of {n(s.tokens_median)}. {pct(s.share_ended)} end by themselves, and the rest run into
+                the limit. {pct(s.share_longer_than['512'])} are longer than 512 tokens, which
+                matters below, where the runs of this lesson cap completions at 512 to fit the
+                card.
+                {s.share_that_closed_its_thinking_among_opened !== null && <> Of the completions whose prompt opened the thinking, {pct(s.share_that_closed_its_thinking_among_opened, 1)} closed it.</>}
+              </p>
+              <div className="replies">{d.examples.map(e => <ScoredGroup key={e.question} example={e} />)}</div>
+            </>
+          );
+        }}
+      </Experiment>
+
+      <h2 id="rollout">Where the samples come from</h2>
+      <p>
+        The estimator has one condition that is easy to miss: the completions must be sampled from
+        the policy whose gradient is being taken. Methods that respect it are called on-policy. A
+        sample is used for an update and then thrown away, because after the update the policy is
+        a different one. Both trainers get their samples from one small class.
+      </p>
+      <Code
+        source={engineSource}
+        file="trainer/rollout_engine.py"
+        show={[
+          { from: 'logits = unwrapped(input_ids, attention_mask=attention_mask, logits_to_keep=n_keep + 1).logits[:, :-1, :]', lines: 1 },
+          { from: 'model = self.policy_model.module if isinstance(self.policy_model, DistributedDataParallel) else self.policy_model', lines: 24 },
+        ]}
+        notes={[
+          { at: 'logits = unwrapped(input_ids, attention_mask=attention_mask, logits_to_keep=n_keep + 1).logits[:, :-1, :]', text: 'From compute_per_token_logps. One ordinary forward pass over the finished sequences, whose logits are turned into log-probabilities by a plain softmax, with no temperature and no filter.' },
+          { at: 'output_ids = model.generate(', text: 'The model’s own generate method from lesson 6, sampling one token at a time.' },
+          { at: 'input_ids=prompt_ids.repeat_interleave(num_generations, dim=0),', text: 'Each prompt is copied num_generations times, so a batch of 2 prompts with 6 generations is 12 sequences sampled side by side.' },
+          { at: 'temperature=temperature,', text: 'Both trainers pass 0.8. The other settings are generate’s defaults: only the 50 most probable tokens, then only the most probable ones that add up to 0.85.' },
+          { at: 'per_token_logps = compute_per_token_logps(self.policy_model, output_ids, completion_ids.size(1), attention_mask=full_mask)', text: 'After sampling, a second pass stores the log-probability of every sampled token. The trainers call these the old log-probabilities.' },
+          { at: 'self.policy_model = model', text: 'This engine holds the very model object that the optimizer updates, so its samples always come from the current weights and this method changes nothing. The class below it in the file sends weights to a separate inference server and behaves differently.' },
+        ]}
+      />
+      <p>
+        Two things in these lines shape everything that follows. The first is that the tokens are
+        not sampled from the distribution whose log-probabilities are stored. Sampling divides the
+        logits by the temperature and then removes most of the vocabulary, as lesson 6 described.
+        The stored numbers come from the unmodified distribution.
+      </p>
+      <Experiment<PolicyResult>
+        command={`${RUN} before`}
+        result="policy_gradients.json"
+        what={<>The same completions of the starting model, token by token: the distribution each token was sampled from, rebuilt from the model’s logits with the sampler’s temperature and filters, against the plain distribution whose log-probability the engine stores. {data ? n(data.sampling.tokens) : ''} tokens.</>}
+      >
+        {d => {
+          const s = d.sampling;
+          return (
+            <>
+              <div className="table-wrap">
+                <table className="data data--long">
+                  <tbody>
+                    <tr><th scope="row">Sampler</th><td>temperature {s.temperature}, the {s.top_k} most probable tokens, then a cumulative probability of {s.top_p}</td></tr>
+                    <tr><th scope="row">Tokens left to choose from at a position, mean (median)</th><td>{f1(s.mean_tokens_left_to_sample_from)} ({s.median_tokens_left_to_sample_from}) of 6,400</td></tr>
+                    <tr><th scope="row">Positions where one token is left</th><td>{pct(s.share_of_positions_with_one_token_left, 1)}</td></tr>
+                    <tr><th scope="row">Probability the plain distribution gives to the tokens that are left, mean</th><td>{pct(s.mean_probability_of_the_kept_tokens_before_filtering, 1)}</td></tr>
+                    <tr><th scope="row">Log-probability of the sampled token: sampler’s minus stored, mean (median)</th><td>{signed(s.mean_gap_between_the_sampling_and_the_stored_log_probability)} ({signed(s.median_gap)}) nats</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                At {pct(s.share_of_positions_with_one_token_left)} of the positions the filters leave a
+                single token, so nothing was chosen there, and on average the sampler finds its token
+                {' '}{f2(Math.exp(s.mean_gap_between_the_sampling_and_the_stored_log_probability))} times
+                as probable as the stored number says. The derivation above assumed samples from
+                the policy itself. What the trainers estimate is therefore not exactly the gradient
+                of the expected reward. It is the same expression averaged over a sharpened version
+                of the policy that never writes its less likely tokens. This is a common practical
+                choice and the update still raises what scored well. But two properties this
+                lesson leans on, that the gradient estimate is unbiased and that the penalty term
+                of the next section estimates a KL divergence without bias, hold exactly only for a
+                temperature of 1 and no filters.
+              </p>
+            </>
+          );
+        }}
+      </Experiment>
+      <p>
+        The second thing is in the last note. Because the engine samples from the live model, the
+        old log-probabilities are computed from the same weights that the update is about to
+        change. Keep that in mind for the ratio in the next section.
+      </p>
+
+      <h2 id="grpo">GRPO: the group is the baseline</h2>
+      <p>
+        Group Relative Policy Optimization comes from the DeepSeekMath paper, which states its
+        idea in one sentence: “GRPO foregoes the critic model, instead estimating the baseline from
+        group scores, significantly reducing training resources”<Cite id="shao2024" />. For each
+        prompt the trainer samples a group of completions
+        {data ? <> ({data.defaults.group} by default, for {data.defaults.batch_size} prompts at a time)</> : null}.
+        The baseline of a completion is the mean reward of its group, and the difference is divided
+        by the group’s standard deviation, as in the paper: “these rewards are normalized by
+        subtracting the group average and dividing by the group standard
+        deviation”<Cite id="shao2024" />. Every token of a completion gets the same advantage.
+      </p>
+      <Tex block>{String.raw`\hat{A}_i \;=\; \frac{R_i - \operatorname{mean}(R_1, \dots, R_G)}{\operatorname{std}(R_1, \dots, R_G) + 10^{-4}}`}</Tex>
+      <Code
+        source={grpoSource}
+        file="trainer/train_grpo.py"
+        show={[
+          { from: 'grouped_rewards = rewards.view(-1, args.num_generations)  # [B, num_gen]', lines: 4 },
+          { from: 'kl_div = ref_per_token_logps - per_token_logps', lines: 12 },
+        ]}
+        notes={[
+          { at: 'advantages = (rewards - mean_r) / (std_r + 1e-4)  # [B*num_gen]', text: 'One number per completion. Within a group the advantages have mean 0 and, unless all rewards are nearly equal, standard deviation 1, whatever the scale of the reward.' },
+          { at: 'per_token_kl = torch.exp(kl_div) - kl_div - 1  # [B*num_gen, R]', text: 'The penalty for leaving the reference model, per token, in the form the paper gives. It is zero where the two models agree and positive everywhere else.' },
+          { at: 'ratio = torch.exp(per_token_logps - old_per_token_logps)  # [B*num_gen, R]', text: 'How much more probable the current weights find each sampled token than the weights that sampled it.' },
+          { at: 'if args.loss_type == "cispo":', text: 'The default. The file is named after GRPO, and the loss it uses unless told otherwise is the variant discussed below.' },
+          { at: 'clamped_ratio = torch.clamp(ratio, max=args.epsilon_high).detach()', text: 'The ratio becomes a weight: capped from above and detached, so that no gradient flows through it.' },
+          { at: 'per_token_loss = -(clamped_ratio * advantages.unsqueeze(1) * per_token_logps - args.beta * per_token_kl)', text: 'The estimator of the first section with a weight in front: advantage times log-probability, minus the penalty.' },
+          { at: 'per_token_loss = -(torch.min(per_token_loss1, per_token_loss2) - args.beta * per_token_kl)', text: 'The loss of the GRPO paper: the smaller of the ratio times the advantage and its clipped version.' },
+          { at: 'policy_loss = ((per_token_loss * completion_mask).sum(dim=1) / completion_mask.sum(dim=1).clamp(min=1)).mean()', text: 'A mean over the tokens of each completion, then a mean over completions. A short completion counts as much as a long one, so each of its tokens counts for more.' },
+        ]}
+      />
+      <p>
+        The loss in the paper is PPO’s clipped objective with this advantage and a penalty for
+        moving away from a frozen copy of the starting
+        model, <Tex>{String.raw`\pi_{\text{ref}}`}</Tex>. Per token, with the
+        ratio <Tex>{String.raw`r_t = \pi_\theta(y_t \mid \cdot) / \pi_{\theta_{\text{old}}}(y_t \mid \cdot)`}</Tex>:
+      </p>
+      <Tex block>{String.raw`\mathcal{L}_{\text{GRPO}} \;=\; -\,\min\!\Big(r_t\, \hat{A},\; \operatorname{clip}\big(r_t,\, 1 - \varepsilon,\, 1 + \varepsilon\big)\, \hat{A}\Big) \;+\; \beta \left(\frac{\pi_{\text{ref}}}{\pi_\theta} - \log \frac{\pi_{\text{ref}}}{\pi_\theta} - 1\right)`}</Tex>
+      <p>
+        The penalty term is the paper’s estimator of the KL divergence from the reference, “which
+        is guaranteed to be positive”, and the paper adds it to the loss “instead of adding KL
+        penalty in the reward”<Cite id="shao2024" />. Averaged over tokens sampled from the policy
+        it equals the divergence exactly, which is the second property that the sampler of the
+        last section weakens.
+      </p>
+      <h3>The ratio is 1</h3>
+      <p>
+        The ratio exists for reusing a sample. If the weights have moved since the completions were
+        sampled, the ratio corrects for the mismatch, and the clip stops the correction once it
+        gets large. This trainer samples, makes one update and samples again, like the paper: “The
+        policy model only has a single update following each exploration
+        stage”<Cite id="shao2024" />. At that one update the old log-probabilities and the new ones
+        come from the same weights, so the ratio is 1 at every token. Since the gradient
+        of <Tex>{String.raw`r_t`}</Tex> is <Tex>{String.raw`r_t \nabla \log \pi_\theta`}</Tex>, both
+        branches of the code then give the same gradient, the plain estimator of the first section
+        with the group baseline:
+      </p>
+      <Tex block>{String.raw`r_t = 1 \quad\Longrightarrow\quad \nabla_\theta \mathcal{L} \;=\; -\,\hat{A}\; \nabla_\theta \log \pi_\theta(y_t \mid \cdot) \;+\; \beta\, \nabla_\theta \mathrm{KL}_t \qquad \text{for either loss}`}</Tex>
+      {updates ? (
+        <Experiment<PolicyResult>
+          command={`${RUN} steps`}
+          result="policy_gradients.json"
+          what={<>The first {updates.grpo.length} updates of the GRPO trainer, repeated with its own lines on completions of up to {n(updates.longest_completion)} tokens. At each update both losses are computed on the same rollout. After the update the same rollout is read once more, as a second pass over it would, which this trainer never makes.</>}
+        >
+          {d => {
+            const g = d.single_updates!.grpo;
+            const largest = Math.max(...g.map(s => s.ratio_at_the_update.largest_log_ratio));
+            const cosine = Math.min(...g.map(s => s.cosine_between_the_gradients_of_the_two_losses));
+            const removed16 = mean(g.map(s => s.two_losses_at_a_second_pass.as_the_trainer_computes_it.share_of_tokens_whose_gradient_the_clip_removes));
+            const removed32 = mean(g.map(s => s.two_losses_at_a_second_pass.in_32_bit.share_of_tokens_whose_gradient_the_clip_removes));
+            const cosine16 = mean(g.map(s => s.two_losses_at_a_second_pass.as_the_trainer_computes_it.cosine_between_the_gradients));
+            const cosine32 = mean(g.map(s => s.two_losses_at_a_second_pass.in_32_bit.cosine_between_the_gradients));
+            return (
+              <>
+                <div className="table-wrap">
+                  <table className="data">
+                    <thead>
+                      <tr><th rowSpan={2}>Update</th><th colSpan={3}>At the update</th><th colSpan={4}>The same rollout after the update</th></tr>
+                      <tr><th>Largest log of a ratio</th><th>Cosine between the two losses’ gradients</th><th>Logged loss, default (clipped)</th><th>Largest log of a ratio, trainer</th><th>In 32 bits</th><th>Tokens outside the clip, trainer</th><th>In 32 bits</th></tr>
+                    </thead>
+                    <tbody>
+                      {g.map(s => (
+                        <tr key={s.step}>
+                          <td>{s.step}</td><td>{sci(s.ratio_at_the_update.largest_log_ratio)}</td><td>{s.cosine_between_the_gradients_of_the_two_losses.toFixed(5)}</td>
+                          <td>{signed(s.loss.cispo, 4)} ({signed(s.loss.grpo, 4)})</td>
+                          <td>{f3(s.second_look_as_the_trainer_computes_it.largest_log_ratio)}</td><td>{sci(s.second_look_in_32_bit.largest_log_ratio)}</td>
+                          <td>{pct(s.second_look_as_the_trainer_computes_it.share_outside_the_clip, 1)}</td><td>{pct(s.second_look_in_32_bit.share_outside_the_clip, 1)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p>
+                  At the update the largest logarithm of a ratio over all tokens of these rollouts
+                  is {sci(largest)}{largest < 1e-3 ? ', which is 1 for every purpose' : ''}, and the
+                  gradients of the two losses have a cosine of at least {cosine.toFixed(5)}.
+                  {cosine > 0.999 ? <> With one update per rollout, choosing between the clipped loss and the default one chooses nothing.</> : <> The two losses already part a little at the single update, through the arithmetic of the 16-bit forward pass.</>}
+                </p>
+                <p>
+                  The right half of the table shows where they would part. After one update
+                  at {sci(d.defaults.learning_rate)}, a second pass over the same rollout computed in
+                  32 bits finds {pct(mean(g.map(s => s.second_look_in_32_bit.share_outside_the_clip)), 1)} of
+                  the tokens outside the clip range of 1 ± {d.defaults.epsilon}. The trainer’s own
+                  16-bit forward pass finds {pct(mean(g.map(s => s.second_look_as_the_trainer_computes_it.share_outside_the_clip)), 1)}.
+                  {mean(g.map(s => s.second_look_as_the_trainer_computes_it.share_outside_the_clip)) > 5 * mean(g.map(s => s.second_look_in_32_bit.share_outside_the_clip)) + 0.001
+                    ? <> The difference is the rounding of lesson 11: weights loaded from a 16-bit file that sit halfway between two values of the forward pass’s number type jump by a whole step at the smallest push, and to that forward pass the model has moved much further than its weights have.</>
+                    : null}
+                  {' '}At such a second pass the clip would remove the gradient
+                  of {pct(removed16, 1)} of the tokens as the trainer computes it
+                  ({pct(removed32, 1)} in 32 bits), and the gradients of the two losses would have a
+                  cosine of {f3(cosine16)} ({f3(cosine32)} in 32 bits).
+                </p>
+              </>
+            );
+          }}
+        </Experiment>
+      ) : <NeedsResult command={`${RUN} steps`} />}
+      <h3>CISPO: clip the weight, keep the gradient</h3>
+      <p>
+        The variant that the trainer uses by default comes from a setting where the ratio is not 1.
+        The MiniMax-M1 paper describes training that “involved 16 rounds of off-policy updates per
+        generation batch”, and reports what the clip did there: important tokens “were clipped out
+        after the first on-policy update, preventing them from contributing to subsequent
+        off-policy gradient updates”<Cite id="minimax2025" />. In the clipped loss a token whose
+        ratio has left the range in the direction its advantage points gets a constant in place of
+        the ratio, and a constant has no gradient. The paper’s remedy: “Rather than clipping the
+        token updates as in PPO/GRPO, we instead clip the importance sampling
+        weight”<Cite id="minimax2025" />.
+      </p>
+      <Tex block>{String.raw`\mathcal{L}_{\text{CISPO}} \;=\; -\,\operatorname{sg}\!\big(\hat{r}_t\big)\; \hat{A}\; \log \pi_\theta(y_t \mid \cdot), \qquad \hat{r}_t = \operatorname{clip}\big(r_t,\, 1 - \varepsilon_{\text{low}},\, 1 + \varepsilon_{\text{high}}\big)`}</Tex>
+      <p>
+        Here <Tex>{String.raw`\operatorname{sg}`}</Tex> means that no gradient passes through the
+        weight. Every token keeps a gradient, and the clip only limits how much one token can
+        count. The paper notes that “without weight clipping, J_CISPO reduces to the standard
+        policy gradient objective”<Cite id="minimax2025" />, which is also what it reduces to when
+        the ratio is 1. The code differs from the paper’s formula in three places, none of which
+        matters at a ratio of 1 and all of which would matter otherwise.
+        {data ? <> It caps the ratio itself at {data.defaults.epsilon_high}, where the paper caps it at 1 plus a small number.</> : <> It caps the ratio itself at a fixed value, where the paper caps it at 1 plus a small number.</>}
+        {' '}It averages over the tokens of each completion first, where the paper divides once by
+        the number of tokens in the batch. And it keeps the penalty towards the reference model,
+        which the paper’s objective does not have.
+      </p>
+      <h3>What the log of this trainer says</h3>
+      <p>
+        Three columns of the GRPO log are easy to misread, and each follows from the lines above.
+        {data ? <> “Adv Std” is {f4(data.advantage_standard_deviation_by_construction)} at every step whatever the model does: the advantages of each group are scaled to a standard deviation of 1, and the logged number is the standard deviation of the {data.defaults.group * data.defaults.batch_size} of them with the usual division by one less than their count.</> : null}
+        {' '}“Actor Loss” with the default loss is minus the average over completions of the
+        advantage times the completion’s mean log-probability per token, plus the penalty. The
+        advantages of a group sum to zero, so the first part is a covariance: it is negative when
+        the completions that scored above their group’s mean were also the ones the model found
+        more probable per token, and positive in the opposite case. It is not a quantity that
+        training drives down. With the clipped loss and a ratio of 1 the first part is the mean
+        advantage, which is zero, and the logged loss is the penalty alone, as the bracketed
+        values in the table above show. The README reads the loss as a measure of “how far the
+        current policy has drifted from the sampling distribution”. With one update per rollout
+        there is no such drift to measure.
+        {' '}“KL_ref” in this log is the mean of the reference’s log-probability minus the policy’s,
+        on tokens the policy sampled. That is the divergence with its sign reversed, so a value
+        that grows more negative means the policy is moving away from the reference. The PPO
+        trainer logs the always-positive estimator under the same name.
+      </p>
+
+      <h2 id="ppo">PPO: a critic is the baseline</h2>
+      <p>
+        Proximal Policy Optimization<Cite id="schulman2017" /> is the older method and the one the
+        first RLHF systems used<Cite id="ouyang2022" />. Its baseline is learned. A second network,
+        the critic, reads the text so far and predicts the reward the finished completion will
+        get, and a token’s advantage measures how much the prediction changed across that token.
+        One sample per prompt is then enough, since the critic stands in for the rest of the
+        group.
+      </p>
+      <Code
+        source={ppoSource}
+        file="trainer/train_ppo.py"
+        show={[
+          { from: 'class CriticModel(MiniMindForCausalLM):', lines: 13 },
+          { from: 'token_rewards = torch.zeros_like(old_resp_logp)', lines: 16 },
+        ]}
+        notes={[
+          { at: 'self.value_head = nn.Linear(params.hidden_size, 1)', text: 'The critic is a whole second copy of the language model, loaded from the same file, with one new linear layer that turns the hidden state at each position into a single number.' },
+          { at: 'values = self.value_head(hidden_states).squeeze(-1)', text: 'One predicted reward per token position. The new layer starts from random weights, so at the first step these predictions mean nothing.' },
+          { at: 'token_rewards[torch.arange(B, device=args.device)[valid_resp], last_idx[valid_resp]] += rewards[valid_resp]  # 末尾加外部奖励', text: 'The whole reward of a completion is placed on its last token. Every other token has a reward of zero.' },
+          { at: 'delta = token_rewards[:, t] + args.gamma * nv - old_resp_values[:, t]', text: 'How much better things look after this token than the critic expected before it: reward received plus the next prediction, minus this prediction.' },
+          { at: 'lastgaelam = delta + args.gamma * args.lam * lastgaelam', text: 'Generalized advantage estimation. Walking backwards, each token’s advantage is its own surprise plus a discounted share of all later ones.' },
+          { at: 'returns = advantages + old_resp_values  # [B, R]', text: 'The target the critic is trained towards at each token.' },
+          { at: 'advantages = (advantages - adv_mean) * torch.rsqrt(adv_var + 1e-8) * resp_policy_mask', text: 'Normalised over all the tokens of the batch, which by default is the tokens of two completions.' },
+        ]}
+      />
+      <p>
+        The backward loop is generalized advantage estimation<Cite id="schulman2016" />.
+        With <Tex>{String.raw`\delta_t = r_t + \gamma V_{t+1} - V_t`}</Tex> the advantage of
+        token <Tex>{String.raw`t`}</Tex> is <Tex>{String.raw`\sum_{l \ge 0} (\gamma\lambda)^l\, \delta_{t+l}`}</Tex>.
+        The parameter <Tex>{String.raw`\lambda`}</Tex> trades two sources of error: at 1 the
+        advantage is the final reward minus the critic’s prediction, which is noisy, and at 0 it is
+        a single step’s surprise, which is only as good as the critic. In this trainer the reward
+        arrives at the last token <Tex>{String.raw`T`}</Tex> and nowhere else, so the sum splits
+        into a part that comes from the reward and a part made only of the critic’s own
+        predictions:
+      </p>
+      <Tex block>{String.raw`A_t \;=\; \underbrace{(\gamma\lambda)^{\,T - t}\, R}_{\text{from the reward}} \;+\; \underbrace{\sum_{l \ge 0} (\gamma\lambda)^l \big(\gamma V_{t+l+1} - V_{t+l}\big)}_{\text{from the critic alone}}`}</Tex>
+      {data ? (
+        <p>
+          The defaults are <Tex>{String.raw`\gamma`}</Tex> = {data.defaults.ppo.gamma} and <Tex>{String.raw`\lambda`}</Tex> = {data.defaults.ppo.lam}.
+          The reward’s part therefore halves every {f1(Math.log(0.5) / Math.log(data.defaults.ppo.gamma * data.defaults.ppo.lam))} tokens
+          going back from the end, and {Math.round(Math.log(0.01) / Math.log(data.defaults.ppo.gamma * data.defaults.ppo.lam))} tokens
+          before the end it is down to 1% of the reward. A completion of the starting model
+          is {n(Math.round(data.start.tokens_mean))} tokens long on average. For most of its tokens
+          the advantage is what the critic says it is. The DeepSeekMath paper names the difficulty:
+          “usually only the last token is assigned a reward score by the reward model, which may
+          complicate the training of a value function that is accurate at each
+          token”<Cite id="shao2024" />.
+        </p>
+      ) : <NeedsResult command={RUN} />}
+      {updates ? (
+        <Experiment<PolicyResult>
+          command={`${RUN} steps`}
+          result="policy_gradients.json"
+          what={<>The first {updates.ppo.length} steps of the PPO trainer, repeated with its own lines on completions of up to {n(updates.longest_completion)} tokens. Each token’s advantage, before it is normalised, is split into the part that comes from the reward and the part that comes from the critic’s predictions. Sizes are mean absolute values over the tokens of all {updates.ppo.length} steps.</>}
+        >
+          {d => {
+            const p = d.single_updates!.ppo;
+            const names = [...new Set(p.flatMap(s => s.advantage_before_it_is_normalised.map(a => a.tokens_from_the_end)))];
+            const rows = names.map(name => {
+              const all = p.flatMap(s => s.advantage_before_it_is_normalised.filter(a => a.tokens_from_the_end === name));
+              const tokens = all.reduce((a, b) => a + b.tokens, 0);
+              const weighted = (key: 'mean_size_of_the_reward_s_part' | 'mean_size_of_the_critic_s_part') => all.reduce((a, b) => a + b[key] * b.tokens, 0) / tokens;
+              return { name, tokens, reward: weighted('mean_size_of_the_reward_s_part'), critic: weighted('mean_size_of_the_critic_s_part') };
+            });
+            const total = rows.reduce((a, b) => a + b.tokens, 0);
+            const larger = mean(p.map(s => s.share_of_tokens_where_the_critic_s_part_is_the_larger));
+            return (
+              <>
+                <div className="table-wrap">
+                  <table className="data">
+                    <thead><tr><th>Position</th><th>Share of the tokens</th><th>Size of the reward’s part</th><th>Size of the critic’s part</th></tr></thead>
+                    <tbody>
+                      {rows.map(r => <tr key={r.name}><th scope="row">{r.name === 'the last token' ? 'The last token' : r.name.includes('before') ? r.name : `${r.name} tokens before it`}</th><td>{pct(r.tokens / total, 1)}</td><td>{f3(r.reward)}</td><td>{f3(r.critic)}</td></tr>)}
+                    </tbody>
+                  </table>
+                </div>
+                <p>
+                  Over these steps the critic’s part is the larger of the two
+                  at {pct(larger)} of the tokens. The critic’s values at this point have a mean
+                  of {signed(mean(p.map(s => s.value_of_a_token.mean)), 2)} and a standard deviation
+                  of {f2(mean(p.map(s => s.value_of_a_token.standard_deviation)))} across tokens,
+                  from a layer that has had {p.length} steps of training. So at the start of a run
+                  the advantage of most tokens is made of differences between untrained
+                  predictions, and only the last stretch of a completion is told, through the
+                  reward, whether the completion was any good. The README’s account of this trainer
+                  says as much: “In the early stages of training, inaccurate Critic estimates affect
+                  the Actor’s gradient direction”. Whether the critic becomes accurate is measured
+                  with the runs below.
+                </p>
+              </>
+            );
+          }}
+        </Experiment>
+      ) : <NeedsResult command={`${RUN} steps`} />}
+      <h3>Two passes, a clip and a stop</h3>
+      <p>
+        PPO’s second idea is to use a sample more than once. The plain estimator is only valid for
+        the weights that drew the sample. Trust region methods showed that the same sample can
+        justify a larger change as long as the new policy stays close to the old
+        one<Cite id="schulman2015" />, and PPO enforces the closeness cheaply, by clipping the
+        ratio so that a token cannot gain from moving the ratio further than a
+        bound<Cite id="schulman2017" />:
+      </p>
+      <Tex block>{String.raw`\mathcal{L}_{\text{PPO}} \;=\; -\,\min\!\Big(r_t\, A_t,\; \operatorname{clip}\big(r_t,\, 1 - \varepsilon,\, 1 + \varepsilon\big)\, A_t\Big)`}</Tex>
+      <Code
+        source={ppoSource}
+        file="trainer/train_ppo.py"
+        show={[
+          { from: 'for ppo_epoch in range(args.ppo_update_iters):', lines: 3 },
+          { from: 'approx_kl = (0.5 * (log_ratio ** 2) * resp_policy_mask[inds]).sum() / resp_policy_mask[inds].sum().clamp(min=1)', lines: 1 },
+          { from: 'if approx_kl_val > args.early_stop_kl:', lines: 2 },
+          { from: 'policy_loss = ((torch.max(-advantages[inds] * ratio,', lines: 8 },
+          { from: 'if stop_ppo:', lines: 6 },
+          { from: 'if grad_accum_step % args.accumulation_steps == 0:', lines: 7 },
+        ]}
+        notes={[
+          { at: 'for ppo_epoch in range(args.ppo_update_iters):', text: 'Two passes over the same rollout by default. With a batch of 2 and minibatches of 2, a pass is a single update, so a step makes two updates.' },
+          { at: 'approx_kl = (0.5 * (log_ratio ** 2) * resp_policy_mask[inds]).sum() / resp_policy_mask[inds].sum().clamp(min=1)', text: 'A cheap estimate of how far the policy has moved from the one that sampled: half the mean squared logarithm of the ratio.' },
+          { at: 'stop_ppo = True', text: 'If the estimate exceeds the limit, the remaining passes over this rollout are skipped.' },
+          { at: '+ args.kl_coef * kl_ref_penalty)', text: 'The same penalty towards the frozen starting model as in GRPO, added to the loss. The method this trainer descends from adds it to the reward at every token instead.' },
+          { at: 'value_loss = 0.5 * (torch.max((mb_resp_values - returns[inds]) ** 2,', text: 'The critic’s loss: squared error against the returns, with the prediction not allowed to move far from its old value in one step.' },
+          { at: 'loss = (policy_loss + args.vf_coef * value_loss + aux_loss) * 0.0', text: 'On a stop the loss is multiplied by zero, so every gradient of this pass is zero. The comment says why it is not simply skipped: with several GPUs every process must still run its backward pass.' },
+          { at: 'actor_optimizer.step()', text: 'The optimizers step all the same. AdamW moves a weight by its running average of past gradients, which a zero gradient shrinks a little and does not clear.' },
+        ]}
+      />
+      <p>
+        The last two notes describe something the stop does not do. A stopped pass has a zero
+        gradient, and it still changes the weights, because Adam’s step is built from its memory of
+        earlier gradients<Cite id="kingma2015" />. The experiment repeats the trainer’s first steps
+        and records each pass separately, which the trainer’s log does not: its line for a step is
+        the average over the passes that ran.
+      </p>
+      {updates ? (
+        <Experiment<PolicyResult>
+          command={`${RUN} steps`}
+          result="policy_gradients.json"
+          what={<>The same {updates.ppo.length} steps of the PPO trainer, one row per pass. “Trainer” columns are computed as the trainer computes them, through its 16-bit forward pass. “32-bit” columns come from the same weights with every number in 32 bits.</>}
+        >
+          {d => {
+            const p = d.single_updates!.ppo, o = d.defaults.ppo;
+            const passes = p.flatMap(s => s.passes.map(q => ({ ...q, step: s.step })));
+            const stopped = passes.filter(q => q.stopped_early), normal = passes.filter(q => !q.stopped_early);
+            const first = p[0].passes;
+            const stoppedFor32 = stopped.filter(q => q.approximate_kl_in_32_bit > o.early_stop_kl);
+            return (
+              <>
+                <div className="table-wrap">
+                  <table className="data">
+                    <thead>
+                      <tr><th rowSpan={2}>Step</th><th rowSpan={2}>Pass</th><th colSpan={2}>Estimated move from the sampling policy</th><th colSpan={2}>Tokens outside the clip</th><th rowSpan={2}>Stopped</th><th rowSpan={2}>Mean move of a weight, in learning rates</th></tr>
+                      <tr><th>Trainer</th><th>32-bit</th><th>Trainer</th><th>32-bit</th></tr>
+                    </thead>
+                    <tbody>
+                      {passes.map(q => (
+                        <tr key={`${q.step}-${q.pass}`}>
+                          <td>{q.step}</td><td>{q.pass}</td><td>{sci(q.approximate_kl)}</td><td>{sci(q.approximate_kl_in_32_bit)}</td>
+                          <td>{pct(q.share_outside_the_clip, 1)}</td><td>{pct(q.share_outside_the_clip_in_32_bit, 1)}</td>
+                          <td>{q.stopped_early ? 'yes' : 'no'}</td><td>{f2(q.mean_move_of_a_weight_in_learning_rates)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p>
+                  The limit for a stop is {o.early_stop_kl}.
+                  {stopped.length
+                    ? <> {stopped.length} of these {passes.length} passes exceeded it as the trainer computes the estimate, and {stoppedFor32.length} of them would have in 32 bits. On a stopped pass a weight still moved by {f2(mean(stopped.map(q => q.mean_move_of_a_weight_in_learning_rates)))} learning rates on average, against {f2(mean(normal.map(q => q.mean_move_of_a_weight_in_learning_rates)))} on a pass that was not stopped. The stop removes the new gradient and keeps most of the step.</>
+                    : <> None of these {passes.length} passes exceeded it, so the stop never acted here.</>}
+                </p>
+                {first.length > 1 && (
+                  <p>
+                    The second pass of the first step is the instructive row. Between the two
+                    passes lies one update at a rate of {sci(o.learning_rate)}. In 32 bits the
+                    estimated move is {sci(first[1].approximate_kl_in_32_bit)}, and through the
+                    trainer’s forward pass it is {sci(first[1].approximate_kl)}.
+                    {first[1].approximate_kl > 20 * first[1].approximate_kl_in_32_bit
+                      ? <> The first pass’s update changed {pct(first[0].share_of_weights_changed_as_the_16_bit_forward_pass_sees_them, 1)} of the weights as the 16-bit forward pass sees them. {first[0].share_of_weights_changed_as_the_16_bit_forward_pass_sees_them > 0.01 ? <>This is the halfway rounding of lesson 11 again. One update pushes every weight by about the learning rate in the direction that suits this rollout, and each weight that sat on a rounding boundary of the 16-bit forward pass jumps a whole step in that direction. To the forward pass the policy has moved a long way on exactly these tokens. {first[1].stopped_early ? 'The stop that follows is triggered by rounding, not by a policy that has changed.' : ''}</> : null}
+                        {(() => {
+                          const later = p.slice(1).filter(s => s.passes.length > 1);
+                          if (!later.length) return null;
+                          const kl = Math.max(...later.map(s => s.passes[1].approximate_kl)), changed = mean(later.map(s => s.passes[0].share_of_weights_changed_as_the_16_bit_forward_pass_sees_them));
+                          return kl < first[1].approximate_kl / 10
+                            ? <> At the later steps a first pass changes {pct(changed, 1)} of the weights in that view, and the estimate at the second pass stays below {sci(kl)}.</>
+                            : <> At the later steps a first pass changes {pct(changed, 1)} of the weights in that view, and the estimate at the second pass still reaches {sci(kl)}.</>;
+                        })()}
+                      </>
+                      : null}
+                  </p>
+                )}
+              </>
+            );
+          }}
+        </Experiment>
+      ) : <NeedsResult command={`${RUN} steps`} />}
+
+      <h2 id="runs">What the runs change</h2>
+      {data?.split ? (
+        <>
+          <p>
+            A default run of either trainer is one pass over
+            the {n(data.split.prompts_in_the_file)} prompts, {n(data.split.steps_of_a_default_run)} steps
+            of {data.split.batch_size} prompts, with completions of up
+            to {n(data.split.longest_completion_by_default)} tokens. On this machine that is days of
+            sampling, so the runs here are cut down in two ways, and both are departures from the
+            defaults. They read {n(data.split.training)} prompts, which is {n(data.split.steps)} steps,
+            and they cap a completion at {n(data.split.longest_completion)} tokens. The
+            {' '}{data.split.kept_for_scoring} prompts used for scoring are in none of the runs{data.prompts_met_in_fine_tuning
+              ? <>, which is all that “held back” means on this page: {data.prompts_met_in_fine_tuning.scoring_prompts_that_are_a_conversation_there_without_its_last_message === data.prompts_met_in_fine_tuning.scoring_prompts ? 'all of them' : `${data.prompts_met_in_fine_tuning.scoring_prompts_that_are_a_conversation_there_without_its_last_message} of them`} were
+                in the fine-tuning file like the rest</>
+              : null}. Both
+            trainers fix their seed, so both read the same prompts in the same order.
+          </p>
+          <p>
+            A run of {n(data.split.steps)} steps at the default rate
+            of {sci(data.defaults.learning_rate)} is {n(Math.round(data.split.steps_of_a_default_run / data.split.steps))} times
+            shorter than the real thing, and lesson 11 showed how little such rates move a weight.
+            Each trainer is therefore also run at 50 times its default rates. Over {n(data.split.steps)} steps
+            that adds up to about the same total of learning rates as the {n(data.split.steps_of_a_default_run)} steps
+            of a default run, which bounds how far a weight can travel. It does not make the two
+            equivalent: the short run sees {n(data.split.training)} prompts and the long one all of
+            them. What a full default run does is judged in the next section, from the weights the
+            repository’s author released. Each run at 50 times the rates is made twice, to see how
+            much two runs of one command differ.
+          </p>
+        </>
+      ) : <NeedsResult command={`${RUN} prepare`} />}
+      {data && runs(data).some(m => m.times_the_default_rates === 1 && m.against_the_start) && (() => {
+        const quiet = runs(data).filter(m => m.times_the_default_rates === 1 && m.against_the_start);
+        const moved = quiet.some(m => apart(m.against_the_start!.reward));
+        return (
+          <Predict
+            id="pg-default-steps"
+            question={`Each trainer runs its default command for ${data.split ? n(data.split.steps) : 200} steps. On the held-back prompts, does the reward of the saved model differ from the starting model’s by more than two standard errors?`}
+            answer={{ kind: 'choice', options: ['Yes, for at least one of the two trainers', 'No, for neither'], correct: moved ? 0 : 1 }}
+          >
+            <p>
+              {quiet.map(m => <span key={m.name}>{label(m)}: {pm(m.against_the_start!.reward)}. </span>)}
+              {quiet[0].mean_move_of_a_weight !== undefined && <>In the GRPO run a weight moved by {sci(quiet[0].mean_move_of_a_weight)} on average, and {pct(quiet[0].share_of_stored_values_equal_to_the_starting_file ?? 0, 1)} of the values in the 16-bit file it saved are the starting file’s values. </>}
+              {moved ? 'At least one of the differences stands out from its standard error.' : 'Neither difference stands out from its standard error. The first two hundred steps of the default command are, for the saved file, close to not having trained.'}
+            </p>
+          </Predict>
+        );
+      })()}
+      {data && runs(data).some(m => m.log) ? (
+        <>
+          {[true, false].map(grpo => {
+            const group = runs(data).filter(m => m.log && isGrpo(m) === grpo);
+            if (!group.length) return null;
+            return (
+              <RunLines
+                key={String(grpo)}
+                title={grpo ? 'The GRPO runs, from their training logs' : 'The PPO runs, from their training logs'}
+                measures={[
+                  { value: 'reward', label: 'logged reward' },
+                  { value: 'length', label: 'tokens per completion' },
+                  { value: 'kl', label: 'the log’s KL_ref column' },
+                ]}
+                format={v => v.toFixed(Math.abs(v) >= 10 ? 0 : 3)}
+                axis={name => `${name}, mean over 25 steps`}
+                runs={group.map(m => ({ label: label(m), tone: TONE(m), points: binned(m, 25) }))}
+              />
+            );
+          })}
+          <p>
+            The logged reward is the mean over the completions of one step: {data.defaults.group * data.defaults.batch_size} for
+            GRPO and {data.defaults.ppo.batch_size} for PPO, on prompts that change every step. Each
+            point above averages 25 steps, and the number after a run’s name is the last point
+            with its standard error. Read these lines for their trend only. They are sampled at a
+            cap of {data.split ? n(data.split.longest_completion) : 512} tokens from prompts the run
+            is training on.
+          </p>
+        </>
+      ) : data ? <NeedsResult command={RUN} /> : null}
+      <Experiment<PolicyResult>
+        command={RUN}
+        result="policy_gradients.json"
+        what={<>Every finished run, scored like the starting model: the {data ? data.start.prompts : ''} held-back prompts, {data ? data.defaults.group : ''} completions each, completions of up to {data ? n(data.defaults.longest_completion) : ''} tokens, from the 16-bit file the run saved. Each number is the change against the starting model, averaged per prompt, with the standard error over prompts.</>}
+      >
+        {d => {
+          const scored = runs(d).filter(m => m.against_the_start);
+          if (!scored.length) return <NeedsResult command={`${RUN} score`} />;
+          const twice = d.released_in_the_first_measurement[SAMPLED_AGAIN];
+          const same = d.pairs.filter(p => p.what === 'the same command twice');
+          const fast = scored.filter(m => m.times_the_default_rates !== 1 && !m.name.endsWith('_again'));
+          const gained = fast.filter(m => apart(m.against_the_start!.reward) && m.against_the_start!.reward.difference > 0);
+          const clip = d.pairs.find(p => p.what === 'the clipped loss against the default loss');
+          const versus = d.pairs.find(p => p.what === 'one trainer against the other');
+          return (
+            <>
+              <div className="table-wrap">
+                <table className="data data--long">
+                  <thead><tr><th>Run</th>{AGAINST_HEAD}<th>Mean move of a weight</th><th>Minutes</th></tr></thead>
+                  <tbody>
+                    {scored.map(m => (
+                      <AgainstRow
+                        key={m.name}
+                        name={label(m)}
+                        a={m.against_the_start!}
+                        extra={<><td>{m.mean_move_of_a_weight !== undefined && m.summed_learning_rates ? <>{sci(m.mean_move_of_a_weight)}, {pct(m.mean_move_of_a_weight / m.summed_learning_rates)} of the summed rates</> : '—'}</td><td>{m.seconds ? Math.round(m.seconds / 60) : '—'}</td></>}
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                Three yardsticks say how large a difference has to be before it means anything.
+                {twice?.reward_difference_by_prompt !== undefined && <> Sampling the starting model a second time with another seed changes its reward by {signed(twice.reward_difference_by_prompt, 2)} ± {f2(twice.reward_difference_standard_error ?? 0)}.</>}
+                {same.map(p => <span key={p.first}> Two runs of the same {p.first.includes('grpo') ? 'GRPO' : 'PPO'} command at 50 times the rates differ by {pm(p.first_minus_second.reward)}.</span>)}
+                {' '}And every row carries its own standard error over prompts.
+              </p>
+              <p>
+                {gained.length
+                  ? <>At 50 times the default rates, {gained.map(m => (isGrpo(m) ? 'GRPO' : 'PPO') + (m.name.includes('clip_loss') ? ' with the clipped loss' : '')).join(' and ')} raised the reward on held-back prompts by more than two standard errors.</>
+                  : <>At 50 times the default rates, none of the runs raised the reward on held-back prompts by more than two standard errors.</>}
+                {' '}The other columns say where a change comes from. The runs trained with completions
+                capped at {d.split ? n(d.split.longest_completion) : 512} tokens, so a model can gain
+                reward here just by ending sooner: a shorter completion is more often inside the
+                length rule and its thinking more often inside the thinking rule. A gain that
+                appears in the rule-based columns together with fewer tokens is of that kind. A
+                gain in the reward model’s column is a judgment about the answers themselves.
+              </p>
+              {clip && (
+                <p>
+                  The run with the clipped loss differs from the run with the default loss
+                  by {pm(clip.first_minus_second.reward)}.
+                  {same.length && Math.abs(clip.first_minus_second.reward.difference) <= Math.max(...same.map(p => Math.abs(p.first_minus_second.reward.difference)), 2 * clip.first_minus_second.reward.standard_error)
+                    ? <> That is within what two runs of one command differ by, as the single updates predicted: with one update per rollout the two losses give the same gradient.</>
+                    : <> That is more than two runs of one command differ by.</>}
+                </p>
+              )}
+              {versus && (
+                <p>
+                  GRPO minus PPO, each at 50 times its rates: {pm(versus.first_minus_second.reward)}.
+                  The comparison holds the prompts, their order and the number of steps equal, and
+                  nothing else. A GRPO step samples and scores {d.defaults.group * d.defaults.batch_size} completions
+                  and makes one update. A PPO step samples and scores {d.defaults.ppo.batch_size} and
+                  makes {d.defaults.ppo.ppo_update_iters}. With one pair of runs per trainer, a gap
+                  smaller than the gaps between repeated runs above ranks nothing.
+                </p>
+              )}
+            </>
+          );
+        }}
+      </Experiment>
+      {data && runs(data).some(m => m.critic) && (
+        <Experiment<PolicyResult>
+          command={RUN}
+          result="policy_gradients.json"
+          what={<>The critic of each PPO run, tested on the completions its actor wrote for the held-back prompts. At five points of every completion the critic’s value is compared with the reward the completion went on to get. The score is the share of the reward’s variance that the value explains: 0 is what a constant equal to the mean reward scores, and below 0 is worse than that constant.</>}
+        >
+          {d => {
+            const tested = runs(d).filter(m => m.critic);
+            const best = Math.max(...tested.flatMap(m => m.critic!.trained.at.map(a => a.share_of_the_reward_s_variance_explained)));
+            return (
+              <>
+                <div className="table-wrap">
+                  <table className="data data--long">
+                    <thead><tr><th>Critic</th>{tested[0].critic!.trained.at.map(a => <th key={a.where}>At {a.where}</th>)}</tr></thead>
+                    <tbody>
+                      {tested.map(m => (
+                        <tr key={m.name}><th scope="row">{label(m)}</th>{m.critic!.trained.at.map(a => <td key={a.where}>{signed(a.share_of_the_reward_s_variance_explained, 2)}</td>)}</tr>
+                      ))}
+                      <tr><th scope="row">A critic with an untrained value layer</th>{tested[0].critic!.before_training.at.map(a => <td key={a.where}>{signed(a.share_of_the_reward_s_variance_explained, 2)}</td>)}</tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p>
+                  {best > 0.05
+                    ? <>The best of these critics explains {pct(best)} of the reward’s variance at its best position. {best < 0.3 ? 'That is some knowledge of which completions will score well, and far from the accurate value function the method assumes.' : ''}</>
+                    : <>None of these critics predicts the reward of a held-back completion better than a constant would{best > 0 ? ', beyond a few percent' : ''}. After {d.split ? n(d.split.steps) : 200} steps the baseline that PPO relies on carries no information about the completion in front of it.</>}
+                  {' '}A critic that knew only the prompt could already score above zero, since much
+                  of the reward’s variance lies between prompts, as the first table of this lesson
+                  showed. GRPO gets that part of the baseline for free from its group.
+                </p>
+              </>
+            );
+          }}
+        </Experiment>
+      )}
+
+      <h2 id="released">The released weights</h2>
+      <p>
+        The repository’s author published the weights of full runs of both trainers,
+        as <code>grpo_768.pth</code> and <code>ppo_actor_768.pth</code>. They are the only evidence
+        on this page of what the complete procedure does, and the README makes two claims about
+        them: that under PPO the reward improves slowly, and that under GRPO the “reward shows a
+        more stable upward trend, reaching around 4”. The highest reward the function can give
+        is 4.75.
+      </p>
+      <Experiment<PolicyResult>
+        command={RUN}
+        result="policy_gradients.json"
+        what={<>The released weights of both trainers against the chat model they start from, scored on the same {data ? data.start.prompts : ''} prompts with {data ? data.defaults.group : ''} completions each of up to {data ? n(data.defaults.longest_completion) : ''} tokens. Changes are averaged per prompt, with the standard error over prompts.</>}
+      >
+        {d => {
+          const released = d.models.filter(m => m.kind === 'released' && m.against_the_start);
+          if (!released.length) return <NeedsResult command={`${RUN} score`} />;
+          const base = d.start_scored_again?.scored ?? d.start;
+          const bounds = d.single_updates?.released;
+          return (
+            <>
+              <div className="table-wrap">
+                <table className="data data--long">
+                  <thead><tr><th>Weights</th><th>Reward</th>{AGAINST_HEAD}</tr></thead>
+                  <tbody>
+                    {released.map(m => <AgainstRow key={m.name} name={label(m)} a={m.against_the_start!} lead={<td>{signed(m.scored!.reward, 2)}</td>} />)}
+                  </tbody>
+                </table>
+              </div>
+              <p>
+                The starting model’s reward on these prompts is {signed(base.reward, 2)}.
+                {released.map(m => {
+                  const a = m.against_the_start!;
+                  return <span key={m.name}> The {m.name === RELEASED.grpo ? 'GRPO' : 'PPO'} weights reach {signed(m.scored!.reward, 2)}, {apart(a.reward) ? `${a.reward.difference > 0 ? 'higher' : 'lower'} by ${f2(Math.abs(a.reward.difference))}, which is ${f1(Math.abs(a.reward.difference) / a.reward.standard_error)} standard errors` : 'which cannot be told from the starting model’s'}.</span>;
+                })}
+                {(() => {
+                  const g = released.find(m => m.name === RELEASED.grpo);
+                  if (!g) return null;
+                  return g.scored!.reward >= 3.5
+                    ? <> The README’s figure of around 4 for GRPO is matched when the weights are scored again on these prompts.</>
+                    : <> The README’s figure of around 4 for GRPO is a value from the training log of the run. On these prompts, sampled the same way, the released weights score {signed(g.scored!.reward, 2)}.</>;
+                })()}
+                {' '}The prompts were held back from this page’s runs, not from the released ones. A
+                run of the README’s command reads the whole file once, so if these weights came from
+                that command, each scoring prompt was a training prompt for one of its steps.
+              </p>
+              <p>
+                {released.map(m => {
+                  const a = m.against_the_start!;
+                  const rules = a.length.difference + a.thinking_length.difference + a.one_closing_tag.difference + a.repetition.difference;
+                  return <span key={m.name}>Of the {m.name === RELEASED.grpo ? 'GRPO' : 'PPO'} weights’ change of {signed(a.reward.difference, 2)}, {signed(a.reward_model.difference, 2)} is the reward model’s score and {signed(rules, 2)} the four rules together, with completions that are {Math.abs(Math.round(a.tokens.difference))} tokens {a.tokens.difference < 0 ? 'shorter' : 'longer'} on average. </span>;
+                })}
+              </p>
+              {bounds && (
+                <p>
+                  One more check uses only the files. An Adam step moves a weight by about the
+                  learning rate when its gradients keep agreeing in sign, and in the worst case the
+                  paper works out by {f1(Object.values(bounds)[0]?.largest_step_in_learning_rates ?? 3.2)} times
+                  the rate<Cite id="kingma2015" />. A run therefore cannot move any weight further
+                  than that many times the sum of its learning rates.
+                  {Object.entries(bounds).map(([name, b]) => (
+                    <span key={name}> For a default {name === RELEASED.grpo ? 'GRPO' : 'PPO'} run that sum is {sci(b.summed_learning_rates_of_a_default_run)}. The released {name === RELEASED.grpo ? 'GRPO' : 'PPO'} file differs from the starting file by up to {sci(b.largest_move_of_a_stored_value)}, which is {f1(b.largest_move_of_a_stored_value / b.summed_learning_rates_of_a_default_run)} times the sum, and {pct(b.share_of_stored_values_that_moved_further_than_a_default_run_can, 2)} of its values moved further than the worst case allows.</span>
+                  ))}
+                  {Object.values(bounds).some(b => b.share_of_stored_values_that_moved_further_than_a_default_run_can > 0.001 && b.largest_move_of_a_stored_value > 10 * b.summed_learning_rates_of_a_default_run)
+                    ? <> A file with such values was not produced by one default run from the released chat model: it had a higher rate, more steps or another starting point. The command in the README is then not the whole recipe for these weights.</>
+                    : <> By this check alone, neither file is clearly outside what one default run from the released chat model could produce.</>}
+                </p>
+              )}
+            </>
+          );
+        }}
+      </Experiment>
+
+      <h2 id="writes">What each one writes</h2>
+      <Experiment<PolicyResult>
+        command={RUN}
+        result="policy_gradients.json"
+        what={<>The first completion each set of weights sampled for the first two held-back prompts, with its reward. These are single samples at a temperature of 0.8, not chosen for being good or bad. Long texts are cut for display.</>}
+      >
+        {d => {
+          if (!d.start_scored_again) return <NeedsResult command={`${RUN} score`} />;
+          const writers = [{ label: 'The starting model', samples: d.start_scored_again.samples }, ...PRINTED.map(name => find(d, name)).filter((m): m is Model => !!m?.samples).map(m => ({ label: label(m), samples: m.samples! }))];
+          return <Writers writers={writers} />;
+        }}
+      </Experiment>
+
+      <Deeper title="What dividing by the group’s spread does">
+        <p>
+          The advantage in GRPO is divided by the standard deviation of its group. That makes the
+          update independent of the scale of the reward: multiply every reward by ten and nothing
+          changes. It also makes every group count the same. A group whose six completions scored
+          between −1.3 and −1.1 produces advantages of the same size as a group that ranged from −3
+          to +3, although in the first group the differences may be nothing but the noise of the
+          reward model. The README describes the problem of “Degenerate Groups” the other way
+          round: when the rewards of a group are almost identical, “the learning signal for this
+          group will be close to 0”. That holds only when the spread is far below the constant of
+          0.0001 in the denominator. Above it, the division restores a small spread to full size.
+          {data ? <> Among the {data.start.prompts} groups scored here, {pct(data.start.share_of_groups_with_no_spread)} had no spread at all, and the median spread within a group was {f2(data.start.median_spread_within_a_group)}.</> : null}
+        </p>
+        <p>
+          The paper that introduced the method samples 64 completions per question and updates on
+          1,024 at a time<Cite id="shao2024" />. With a group of
+          {data ? <> {data.defaults.group}</> : ' 6'} the mean and the spread are themselves rough
+          estimates. The completion being judged is part of its own baseline, which shrinks the
+          expected gradient by one part in the group’s size and does not turn it. The division by a
+          spread estimated from so few numbers is a different matter: it weights each prompt by a
+          noisy quantity, and the direction of the average update is no longer exactly that of the
+          gradient.
+        </p>
+      </Deeper>
+
+      <h2 id="check">Check yourself</h2>
+      <Check question="The reward comes from a neural network. Why not differentiate it and train on its gradient directly?">
+        <p>
+          Because the path from the weights to the reward passes through a draw of discrete tokens
+          and then through text. The reward model reads characters that were decoded from sampled
+          token ids, and some terms of the reward are counts and regular expressions. None of that
+          has a derivative with respect to the policy’s weights. The policy gradient needs only the
+          reward’s value and the gradient of the log-probability of what was sampled.
+        </p>
+      </Check>
+      <Check question="The GRPO log shows the same “Adv Std” at every step of every run. Is the trainer stuck?">
+        <p>
+          No. The advantages are built to have a standard deviation of 1 within each group, so the
+          logged value is fixed by the number of completions in a step and carries no information
+          about the model. The columns that move with training are the reward and the length of
+          the completions.
+        </p>
+      </Check>
+      <Check question="With this rollout engine the ratio is 1 at every update of the GRPO trainer. When would the choice between the clipped loss and CISPO start to matter?">
+        <p>
+          As soon as a sample is used after the weights that drew it have changed: with several
+          updates per rollout, as in PPO’s two passes or the sixteen rounds of the MiniMax setup, or
+          with an inference server whose weights are refreshed only every few steps, as the other
+          engine in the file does. Then some ratios leave the clip range, the clipped loss gives
+          those tokens no gradient, and CISPO keeps them with a capped weight.
+        </p>
+      </Check>
+      <Check question="PPO’s early stop multiplies the loss by zero. Why do the weights still change on that pass?">
+        <p>
+          A zero loss gives a zero gradient, and the code still calls the optimizer. AdamW’s step
+          is its running average of past gradients divided by the square root of the running average
+          of their squares. A zero gradient lowers the first average by a tenth and hardly touches
+          the second, so most of the step remains. AdamW’s weight decay is applied as well. To skip
+          the update, the call to the optimizer would have to be skipped.
+        </p>
+      </Check>
+      <Check question="The reward sits on the last token and λ is 0.95. A token is 200 positions before the end of its completion. What decides its advantage?">
+        <p>
+          The critic. The reward reaches that token multiplied by 0.95 to the power of 200, which is
+          about 0.00004. Everything else in its advantage is a discounted sum of differences between
+          the critic’s consecutive predictions. If the critic is uninformative, so is the advantage,
+          and the token is pushed in a direction that has nothing to do with how the completion
+          scored.
+        </p>
+      </Check>
+
+      <h2 id="sources">Sources</h2>
+      <Sources
+        groups={[
+          {
+            title: 'The gradient',
+            items: [
+              { id: 'williams1992', why: 'The estimator of the first section and the observation that a baseline leaves its expectation unchanged. The name REINFORCE comes from this paper.' },
+              { id: 'sutton1999', why: 'The policy gradient theorem with a learned value function in the role of the baseline, which is the starting point of every actor and critic method.' },
+            ],
+          },
+          {
+            title: 'Trust regions and PPO',
+            items: [
+              { id: 'schulman2015', why: 'Why a sample can justify more than one small step if the new policy stays close to the old one, measured by a KL divergence. PPO’s clip and the stop on an estimated KL are cheap stand-ins for its constraint.' },
+              { id: 'schulman2016', why: 'Generalized advantage estimation: the backward loop of the PPO trainer and the meaning of λ.' },
+              { id: 'schulman2017', why: 'The clipped objective, several passes over one batch of samples, and the shared loss for policy and value function.' },
+            ],
+          },
+          {
+            title: 'For language models',
+            items: [
+              { id: 'ouyang2022', why: 'PPO on a language model with a learned reward and a penalty for leaving the fine-tuned model: the recipe both trainers of this lesson descend from.' },
+              { id: 'shao2024', why: 'Section 4.1 introduces GRPO: the group baseline, the penalty in the loss and its estimator, and the single update per round of sampling. All GRPO quotations are from there and from section 4.2.' },
+              { id: 'minimax2025', why: 'Section 3.1 introduces CISPO and explains what the clip discards when a sample is reused many times. It is a technical report and the only source for the method.' },
+              { id: 'cai2024', why: 'The model family of the reward model used here.' },
+            ],
+          },
+          {
+            title: 'The optimizer',
+            items: [
+              { id: 'kingma2015', why: 'Section 2 again: an Adam step is about the size of the learning rate and is built from running averages, which explains both the bound on how far a run can move a weight and the step taken on a stopped pass.' },
+            ],
+          },
+        ]}
+      />
+    </>
+  );
+}
