@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import Attention from './Attention';
 import Data from './Data';
+import Decoding from './Decoding';
 import Embeddings from './Embeddings';
 import FeedForward from './FeedForward';
 import Tokenizer from './Tokenizer';
@@ -21,7 +22,7 @@ export const lessons: Lesson[] = [
   { slug: 'embeddings', title: 'Embeddings, norms and the residual stream', group: 'The model', reads: 'model/model_minimind.py', page: Embeddings },
   { slug: 'attention', title: 'Attention and RoPE', group: 'The model', reads: 'model/model_minimind.py', page: Attention },
   { slug: 'feed-forward', title: 'Feed-forward and MoE', group: 'The model', reads: 'model/model_minimind.py', page: FeedForward },
-  { slug: 'decoding', title: 'Decoding and sampling', group: 'The model', reads: 'model/model_minimind.py' },
+  { slug: 'decoding', title: 'Decoding and sampling', group: 'The model', reads: 'model/model_minimind.py', page: Decoding },
   { slug: 'pretraining', title: 'Pretraining', group: 'Training', reads: 'trainer/train_pretrain.py' },
   { slug: 'fine-tuning', title: 'Supervised fine-tuning', group: 'Training', reads: 'trainer/train_full_sft.py' },
   { slug: 'lora', title: 'LoRA', group: 'Training', reads: 'trainer/train_lora.py' },

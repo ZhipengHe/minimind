@@ -36,7 +36,7 @@ PROMPTS = int(sys.argv[1]) if len(sys.argv) > 1 else 32
 SAMPLES = 4            # replies drawn per prompt when the setting is random
 MAX_NEW = 128          # cap on the length of a reply
 WINDOW = 128           # replies are compared over their first 128 tokens, so every long reply is cut alike
-SHORT = (8, 48)        # human reply lengths of the prompts used to study stopping
+SHORT = (8, 48)        # reference reply lengths of the prompts used to study stopping
 PROMPT_LIMIT = 120     # prompt plus reply stays far inside the fine-tuning window of 768
 DISPLAY_PROMPTS = ["Why is the sky blue?", "Give me three tips for staying healthy."]
 DISPLAY_NEW = 60
@@ -112,7 +112,9 @@ def main():
     def chat_prompt(question):
         return tok(tok.apply_chat_template([{"role": "user", "content": question}], tokenize=False, add_generation_prompt=True)).input_ids
 
-    # ---- prompts with a human reply to compare against ---------------------------------
+    # ---- prompts with a reference reply to compare against ------------------------------
+    # The reference is the reply stored in the fine-tuning file. The repository describes much of
+    # that file as written by other models, and this model was fine-tuned on it.
     cases, short_cases = [], []
     with open(SFT_SAMPLE, encoding="utf-8") as f:
         for line in f:
@@ -124,11 +126,11 @@ def main():
             reply = whole[len(prompt):]
             if whole[:len(prompt)] != prompt or len(prompt) > PROMPT_LIMIT or eos not in reply:
                 continue
-            case = {"prompt": prompt, "human": reply[:reply.index(eos)]}
-            if len(case["human"]) >= WINDOW and len(cases) < PROMPTS:
-                cases.append(case)  # a long human reply: every generated reply can be compared over the same window
-            elif SHORT[0] <= len(case["human"]) <= SHORT[1] and len(short_cases) < PROMPTS:
-                short_cases.append(case)  # a short human reply: a prompt on which a reply should stop well before the cap
+            case = {"prompt": prompt, "reference": reply[:reply.index(eos)]}
+            if len(case["reference"]) >= WINDOW and len(cases) < PROMPTS:
+                cases.append(case)  # a long reference reply: every generated reply can be compared over the same window
+            elif SHORT[0] <= len(case["reference"]) <= SHORT[1] and len(short_cases) < PROMPTS:
+                short_cases.append(case)  # a short reference reply: a prompt on which a reply should stop well before the cap
             if len(cases) == PROMPTS and len(short_cases) == PROMPTS:
                 break
 
@@ -161,7 +163,7 @@ def main():
         return real_multinomial(probabilities, num_samples, **kw)
     filter_error = 0.0
     for case in cases[:4]:
-        raw = logits_for(case["prompt"], case["human"][:1])  # the scores for the first token of the reply
+        raw = logits_for(case["prompt"], case["reference"][:1])  # the scores for the first token of the reply
         for s in default_sets:
             for penalty in (1.0, 1.2):
                 torch.multinomial = spy
@@ -201,12 +203,15 @@ def main():
                     handle.remove()
         produced = done[key]
         flat = [(case, r) for case, replies in zip(group, produced) for r in replies]
-        windows = [r["tokens"][:WINDOW] for _, r in flat]
+        loss_by_prompt = [mean(loss_of(case["prompt"], r["tokens"]) for r in replies) for case, replies in zip(group, produced)]
+        repeated_by_prompt = [mean(repeated_share(r["tokens"][:WINDOW]) for r in replies) for replies in produced]
         summary = {
             **{k: setting[k] for k in ("name", "group", "value") if k in setting},
             "replies": len(flat),
-            "loss": mean(loss_of(case["prompt"], r["tokens"]) for case, r in flat),
-            "repeated_share": mean(repeated_share(w) for w in windows),
+            "loss": mean(loss_by_prompt),
+            "repeated_share": mean(repeated_by_prompt),
+            "loss_by_prompt": loss_by_prompt,
+            "repeated_share_by_prompt": repeated_by_prompt,
             "ended": mean(float(r["ended"]) for _, r in flat),
             "shorter_than_window": mean(float(len(r["tokens"]) < WINDOW) for _, r in flat),
             "median_length": sorted(len(r["tokens"]) for _, r in flat)[len(flat) // 2],
@@ -222,13 +227,14 @@ def main():
             default_replies = produced
         print("setting", summary["name"], *(round(summary[k], 3) if isinstance(summary[k], float) else summary[k]
                                           for k in ("loss", "repeated_share", "ended", "median_length", "shorter_than_window", "overlap_between_samples")), flush=True)
-    human = {
+    reference = {
         "replies": len(cases),
-        "loss": mean(loss_of(c["prompt"], c["human"]) for c in cases),
-        "repeated_share": mean(repeated_share(c["human"][:WINDOW]) for c in cases),
+        "loss_by_prompt": [loss_of(c["prompt"], c["reference"]) for c in cases],
+        "repeated_share_by_prompt": [repeated_share(c["reference"][:WINDOW]) for c in cases],
     }
+    reference["loss"], reference["repeated_share"] = mean(reference["loss_by_prompt"]), mean(reference["repeated_share_by_prompt"])
 
-    # ---- the shape of the distribution, on human replies and on the model's own ---------
+    # ---- the shape of the distribution, on reference replies and on the model's own -----
     def describe(source):
         """source: (prompt, reply) pairs. Statistics over the first WINDOW positions of each reply."""
         raw = torch.cat([logits_for(p, r[:WINDOW]) for p, r in source])
@@ -263,7 +269,7 @@ def main():
         return result
     distribution = {
         "window": WINDOW,
-        "human_replies": describe([(c["prompt"], c["human"]) for c in cases]),
+        "reference_replies": describe([(c["prompt"], c["reference"]) for c in cases]),
         "own_replies": describe([(c["prompt"], replies[0]["tokens"]) for c, replies in zip(cases, default_replies) if replies[0]["tokens"]]),
     }
 
@@ -287,16 +293,35 @@ def main():
             on_long, _ = run(setting)                 # long replies: what the penalty does to the text
             on_short, _ = run(setting, short_cases)   # short replies: what it does to stopping
             row = {"mode": mode, "penalty": penalty, "loss": on_long["loss"], "repeated_share": on_long["repeated_share"],
+                   "loss_by_prompt": on_long["loss_by_prompt"], "repeated_share_by_prompt": on_long["repeated_share_by_prompt"],
                    "ended": on_short["ended"], "median_length": on_short["median_length"]}
             if penalty != 1.0:
                 spared, _ = run(setting, short_cases, hook=exempting(penalty))
                 row.update({"ended_with_end_marker_spared": spared["ended"], "median_length_with_end_marker_spared": spared["median_length"]})
             penalty_rows.append(row)
-            print("penalty", {k: (round(v, 3) if isinstance(v, float) else v) for k, v in row.items()}, flush=True)
-    # Stopping without any penalty, on the prompts whose human reply is short.
+            print("penalty", {k: (round(v, 3) if isinstance(v, float) else v) for k, v in row.items() if not k.endswith("by_prompt")}, flush=True)
+    # The sparing hook is checked the same way as the filter: what generate() samples from with the
+    # hook in place must equal the script's arithmetic with the end marker left out of the penalty.
+    spared_error = 0.0
+    for case in cases[:4]:
+        raw = logits_for(case["prompt"], case["reference"][:1])
+        handle = model.lm_head.register_forward_hook(exempting(1.2))
+        torch.multinomial = spy
+        try:
+            generate(case["prompt"], 0, 1, max_new_tokens=1, do_sample=True, temperature=first["temperature"], top_k=first["top_k"], top_p=first["top_p"], repetition_penalty=1.2)
+        finally:
+            torch.multinomial = real_multinomial
+            handle.remove()
+        seen = torch.unique(torch.tensor(case["prompt"]))
+        mine = penalised(raw[0] / first["temperature"], seen[seen != eos], 1.2)[None]
+        mine = filtered(mine * first["temperature"], first["temperature"], first["top_k"], first["top_p"]).softmax(-1)
+        spared_error = max(spared_error, (mine - seen_by_sampler["p"]).abs().max().item())
+    print("sparing hook error", spared_error, flush=True)
+    # Stopping without any penalty, on the prompts whose reference reply is short. These prompts were
+    # picked for a short reference, so the lengths say whether a reply ends, not whether it is too long.
     stopping = {
         "prompts": len(short_cases), "cap": MAX_NEW,
-        "human_median_length": sorted(len(c["human"]) for c in short_cases)[len(short_cases) // 2],
+        "reference_median_length": sorted(len(c["reference"]) for c in short_cases)[len(short_cases) // 2],
         "rows": [],
     }
     for setting in settings:
@@ -307,13 +332,14 @@ def main():
     # How many of the scores the penalty touches are positive? The rule treats the two signs differently.
     positive, touched, end_positive, steps = 0, 0, 0, 0
     for c in cases:
-        raw = logits_for(c["prompt"], c["human"][:WINDOW])
+        raw = logits_for(c["prompt"], c["reference"][:WINDOW])
         for j in range(len(raw)):
-            seen = torch.unique(torch.tensor(c["prompt"] + c["human"][:j]))
+            seen = torch.unique(torch.tensor(c["prompt"] + c["reference"][:j]))
             positive += int((raw[j, seen] > 0).sum()); touched += len(seen)
             end_positive += int(raw[j, eos] > 0); steps += 1
     penalty = {
         "end_marker_in_every_prompt": all(eos in c["prompt"] for c in cases),
+        "sparing_check_max_error": spared_error,
         "share_of_penalised_scores_that_are_positive": positive / touched,
         "share_of_steps_with_a_positive_end_marker_score": end_positive / steps,
         "rows": penalty_rows,
@@ -339,7 +365,7 @@ def main():
         for j, e in enumerate((-(p.clamp_min(1e-12).log2() * p).sum(-1)).tolist()):
             candidates.append((e, question, prompt, greedy, raw_all, j))
     # three places in a greedy reply: the most open one, a moderately open one, a nearly settled one
-    picks = [max(candidates, key=lambda c: c[0])] + [min(candidates, key=lambda c, goal=goal: abs(c[0] - goal)) for goal in (1.5, 0.3)]
+    picks = [max(candidates, key=lambda c: c[0])] + [min(candidates, key=lambda c, goal=goal: abs(c[0] - goal)) for goal in (2.5, 0.3)]
     positions = []
     for e, question, prompt, greedy, raw, j in picks:
         entropy = {j: torch.tensor(e)}
@@ -363,14 +389,14 @@ def main():
         "defaults": {"generate": own, "sets": default_sets},
         "sizes": {"prompts": len(cases), "short_prompts": len(short_cases), "samples_per_prompt": SAMPLES, "longest_reply": MAX_NEW, "window": WINDOW, "prompt_limit": PROMPT_LIMIT},
         "filter_check_max_error": filter_error,
-        "human": human, "strategies": strategies, "distribution": distribution, "penalty": penalty, "stopping": stopping,
+        "reference": reference, "strategies": strategies, "distribution": distribution, "penalty": penalty, "stopping": stopping,
         "display": display, "bench": bench,
     }
     OUT.write_text(json.dumps(result, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
     print("defaults", own, default_sets)
-    print("cases", len(cases), len(short_cases), "filter error", filter_error, "human", human)
-    for name in ("human_replies", "own_replies"):
+    print("cases", len(cases), len(short_cases), "filter error", filter_error, "reference", reference["loss"], reference["repeated_share"])
+    for name in ("reference_replies", "own_replies"):
         d = distribution[name]
         print(name, {k: (round(v, 3) if isinstance(v, float) else v) for k, v in d.items() if k != "sets"})
         for s in d["sets"]:
