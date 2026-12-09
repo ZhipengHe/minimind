@@ -80,16 +80,19 @@
   #method .card > h3 { display: flex; align-items: center; gap: var(--s-3); }
   @media (min-width: 640px) and (max-width: 1279px) { #method { --h: 2 } }
   @media (max-width: 1279px) { #lessons .rows p { display: none; } }
-  /* a lesson row is one link: the link is the name, its hit area is the row, and hover and focus show on the row */
+  /* a lesson row is one link: the link is the name and its hit area is the row */
   #lessons .rows > li { position: relative; }
   #lessons .rows__name a { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--line-strong); }
   #lessons .rows__name a::after { content: ""; position: absolute; inset: 0; }
-  #lessons .rows__name a:focus-visible { outline: none; }
-  #lessons .rows > li:has(a:focus-visible) { outline: 2px solid var(--action); outline-offset: 2px; }
   @media (hover: hover) and (pointer: fine) { #lessons .rows > li:hover .rows__name a { text-decoration-color: currentColor; } }
-  @media (pointer: coarse) { #lessons .rows > li { min-height: 44px; align-content: center; } }
-  /* a phone: a file name does not break, so it goes under the lesson's name instead of beside it */
-  @media (max-width: 479px) { #lessons .rows__value { grid-column: 1; grid-row: 2; max-width: none; text-align: left; color: var(--muted); } }
+  /* a phone: the link itself is a 44px target, so the row gives up padding to keep the list's height */
+  @media (max-width: 639px) {
+    #lessons .rows__name a { display: inline-flex; align-items: center; min-height: 44px; }
+    #lessons .rows > li { padding-block: var(--s-2); }
+    #lessons .rows > li:first-child { padding-top: 0; }
+  }
+  /* a narrow phone: a file name does not break and has no room beside the name */
+  @media (max-width: 479px) { #lessons .rows__value { display: none; } }
   @media (min-width: 1024px) and (max-width: 1279px) { #lessons .panel { --p-h: 240px !important; } }
   @media (max-width: 639px) { #method .panel { --p-h: 240px; } #lessons .panel { --p-h: 220px !important; } }
   /* the name across the wrap, hand-set so all seventeen letters fit */
