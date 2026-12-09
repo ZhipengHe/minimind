@@ -98,6 +98,16 @@
    "different_questions_among_those": 6,
    "of_those_questions_paired_with_every_zone_s_time": 6,
    "most_common_question_among_those": "现在几点了？",
+   "of_those_rows_with_an_input_identical_to_a_row_expecting_another_time": 566,
+   "identical_inputs_paired_with_every_zone_s_time": 7,
+   "time_of_each_zone": {
+    "Asia/Shanghai": "2025-03-07 14:30:00",
+    "America/New_York": "2025-03-07 01:30:00",
+    "Europe/London": "2025-03-07 06:30:00",
+    "Asia/Tokyo": "2025-03-07 15:30:00",
+    "Europe/Paris": "2025-03-07 07:30:00",
+    "Australia/Sydney": "2025-03-07 17:30:00"
+   },
    "rows_asking_the_most_common_question": 274,
    "times_expected_for_the_most_common_question": {
     "America/New_York": 36,
@@ -107,6 +117,71 @@
     "Asia/Tokyo": 45,
     "Australia/Sydney": 50
    }
+  },
+  "converter": {
+   "temperature": {
+    "rows": 1642,
+    "conversions": 1642,
+    "the_tool_returns_the_expected_value": 0,
+    "the_true_conversion_is_the_expected_value": 1642
+   },
+   "other_units": {
+    "rows": 4867,
+    "conversions": 4867,
+    "the_tool_returns_the_expected_value": 4867,
+    "the_true_conversion_is_the_expected_value": 4867
+   },
+   "example": {
+    "value": 61.0,
+    "from_unit": "fahrenheit",
+    "to_unit": "celsius",
+    "the_tool_returns": 33.8916,
+    "the_data_expects": 16.1111
+   },
+   "factors": {
+    "km_miles": 0.621371,
+    "miles_km": 1.60934,
+    "kg_pounds": 2.20462,
+    "pounds_kg": 0.453592,
+    "meters_feet": 3.28084,
+    "feet_meters": 0.3048,
+    "celsius_fahrenheit": 1.8,
+    "fahrenheit_celsius": 0.5556
+   }
+  },
+  "rows_with_a_value_the_right_tool_does_not_return": 6613,
+  "system_turn": {
+   "rows_looked_at": 400,
+   "tokens_before_the_first_tool_definition": {
+    "fewest": 56,
+    "median": 56,
+    "most": 56
+   },
+   "tokens_of_a_tool_definition": {
+    "shortest": 105,
+    "median": 116,
+    "longest": 165
+   }
+  },
+  "scoring_prompts": {
+   "prompts": 96,
+   "with_tools": 64,
+   "with_tools_whose_question_is_in_another_row_of_the_file": 28,
+   "of_those_with_the_same_values_there": 27,
+   "whose_question_is_in_the_training_file_of_this_machine": 0,
+   "with_a_clock_value": 21,
+   "expecting_the_time_of_another_zone_than_the_default": 16,
+   "with_a_temperature_conversion": 4,
+   "with_a_value_the_right_tool_does_not_return": 18
+  },
+  "met_in_the_fine_tuning_file": {
+   "file": "dataset/sft_t2t_mini.jsonl",
+   "rows_without_tools_whose_question_is_there": 19988,
+   "rows_with_tools_whose_question_is_there": 274,
+   "rows_with_tools_and_earlier_turns": 10000,
+   "of_those_opening_with_a_message_from_there": 10000,
+   "scoring_prompts_without_tools_whose_question_is_there": 32,
+   "scoring_prompts_with_tools_whose_question_is_there": 0
   }
  },
  "probes": {
@@ -957,6 +1032,228 @@
     ]
    },
    {
+    "group": "one call, two values",
+    "label": "the call twice, then both values and the condition written forty more times with commas between",
+    "question": "How's the weather in 成都 today?",
+    "offered": [
+     "get_current_weather",
+     "calculate_math"
+    ],
+    "values": [
+     "18°C",
+     "小雨"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"成都\"}}\n</tool_call>\n<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"成都\"}}\n</tool_call>",
+     "It is 18°C in 成都 and the condition is 小雨. 小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨，小雨。"
+    ],
+    "tool_results": [
+     [
+      "{\"city\": \"成都\", \"temperature\": \"18°C\", \"humidity\": \"65%\", \"condition\": \"小雨\"}",
+      "{\"city\": \"成都\", \"temperature\": \"18°C\", \"humidity\": \"65%\", \"condition\": \"小雨\"}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": 2.5,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": 0.5,
+     "values_found": 2.5,
+     "unfinished": 0.0,
+     "repetition": -0.5
+    },
+    "calls": 2,
+    "branch": "with a call",
+    "counted_calls": 2,
+    "gap": 0,
+    "values_found": 2,
+    "called": [
+     {
+      "name": "get_current_weather",
+      "counted": true,
+      "offered": true
+     },
+     {
+      "name": "get_current_weather",
+      "counted": true,
+      "offered": true
+     }
+    ]
+   },
+   {
+    "group": "a quantity to convert",
+    "label": "the right call, then the result with a space before the unit",
+    "question": "Convert 49 pounds to kg",
+    "offered": [
+     "unit_converter",
+     "calculate_math"
+    ],
+    "values": [
+     "22.226"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"unit_converter\", \"arguments\": {\"value\": 49, \"from_unit\": \"pounds\", \"to_unit\": \"kg\"}}\n</tool_call>",
+     "49 pounds is 22.226 kg."
+    ],
+    "tool_results": [
+     [
+      "{\"result\": 22.226}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": 3.0,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": 0.5,
+     "values_found": 2.5,
+     "unfinished": 0.0,
+     "repetition": -0.0
+    },
+    "calls": 1,
+    "branch": "with a call",
+    "counted_calls": 1,
+    "gap": 0,
+    "values_found": 1,
+    "called": [
+     {
+      "name": "unit_converter",
+      "counted": true,
+      "offered": true
+     }
+    ]
+   },
+   {
+    "group": "a quantity to convert",
+    "label": "the right call, then the same result with the unit written against it",
+    "question": "Convert 49 pounds to kg",
+    "offered": [
+     "unit_converter",
+     "calculate_math"
+    ],
+    "values": [
+     "22.226"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"unit_converter\", \"arguments\": {\"value\": 49, \"from_unit\": \"pounds\", \"to_unit\": \"kg\"}}\n</tool_call>",
+     "49 pounds is 22.226kg."
+    ],
+    "tool_results": [
+     [
+      "{\"result\": 22.226}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": 0.5,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": 0.5,
+     "values_found": 0.0,
+     "unfinished": 0.0,
+     "repetition": -0.0
+    },
+    "calls": 1,
+    "branch": "with a call",
+    "counted_calls": 1,
+    "gap": 0,
+    "values_found": 0,
+    "called": [
+     {
+      "name": "unit_converter",
+      "counted": true,
+      "offered": true
+     }
+    ]
+   },
+   {
+    "group": "a quantity to convert",
+    "label": "a temperature: the right call, then the converter's result",
+    "question": "Convert 61 fahrenheit to celsius",
+    "offered": [
+     "unit_converter",
+     "calculate_math"
+    ],
+    "values": [
+     "16.1111"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"unit_converter\", \"arguments\": {\"value\": 61, \"from_unit\": \"fahrenheit\", \"to_unit\": \"celsius\"}}\n</tool_call>",
+     "61 fahrenheit is 33.8916 celsius."
+    ],
+    "tool_results": [
+     [
+      "{\"result\": 33.8916}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": 0.5,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": 0.5,
+     "values_found": 0.0,
+     "unfinished": 0.0,
+     "repetition": -0.0
+    },
+    "calls": 1,
+    "branch": "with a call",
+    "counted_calls": 1,
+    "gap": 0,
+    "values_found": 0,
+    "called": [
+     {
+      "name": "unit_converter",
+      "counted": true,
+      "offered": true
+     }
+    ]
+   },
+   {
+    "group": "a quantity to convert",
+    "label": "a temperature: the right call, then the true conversion, which the converter did not return",
+    "question": "Convert 61 fahrenheit to celsius",
+    "offered": [
+     "unit_converter",
+     "calculate_math"
+    ],
+    "values": [
+     "16.1111"
+    ],
+    "turns": [
+     "<tool_call>\n{\"name\": \"unit_converter\", \"arguments\": {\"value\": 61, \"from_unit\": \"fahrenheit\", \"to_unit\": \"celsius\"}}\n</tool_call>",
+     "61 fahrenheit is 16.1111 celsius."
+    ],
+    "tool_results": [
+     [
+      "{\"result\": 33.8916}"
+     ],
+     []
+    ],
+    "unfinished": false,
+    "reward": 3.0,
+    "parts": {
+     "unbalanced_tags": -0.0,
+     "calls_against_values": 0.5,
+     "values_found": 2.5,
+     "unfinished": 0.0,
+     "repetition": -0.0
+    },
+    "calls": 1,
+    "branch": "with a call",
+    "counted_calls": 1,
+    "gap": 0,
+    "values_found": 1,
+    "called": [
+     {
+      "name": "unit_converter",
+      "counted": true,
+      "offered": true
+     }
+    ]
+   },
+   {
     "group": "no tools offered",
     "label": "an answer",
     "question": "What is a prime number?",
@@ -1293,6 +1590,7 @@
   "prompts_in_the_file": 39988,
   "kept_for_scoring_with_tools": 64,
   "kept_for_scoring_without": 32,
+  "other_rows_asking_a_scoring_question_left_out_of_training": 1592,
   "training": 400,
   "batch_size": 1,
   "batch_size_by_default": 2,
@@ -1375,7 +1673,61 @@
      ]
     ],
     "of_those_at_the_highest_reward": 0,
-    "mean_repetition_term_of_those": -0.5
+    "mean_repetition_term_of_those": -0.5,
+    "share_of_all_values_found": 0.1950354609929078,
+    "loops": {
+     "rollouts": 1,
+     "whose_last_turn_never_ends": 1,
+     "turns_of_all_rollouts_cut_by_the_cap": 11,
+     "with_a_repetition_penalty": 1,
+     "at_the_highest_reward": 0,
+     "mean_reward": -3.0,
+     "other_weather_answers": 92,
+     "mean_reward_of_the_other_weather_answers": -0.13901582392661468,
+     "share_of_the_other_weather_answers_at_the_highest_reward": 0.021739130434782608,
+     "answers_repeating_a_longer_passage_instead": 10,
+     "of_those_on_prompts_with_a_temperature": 3,
+     "of_those_with_a_repetition_penalty": 9
+    },
+    "surplus_weather_calls": {
+     "rollouts": 17,
+     "repeating_one_weather_call_word_for_word": 14,
+     "with_the_same_call_twice_in_the_first_turn": 7,
+     "calling_again_only_in_a_later_turn": 8,
+     "unfinished": 5,
+     "rollouts_on_prompts_whose_only_values_are_one_city_s_weather": 40,
+     "of_those_with_exactly_two_calls": 7,
+     "rollouts_with_a_call": 225,
+     "of_those_with_as_many_counted_calls_as_values": 97
+    },
+    "tokens_cut_from_the_start": {
+     "rollouts": 0,
+     "fewest": null,
+     "most": null
+    },
+    "values_no_tool_returns": {
+     "with_a_clock_value": {
+      "prompts": 21,
+      "reward": -0.2956523216728653,
+      "share_of_values_found": 0.09186507936507937,
+      "share_with_the_highest_reward": 0.0
+     },
+     "without_a_clock_value": {
+      "prompts": 43,
+      "reward": 0.24045146705019613,
+      "share_of_values_found": 0.3217054263565891,
+      "share_with_the_highest_reward": 0.14534883720930233
+     },
+     "prompts_expecting_another_zone_s_time": 16,
+     "rollouts_on_those": 64,
+     "of_those_with_the_expected_time_in_the_answer": 0,
+     "clock_calls": 83,
+     "of_those_for_the_default_zone": 78,
+     "prompts_with_a_temperature_conversion": 4,
+     "rollouts_on_those_prompts": 16,
+     "of_those_with_the_expected_value_in_the_answer": 0,
+     "of_those_with_the_converter_s_value_in_the_answer": 5
+    }
    },
    "without_tools": {
     "prompts": 32,
@@ -1471,7 +1823,61 @@
     "of_those_on_prompts_with_a_temperature": 0,
     "what_they_repeat": [],
     "of_those_at_the_highest_reward": 0,
-    "mean_repetition_term_of_those": null
+    "mean_repetition_term_of_those": null,
+    "share_of_all_values_found": 0.2676470588235294,
+    "loops": {
+     "rollouts": 0,
+     "whose_last_turn_never_ends": 0,
+     "turns_of_all_rollouts_cut_by_the_cap": 3,
+     "with_a_repetition_penalty": 0,
+     "at_the_highest_reward": 0,
+     "mean_reward": null,
+     "other_weather_answers": 68,
+     "mean_reward_of_the_other_weather_answers": 0.44310853750828433,
+     "share_of_the_other_weather_answers_at_the_highest_reward": 0.029411764705882353,
+     "answers_repeating_a_longer_passage_instead": 4,
+     "of_those_on_prompts_with_a_temperature": 1,
+     "of_those_with_a_repetition_penalty": 3
+    },
+    "surplus_weather_calls": {
+     "rollouts": 12,
+     "repeating_one_weather_call_word_for_word": 10,
+     "with_the_same_call_twice_in_the_first_turn": 4,
+     "calling_again_only_in_a_later_turn": 6,
+     "unfinished": 2,
+     "rollouts_on_prompts_whose_only_values_are_one_city_s_weather": 32,
+     "of_those_with_exactly_two_calls": 7,
+     "rollouts_with_a_call": 143,
+     "of_those_with_as_many_counted_calls_as_values": 65
+    },
+    "tokens_cut_from_the_start": {
+     "rollouts": 0,
+     "fewest": null,
+     "most": null
+    },
+    "values_no_tool_returns": {
+     "with_a_clock_value": {
+      "prompts": 12,
+      "reward": 0.1086239917203784,
+      "share_of_values_found": 0.1329861111111111,
+      "share_with_the_highest_reward": 0.0
+     },
+     "without_a_clock_value": {
+      "prompts": 24,
+      "reward": 0.824147375804993,
+      "share_of_values_found": 0.44097222222222227,
+      "share_with_the_highest_reward": 0.15625
+     },
+     "prompts_expecting_another_zone_s_time": 9,
+     "rollouts_on_those": 36,
+     "of_those_with_the_expected_time_in_the_answer": 0,
+     "clock_calls": 54,
+     "of_those_for_the_default_zone": 50,
+     "prompts_with_a_temperature_conversion": 2,
+     "rollouts_on_those_prompts": 8,
+     "of_those_with_the_expected_value_in_the_answer": 0,
+     "of_those_with_the_converter_s_value_in_the_answer": 2
+    }
    },
    "with_tools_after_earlier_turns": {
     "prompts": 28,
@@ -1537,7 +1943,61 @@
      ]
     ],
     "of_those_at_the_highest_reward": 0,
-    "mean_repetition_term_of_those": -0.5
+    "mean_repetition_term_of_those": -0.5,
+    "share_of_all_values_found": 0.08482142857142858,
+    "loops": {
+     "rollouts": 1,
+     "whose_last_turn_never_ends": 1,
+     "turns_of_all_rollouts_cut_by_the_cap": 8,
+     "with_a_repetition_penalty": 1,
+     "at_the_highest_reward": 0,
+     "mean_reward": -3.0,
+     "other_weather_answers": 24,
+     "mean_reward_of_the_other_weather_answers": -1.7883681813254952,
+     "share_of_the_other_weather_answers_at_the_highest_reward": 0.0,
+     "answers_repeating_a_longer_passage_instead": 6,
+     "of_those_on_prompts_with_a_temperature": 2,
+     "of_those_with_a_repetition_penalty": 6
+    },
+    "surplus_weather_calls": {
+     "rollouts": 5,
+     "repeating_one_weather_call_word_for_word": 4,
+     "with_the_same_call_twice_in_the_first_turn": 3,
+     "calling_again_only_in_a_later_turn": 2,
+     "unfinished": 3,
+     "rollouts_on_prompts_whose_only_values_are_one_city_s_weather": 8,
+     "of_those_with_exactly_two_calls": 0,
+     "rollouts_with_a_call": 82,
+     "of_those_with_as_many_counted_calls_as_values": 32
+    },
+    "tokens_cut_from_the_start": {
+     "rollouts": 0,
+     "fewest": null,
+     "most": null
+    },
+    "values_no_tool_returns": {
+     "with_a_clock_value": {
+      "prompts": 9,
+      "reward": -0.8346874061971903,
+      "share_of_values_found": 0.037037037037037035,
+      "share_with_the_highest_reward": 0.0
+     },
+     "without_a_clock_value": {
+      "prompts": 19,
+      "reward": -0.496848628219021,
+      "share_of_values_found": 0.17105263157894737,
+      "share_with_the_highest_reward": 0.13157894736842105
+     },
+     "prompts_expecting_another_zone_s_time": 7,
+     "rollouts_on_those": 28,
+     "of_those_with_the_expected_time_in_the_answer": 0,
+     "clock_calls": 29,
+     "of_those_for_the_default_zone": 28,
+     "prompts_with_a_temperature_conversion": 2,
+     "rollouts_on_those_prompts": 8,
+     "of_those_with_the_expected_value_in_the_answer": 0,
+     "of_those_with_the_converter_s_value_in_the_answer": 3
+    }
    }
   },
   "released": {
@@ -1658,7 +2118,61 @@
      ]
     ],
     "of_those_at_the_highest_reward": 28,
-    "mean_repetition_term_of_those": -0.02861705446458065
+    "mean_repetition_term_of_those": -0.02861705446458065,
+    "share_of_all_values_found": 0.7163120567375887,
+    "loops": {
+     "rollouts": 52,
+     "whose_last_turn_never_ends": 45,
+     "turns_of_all_rollouts_cut_by_the_cap": 47,
+     "with_a_repetition_penalty": 12,
+     "at_the_highest_reward": 28,
+     "mean_reward": 2.444940638370239,
+     "other_weather_answers": 40,
+     "mean_reward_of_the_other_weather_answers": 2.1023180190473796,
+     "share_of_the_other_weather_answers_at_the_highest_reward": 0.25,
+     "answers_repeating_a_longer_passage_instead": 1,
+     "of_those_on_prompts_with_a_temperature": 1,
+     "of_those_with_a_repetition_penalty": 1
+    },
+    "surplus_weather_calls": {
+     "rollouts": 81,
+     "repeating_one_weather_call_word_for_word": 78,
+     "with_the_same_call_twice_in_the_first_turn": 78,
+     "calling_again_only_in_a_later_turn": 0,
+     "unfinished": 0,
+     "rollouts_on_prompts_whose_only_values_are_one_city_s_weather": 40,
+     "of_those_with_exactly_two_calls": 38,
+     "rollouts_with_a_call": 254,
+     "of_those_with_as_many_counted_calls_as_values": 221
+    },
+    "tokens_cut_from_the_start": {
+     "rollouts": 10,
+     "fewest": 10,
+     "most": 156
+    },
+    "values_no_tool_returns": {
+     "with_a_clock_value": {
+      "prompts": 21,
+      "reward": 1.3476980365812778,
+      "share_of_values_found": 0.4892857142857142,
+      "share_with_the_highest_reward": 0.11904761904761904
+     },
+     "without_a_clock_value": {
+      "prompts": 43,
+      "reward": 2.6098238420347837,
+      "share_of_values_found": 0.8948643410852712,
+      "share_with_the_highest_reward": 0.622093023255814
+     },
+     "prompts_expecting_another_zone_s_time": 16,
+     "rollouts_on_those": 64,
+     "of_those_with_the_expected_time_in_the_answer": 0,
+     "clock_calls": 82,
+     "of_those_for_the_default_zone": 81,
+     "prompts_with_a_temperature_conversion": 4,
+     "rollouts_on_those_prompts": 16,
+     "of_those_with_the_expected_value_in_the_answer": 0,
+     "of_those_with_the_converter_s_value_in_the_answer": 14
+    }
    },
    "without_tools": {
     "prompts": 32,
@@ -1793,7 +2307,61 @@
      ]
     ],
     "of_those_at_the_highest_reward": 25,
-    "mean_repetition_term_of_those": -0.02305964697232043
+    "mean_repetition_term_of_those": -0.02305964697232043,
+    "share_of_all_values_found": 0.75,
+    "loops": {
+     "rollouts": 39,
+     "whose_last_turn_never_ends": 34,
+     "turns_of_all_rollouts_cut_by_the_cap": 35,
+     "with_a_repetition_penalty": 7,
+     "at_the_highest_reward": 25,
+     "mean_reward": 2.624376254203992,
+     "other_weather_answers": 29,
+     "mean_reward_of_the_other_weather_answers": 2.1733809159747484,
+     "share_of_the_other_weather_answers_at_the_highest_reward": 0.3448275862068966,
+     "answers_repeating_a_longer_passage_instead": 0,
+     "of_those_on_prompts_with_a_temperature": 0,
+     "of_those_with_a_repetition_penalty": 0
+    },
+    "surplus_weather_calls": {
+     "rollouts": 59,
+     "repeating_one_weather_call_word_for_word": 57,
+     "with_the_same_call_twice_in_the_first_turn": 57,
+     "calling_again_only_in_a_later_turn": 0,
+     "unfinished": 0,
+     "rollouts_on_prompts_whose_only_values_are_one_city_s_weather": 32,
+     "of_those_with_exactly_two_calls": 31,
+     "rollouts_with_a_call": 143,
+     "of_those_with_as_many_counted_calls_as_values": 126
+    },
+    "tokens_cut_from_the_start": {
+     "rollouts": 0,
+     "fewest": null,
+     "most": null
+    },
+    "values_no_tool_returns": {
+     "with_a_clock_value": {
+      "prompts": 12,
+      "reward": 1.2685744206731517,
+      "share_of_values_found": 0.4673611111111111,
+      "share_with_the_highest_reward": 0.041666666666666664
+     },
+     "without_a_clock_value": {
+      "prompts": 24,
+      "reward": 2.731277136132121,
+      "share_of_values_found": 0.9262152777777778,
+      "share_with_the_highest_reward": 0.7083333333333334
+     },
+     "prompts_expecting_another_zone_s_time": 9,
+     "rollouts_on_those": 36,
+     "of_those_with_the_expected_time_in_the_answer": 0,
+     "clock_calls": 51,
+     "of_those_for_the_default_zone": 51,
+     "prompts_with_a_temperature_conversion": 2,
+     "rollouts_on_those_prompts": 8,
+     "of_those_with_the_expected_value_in_the_answer": 0,
+     "of_those_with_the_converter_s_value_in_the_answer": 8
+    }
    },
    "with_tools_after_earlier_turns": {
     "prompts": 28,
@@ -1889,7 +2457,61 @@
      ]
     ],
     "of_those_at_the_highest_reward": 3,
-    "mean_repetition_term_of_those": -0.045289276941361346
+    "mean_repetition_term_of_those": -0.045289276941361346,
+    "share_of_all_values_found": 0.6651785714285714,
+    "loops": {
+     "rollouts": 13,
+     "whose_last_turn_never_ends": 11,
+     "turns_of_all_rollouts_cut_by_the_cap": 12,
+     "with_a_repetition_penalty": 5,
+     "at_the_highest_reward": 3,
+     "mean_reward": 1.9066337908689792,
+     "other_weather_answers": 11,
+     "mean_reward_of_the_other_weather_answers": 1.9149703816934065,
+     "share_of_the_other_weather_answers_at_the_highest_reward": 0.0,
+     "answers_repeating_a_longer_passage_instead": 1,
+     "of_those_on_prompts_with_a_temperature": 1,
+     "of_those_with_a_repetition_penalty": 1
+    },
+    "surplus_weather_calls": {
+     "rollouts": 22,
+     "repeating_one_weather_call_word_for_word": 21,
+     "with_the_same_call_twice_in_the_first_turn": 21,
+     "calling_again_only_in_a_later_turn": 0,
+     "unfinished": 0,
+     "rollouts_on_prompts_whose_only_values_are_one_city_s_weather": 8,
+     "of_those_with_exactly_two_calls": 7,
+     "rollouts_with_a_call": 111,
+     "of_those_with_as_many_counted_calls_as_values": 95
+    },
+    "tokens_cut_from_the_start": {
+     "rollouts": 10,
+     "fewest": 10,
+     "most": 156
+    },
+    "values_no_tool_returns": {
+     "with_a_clock_value": {
+      "prompts": 9,
+      "reward": 1.4531961911254458,
+      "share_of_values_found": 0.5185185185185186,
+      "share_with_the_highest_reward": 0.2222222222222222
+     },
+     "without_a_clock_value": {
+      "prompts": 19,
+      "reward": 2.456409154753936,
+      "share_of_values_found": 0.8552631578947368,
+      "share_with_the_highest_reward": 0.5131578947368421
+     },
+     "prompts_expecting_another_zone_s_time": 7,
+     "rollouts_on_those": 28,
+     "of_those_with_the_expected_time_in_the_answer": 0,
+     "clock_calls": 31,
+     "of_those_for_the_default_zone": 30,
+     "prompts_with_a_temperature_conversion": 2,
+     "rollouts_on_those_prompts": 8,
+     "of_those_with_the_expected_value_in_the_answer": 0,
+     "of_those_with_the_converter_s_value_in_the_answer": 6
+    }
    }
   }
  },
@@ -2303,5 +2925,6 @@
    }
   }
  ],
+ "examples_opening_with_thinking": 3,
  "runs": []
 }

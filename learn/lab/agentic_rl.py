@@ -57,6 +57,8 @@ LOOP_PROBE_REPEATS = 40
 # A final answer "loops" when it writes the same one to four letters or Chinese characters four or more times in a row.
 # Digits do not count, and punctuation or spaces between the repeats do not break the run.
 LOOP = re.compile(r"([^\W\d_]{1,4}?)(?:[\W_]*\1){3,}", re.DOTALL)
+# A longer passage, of 5 to 60 characters, written four or more times in a row.
+LONG_LOOP = re.compile(r"(.{5,60}?)\1{3,}", re.DOTALL)
 EXAMPLE_PROMPTS = [6, 10, 33, 12, 92]  # positions in the scoring file of the prompts whose first rollout the page prints
 MODELS = {"start": ("the chat model the trainer starts from", REPO / "out" / "full_sft_768.pth"),
           "released": ("the released weights of this trainer", REPO / "out" / "agent_768.pth"),
@@ -99,6 +101,36 @@ def run_command(name, rate):
             "--learning_rate", f"{rate * RATE_FACTOR:.1e}", "--save_interval", "100"]
 
 
+def question_of(row):
+    """The last user message of a row: the question its values belong to."""
+    return [m["content"] for m in row["conversations"] if m["role"] == "user"][-1]
+
+
+def conversions_asked(question, factors):
+    """Each quantity the question asks to convert, as (value, from_unit, to_unit), for the unit pairs of the trainer's table."""
+    partner = {}
+    for pair in factors:
+        a, b = pair.split("_")
+        partner[a] = b
+    lowered = question.lower()
+    found = re.findall(r"(-?\d+(?:\.\d+)?)\s*(" + "|".join(sorted(partner, key=len, reverse=True)) + r")(?![a-z])", lowered)
+    return [(float(value), unit, partner[unit]) for value, unit in found if partner[unit] in lowered]
+
+
+def true_conversion(value, from_unit, to_unit, factors):
+    """What the quantity is in the other unit. Temperatures need an offset as well as a factor; the trainer's converter only multiplies."""
+    if (from_unit, to_unit) == ("celsius", "fahrenheit"):
+        return value * 9 / 5 + 32
+    if (from_unit, to_unit) == ("fahrenheit", "celsius"):
+        return (value - 32) * 5 / 9
+    return value * factors[f"{from_unit}_{to_unit}"]
+
+
+def has_number(values, x):
+    """Is x among the values, to the four decimals the data is written with?"""
+    return any(re.fullmatch(r"[-+]?\d+(?:\.\d+)?", str(v).strip()) and abs(float(v) - x) < 1e-3 for v in values)
+
+
 def scoring_indices(rows):
     with_tools = [i for i, row in enumerate(rows) if row["gt"]]
     without = [i for i, row in enumerate(rows) if not row["gt"]]
@@ -107,12 +139,14 @@ def scoring_indices(rows):
 
 
 def prepare():
-    """Write the prompts kept for scoring and a training file that holds none of them. Lines are copied unchanged."""
+    """Write the prompts kept for scoring and a training file that holds none of them, nor any other row that asks one of their questions. Lines are copied unchanged."""
     with open(SOURCE, "rb") as f:
         lines = f.readlines()
     rows = [json.loads(line) for line in lines]
     with_tools, without = scoring_indices(rows)
     kept = set(with_tools) | set(without)
+    asked = {question_of(rows[i]) for i in kept}
+    kept |= {i for i, row in enumerate(rows) if question_of(row) in asked}  # the file repeats questions across rows
     DATA.mkdir(parents=True, exist_ok=True)
     with open(PROMPTS, "wb") as out:
         for index in with_tools + without:
@@ -125,6 +159,7 @@ def prepare():
             out.write(lines[index].rstrip(b"\r\n") + b"\n")
     opts = options()
     counts = {"prompts_in_the_file": len(lines), "kept_for_scoring_with_tools": len(with_tools), "kept_for_scoring_without": len(without),
+              "other_rows_asking_a_scoring_question_left_out_of_training": len(kept) - len(with_tools) - len(without),
               "training": len(chosen), "batch_size": 1, "batch_size_by_default": opts["batch_size"], "steps": len(chosen),
               "steps_of_a_default_run": math.ceil(len(lines) / opts["batch_size"]), "rate_factor": RATE_FACTOR,
               "learning_rate": opts["learning_rate"] * RATE_FACTOR, "learning_rate_by_default": opts["learning_rate"]}
@@ -293,6 +328,23 @@ def probes():
          *two, [weather_call + "\n" + weather_call, report + " " + weather[1] * LOOP_PROBE_REPEATS + "。"])
     case("one call, two values", "the call twice, then both values and an English word written forty more times with spaces between",
          *two, [weather_call + "\n" + weather_call, report + " " + " ".join(["cloudy"] * LOOP_PROBE_REPEATS) + "."])
+    case("one call, two values", "the call twice, then both values and the condition written forty more times with commas between",
+         *two, [weather_call + "\n" + weather_call, report + " " + "，".join([weather[1]] * LOOP_PROBE_REPEATS) + "。"])
+
+    # A quantity to convert. For weights the converter's result is the expected value; for temperatures it is not.
+    factors = s.agent.UNIT_DATA
+    weight_call = call("unit_converter", value=49, from_unit="pounds", to_unit="kg")
+    in_kg = s.agent.execute_tool("unit_converter", {"value": 49, "from_unit": "pounds", "to_unit": "kg"})["result"]
+    weight = ("Convert 49 pounds to kg", ["unit_converter", "calculate_math"], [str(round(true_conversion(49, "pounds", "kg", factors), 4))])
+    case("a quantity to convert", "the right call, then the result with a space before the unit", *weight, [weight_call, f"49 pounds is {in_kg} kg."])
+    case("a quantity to convert", "the right call, then the same result with the unit written against it", *weight, [weight_call, f"49 pounds is {in_kg}kg."])
+    degrees_call = call("unit_converter", value=61, from_unit="fahrenheit", to_unit="celsius")
+    from_the_tool = s.agent.execute_tool("unit_converter", {"value": 61, "from_unit": "fahrenheit", "to_unit": "celsius"})["result"]
+    true_degrees = round(true_conversion(61, "fahrenheit", "celsius", factors), 4)
+    degrees = ("Convert 61 fahrenheit to celsius", ["unit_converter", "calculate_math"], [str(true_degrees)])
+    case("a quantity to convert", "a temperature: the right call, then the converter's result", *degrees, [degrees_call, f"61 fahrenheit is {from_the_tool} celsius."])
+    case("a quantity to convert", "a temperature: the right call, then the true conversion, which the converter did not return", *degrees,
+         [degrees_call, f"61 fahrenheit is {true_degrees} celsius."])
 
     plain = ("What is a prime number?", [], [])
     answer = "A prime number is a whole number greater than 1 that has no divisors other than 1 and itself. 2, 3, 5 and 7 are prime."
@@ -331,7 +383,7 @@ def data():
     # The clock: the tool keeps one fixed time per zone, and the data expects one of them for each clock question.
     agent = __import__("trainer.train_agent", fromlist=["TOOLS"])
     zone_of = {time_: zone for zone, time_ in agent.TIME_DATA.items()}
-    question = lambda row: [m["content"] for m in row["conversations"] if m["role"] == "user"][-1]  # noqa: E731
+    question = question_of
     clock_rows = [row for row in with_tools if any(g in zone_of for g in row["gt"])]
     alone = [row for row in clock_rows if len(row["gt"]) == 1]
     times_of = {}
@@ -339,6 +391,11 @@ def data():
         times_of.setdefault(question(row), set()).add(row["gt"][0])
     default_time = agent.execute_tool("get_current_time", {})["datetime"]
     zone_words = [zone.lower() for zone in zone_of.values()] + ["时区", "timezone", "time zone"]
+    # Rows that ask for the time and nothing else, with no earlier turns: is the whole input of one equal to that of another row that expects another time?
+    times_of_input = {}
+    for row in alone:
+        times_of_input.setdefault(json.dumps(row["conversations"], ensure_ascii=False, sort_keys=True), []).append(row["gt"][0])
+    shared = [times for times in times_of_input.values() if len(set(times)) > 1]
     # A question may also ask for the weather of a city that lies in one of the clock's zones.
     cities = {"Asia/Shanghai": ["shanghai", "上海", "beijing", "北京"], "America/New_York": ["new york", "纽约"], "Europe/London": ["london", "伦敦"],
               "Asia/Tokyo": ["tokyo", "东京"], "Europe/Paris": ["paris", "巴黎"], "Australia/Sydney": ["sydney", "悉尼"]}
@@ -358,10 +415,90 @@ def data():
         "different_questions_among_those": len(times_of),
         "of_those_questions_paired_with_every_zone_s_time": sum(len(v) == len(zone_of) for v in times_of.values()),
         "most_common_question_among_those": max(times_of, key=lambda q: sum(question(row) == q for row in alone)),
+        "of_those_rows_with_an_input_identical_to_a_row_expecting_another_time": sum(len(times) for times in shared),
+        "identical_inputs_paired_with_every_zone_s_time": sum(len(set(times)) == len(zone_of) for times in shared),
+        "time_of_each_zone": agent.TIME_DATA,
     }
     clock["rows_asking_the_most_common_question"] = sum(question(row) == clock["most_common_question_among_those"] for row in alone)
     clock["times_expected_for_the_most_common_question"] = {
         zone_of[t]: sum(question(row) == clock["most_common_question_among_those"] and row["gt"][0] == t for row in alone) for t in sorted(zone_of)}
+
+    # The converter: the data expects the true conversion, and the tool multiplies by a factor from its table.
+    factors = agent.UNIT_DATA
+    converted = {"temperature": {"rows": 0, "conversions": 0, "the_tool_returns_the_expected_value": 0, "the_true_conversion_is_the_expected_value": 0},
+                 "other_units": {"rows": 0, "conversions": 0, "the_tool_returns_the_expected_value": 0, "the_true_conversion_is_the_expected_value": 0}}
+    temperature_rows = set()
+    for number, row in enumerate(with_tools):
+        seen = set()
+        for value, a, b in conversions_asked(question(row), factors):
+            kind = "temperature" if a in ("celsius", "fahrenheit") else "other_units"
+            seen.add(kind)
+            converted[kind]["conversions"] += 1
+            converted[kind]["the_tool_returns_the_expected_value"] += has_number(row["gt"], agent.execute_tool("unit_converter", {"value": value, "from_unit": a, "to_unit": b})["result"])
+            converted[kind]["the_true_conversion_is_the_expected_value"] += has_number(row["gt"], true_conversion(value, a, b, factors))
+        for kind in seen:
+            converted[kind]["rows"] += 1
+        if "temperature" in seen:
+            temperature_rows.add(number)
+    other_zone = {number for number, row in enumerate(with_tools) if any(g in zone_of and g != default_time for g in row["gt"])}
+    example = next(c for row in with_tools for c in conversions_asked(question(row), factors) if c[1] == "fahrenheit" and c[0] > 32 and c[0] == int(c[0]))
+    converted["example"] = {"value": example[0], "from_unit": example[1], "to_unit": example[2],
+                            "the_tool_returns": agent.execute_tool("unit_converter", {"value": example[0], "from_unit": example[1], "to_unit": example[2]})["result"],
+                            "the_data_expects": round(true_conversion(*example, factors), 4)}
+    converted["factors"] = factors
+
+    # The system turn: what stands before the first tool definition, and how long a definition is.
+    before, definitions = [], []
+    for row in with_tools[:400]:
+        messages, tools = AgentRLDataset.parse_conversations(None, row["conversations"])
+        rendered = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True, tools=tools)
+        start = rendered.index("<tools>\n") + len("<tools>\n")
+        before.append(len(tok(rendered[:start], add_special_tokens=False)["input_ids"]))
+        definitions += [len(tok(line, add_special_tokens=False)["input_ids"]) for line in rendered[start:rendered.index("\n</tools>")].split("\n")]
+    definitions.sort()
+
+    # The prompts kept for scoring: how they stand to the rest of the file and to the values no tool returns.
+    scoring = None
+    if PROMPTS.exists():
+        kept_rows = read_rows(PROMPTS)
+        kept_with = [row for row in kept_rows if row["gt"]]
+        every = __import__("collections").Counter(question(row) for row in rows)
+        every_pair = __import__("collections").Counter((question(row), tuple(row["gt"])) for row in rows)
+        training = {question(row) for row in read_rows(TRAIN)} if TRAIN.exists() else set()
+        clock_kept = [row for row in kept_with if any(g in zone_of for g in row["gt"])]
+        scoring = {
+            "prompts": len(kept_rows), "with_tools": len(kept_with),
+            "with_tools_whose_question_is_in_another_row_of_the_file": sum(every[question(row)] > 1 for row in kept_with),
+            "of_those_with_the_same_values_there": sum(every_pair[(question(row), tuple(row["gt"]))] > 1 for row in kept_with),
+            "whose_question_is_in_the_training_file_of_this_machine": sum(question(row) in training for row in kept_rows),
+            "with_a_clock_value": len(clock_kept),
+            "expecting_the_time_of_another_zone_than_the_default": sum(any(g in zone_of and g != default_time for g in row["gt"]) for row in clock_kept),
+            "with_a_temperature_conversion": sum(any(c[1] in ("celsius", "fahrenheit") for c in conversions_asked(question(row), factors)) for row in kept_with),
+            "with_a_value_the_right_tool_does_not_return": sum(
+                any(g in zone_of and g != default_time for g in row["gt"]) or any(c[1] in ("celsius", "fahrenheit") for c in conversions_asked(question(row), factors))
+                for row in kept_with),
+        }
+
+    # The model this trainer starts from was fine-tuned on lesson 8's file. Which user messages of this file stand in that one?
+    fine_tuning, met = REPO / "dataset" / "sft_t2t_mini.jsonl", None
+    if fine_tuning.exists():
+        wanted = {m["content"] for row in rows for m in row["conversations"] if m["role"] == "user"}
+        there = set()
+        with open(fine_tuning, encoding="utf-8") as f:
+            for line in f:
+                there.update(m["content"] for m in json.loads(line)["conversations"] if m["role"] == "user" and m["content"] in wanted)
+        opening = lambda row: [m["content"] for m in row["conversations"] if m["role"] == "user"][0]  # noqa: E731
+        earlier = [row for row in with_tools if len(row["conversations"]) > 3]
+        met = {
+            "file": "dataset/sft_t2t_mini.jsonl",
+            "rows_without_tools_whose_question_is_there": sum(question(row) in there for row in without),
+            "rows_with_tools_whose_question_is_there": sum(question(row) in there for row in with_tools),
+            "rows_with_tools_and_earlier_turns": len(earlier),
+            "of_those_opening_with_a_message_from_there": sum(opening(row) in there for row in earlier),
+        }
+        if scoring is not None:
+            met["scoring_prompts_without_tools_whose_question_is_there"] = sum(question(row) in there for row in kept_rows if not row["gt"])
+            met["scoring_prompts_with_tools_whose_question_is_there"] = sum(question(row) in there for row in kept_with)
 
     random.seed(0)
     sample = lambda group: random.sample(group, 4000)  # noqa: E731
@@ -377,6 +514,12 @@ def data():
         "prompt_tokens": {"sampled_rows_of_each_kind": 4000, "with_tools": spread(lengths(sample(with_tools))), "without_tools": spread(lengths(sample(without)))},
         "tools_in_the_trainer": [t["function"]["name"] for t in agent.TOOLS],
         "clock": clock,
+        "converter": converted,
+        "rows_with_a_value_the_right_tool_does_not_return": len(temperature_rows | other_zone),
+        "system_turn": {"rows_looked_at": 400, "tokens_before_the_first_tool_definition": {"fewest": min(before), "median": sorted(before)[len(before) // 2], "most": max(before)},
+                        "tokens_of_a_tool_definition": {"shortest": definitions[0], "median": definitions[len(definitions) // 2], "longest": definitions[-1]}},
+        "scoring_prompts": scoring,
+        "met_in_the_fine_tuning_file": met,
     }
     PARTS.mkdir(parents=True, exist_ok=True)
     (PARTS / "data.json").write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
@@ -606,8 +749,16 @@ def final_answer(rollout):
     return rollout["turns"][-1]["text"].split("</think>")[-1]
 
 
-def summary(prompts):
-    """What a set of scoring prompts shows for one model. Rewards are averaged within a prompt first; the standard error is over prompts."""
+def weather_calls_by_turn(rollout):
+    """The weather calls of each turn, each as its arguments in a fixed spelling."""
+    return [[json.dumps(c.get("arguments"), ensure_ascii=False, sort_keys=True) for c in calls_in(t["text"]) if c.get("name") == "get_current_weather"] for t in rollout["turns"]]
+
+
+def summary(prompts, facts=None, cap=None):
+    """What a set of scoring prompts shows for one model. Rewards are averaged within a prompt first; the standard error is over prompts.
+
+    facts is the record of the data counts (the clock's times and the converter's factors), cap the longest sequence of the training pass.
+    """
     if not prompts:
         return None
     rollouts = [r for p in prompts for r in p["rollouts"]]
@@ -670,6 +821,76 @@ def summary(prompts):
             "of_those_at_the_highest_reward": sum(r["reward"] > 3.0 - 1e-6 for r in looping),
             "mean_repetition_term_of_those": mean([r["parts"].get("repetition", 0.0) for r in looping]) if looping else None,
         })
+        # Values found, counted over values and not as the mean of each rollout's share.
+        out["share_of_all_values_found"] = sum(r.get("values_found", 0) for r in rollouts) / sum(len(p["values"]) for p in prompts for r in p["rollouts"])
+        # The looping answers again: do they end, are they charged, and how do they score beside the other weather answers?
+        weather = [r for p in prompts if any(str(v).endswith("°C") for v in p["values"]) for r in p["rollouts"]]
+        others = [r for r in weather if not LOOP.search(final_answer(r))]
+        capped = [t for r in rollouts for t in r["turns"] if not t["ended_by_the_end_token"]]
+        longer = [r for r in rollouts if LONG_LOOP.search(final_answer(r)) and not LOOP.search(final_answer(r))]
+        out["loops"] = {
+            "rollouts": len(looping),
+            "whose_last_turn_never_ends": sum(not r["turns"][-1]["ended_by_the_end_token"] for r in looping),
+            "turns_of_all_rollouts_cut_by_the_cap": len(capped),
+            "with_a_repetition_penalty": sum(r["parts"].get("repetition", 0.0) < 0 for r in looping),
+            "at_the_highest_reward": sum(r["reward"] > 3.0 - 1e-6 for r in looping),
+            "mean_reward": mean([r["reward"] for r in looping]) if looping else None,
+            "other_weather_answers": len(others),
+            "mean_reward_of_the_other_weather_answers": mean([r["reward"] for r in others]) if others else None,
+            "share_of_the_other_weather_answers_at_the_highest_reward": share(r["reward"] > 3.0 - 1e-6 for r in others) if others else None,
+            "answers_repeating_a_longer_passage_instead": len(longer),
+            "of_those_on_prompts_with_a_temperature": sum(r in weather for r in longer),
+            "of_those_with_a_repetition_penalty": sum(r["parts"].get("repetition", 0.0) < 0 for r in longer),
+        }
+        # The surplus weather call: is it the same call again, and is it written beside the first or after its result?
+        surplus = [r for p in prompts for r in p["rollouts"]
+                   if sum(len(turn) for turn in weather_calls_by_turn(r)) > sum(str(v).endswith("°C") for v in p["values"]) > 0]
+        only_weather = [r for p in prompts if len(p["values"]) == 2 and sum(str(v).endswith("°C") for v in p["values"]) == 1 for r in p["rollouts"]]
+        out["surplus_weather_calls"] = {
+            "rollouts": len(surplus),
+            "repeating_one_weather_call_word_for_word": sum(len(made) > len(set(made)) for made in ([c for turn in weather_calls_by_turn(r) for c in turn] for r in surplus)),
+            "with_the_same_call_twice_in_the_first_turn": sum(len(first) > len(set(first)) for first in (weather_calls_by_turn(r)[0] for r in surplus)),
+            "calling_again_only_in_a_later_turn": sum(all(len(turn) <= 1 for turn in weather_calls_by_turn(r)) for r in surplus),
+            "unfinished": sum(r["unfinished"] for r in surplus),
+            "rollouts_on_prompts_whose_only_values_are_one_city_s_weather": len(only_weather),
+            "of_those_with_exactly_two_calls": sum(r["calls"] == 2 for r in only_weather),
+            "rollouts_with_a_call": len(with_call),
+            "of_those_with_as_many_counted_calls_as_values": sum(r.get("gap") == 0 for r in with_call),
+        }
+        if cap:
+            over = [sum(r["tokens"][k] for k in ("prompt", "written_and_in_the_loss", "end_tokens_written", "tool_results_and_template")) - cap
+                    for r in rollouts if r["tokens"]["longer_than_the_cap_of_the_training_pass"]]
+            out["tokens_cut_from_the_start"] = {"rollouts": len(over), "fewest": min(over), "most": max(over)} if over else {"rollouts": 0, "fewest": None, "most": None}
+        if facts:
+            # Values that the right tool, called as the question asks, does not return.
+            times, factors = facts["clock"]["time_of_each_zone"], facts["converter"]["factors"]
+            default = times[facts["clock"]["zone_the_tool_uses_when_none_is_given"]]
+            is_clock = lambda p: any(v in times.values() for v in p["values"])  # noqa: E731
+            part = lambda group: None if not group else {  # noqa: E731
+                "prompts": len(group), "reward": mean([mean([r["reward"] for r in p["rollouts"]]) for p in group]),
+                "share_of_values_found": mean([r.get("values_found", 0) / len(p["values"]) for p in group for r in p["rollouts"]]),
+                "share_with_the_highest_reward": share(r["reward"] > 3.0 - 1e-6 for p in group for r in p["rollouts"])}
+            other_zone = [p for p in prompts if any(v in times.values() and v != default for v in p["values"])]
+            clock_calls = [c for p in prompts if is_clock(p) for r in p["rollouts"] for t in r["turns"] for c in calls_in(t["text"]) if c.get("name") == "get_current_time"]
+            zone_asked = lambda c: (c.get("arguments") if isinstance(c.get("arguments"), dict) else {}).get("timezone", facts["clock"]["zone_the_tool_uses_when_none_is_given"])  # noqa: E731
+            temperature = [(p, [c for c in conversions_asked(p["question"], factors) if c[1] in ("celsius", "fahrenheit")]) for p in prompts]
+            temperature = [(p, cs) for p, cs in temperature if cs]
+            out["values_no_tool_returns"] = {
+                "with_a_clock_value": part([p for p in prompts if is_clock(p)]),
+                "without_a_clock_value": part([p for p in prompts if not is_clock(p)]),
+                "prompts_expecting_another_zone_s_time": len(other_zone),
+                "rollouts_on_those": sum(len(p["rollouts"]) for p in other_zone),
+                "of_those_with_the_expected_time_in_the_answer": sum(
+                    any(v in final_answer(r) for v in p["values"] if v in times.values() and v != default) for p in other_zone for r in p["rollouts"] if not r["unfinished"]),
+                "clock_calls": len(clock_calls),
+                "of_those_for_the_default_zone": sum(zone_asked(c) == facts["clock"]["zone_the_tool_uses_when_none_is_given"] for c in clock_calls),
+                "prompts_with_a_temperature_conversion": len(temperature),
+                "rollouts_on_those_prompts": sum(len(p["rollouts"]) for p, _ in temperature),
+                "of_those_with_the_expected_value_in_the_answer": sum(
+                    any(has_number(re.findall(r"-?\d+(?:\.\d+)?", final_answer(r)), true_conversion(*c, factors)) for c in cs) for p, cs in temperature for r in p["rollouts"]),
+                "of_those_with_the_converter_s_value_in_the_answer": sum(
+                    any(has_number(re.findall(r"-?\d+(?:\.\d+)?", final_answer(r)), round(c[0] * factors[f"{c[1]}_{c[2]}"], 4)) for c in cs) for p, cs in temperature for r in p["rollouts"]),
+            }
     return out
 
 
@@ -719,7 +940,7 @@ def measure():
         if part is None:
             continue
         out["models"][key] = {"name": part["model"], "weights": part["weights"], "longest_turn": part["longest_turn"],
-                              **{g: summary([p for p in part["prompts"] if keep(p)]) for g, keep in groups.items()}}
+                              **{g: summary([p for p in part["prompts"] if keep(p)], out["data"], opts["max_total_len"]) for g, keep in groups.items()}}
     out["pairs"] = []
     for a, b in [("start", "released"), ("start", LESSON_RUNS[0]), ("start", LESSON_RUNS[1]), (LESSON_RUNS[0], LESSON_RUNS[1])]:
         if scored.get(a) and scored.get(b):
@@ -748,6 +969,7 @@ def measure():
                                       "turns": [{"text": t["text"], "tool_results": t["tool_results"], "tokens": t["tokens"], "ended_by_the_end_token": t["ended_by_the_end_token"]} for t in r["turns"]]}
         if entry:
             out["examples"].append(entry)
+    out["examples_opening_with_thinking"] = sum(next(iter(e["rollouts"].values()))["thinking_opened"] for e in out["examples"])
     out["runs"] = []
     for name in LESSON_RUNS:
         record, log = RUNS / name / "run.json", RUNS / name / "train.log"

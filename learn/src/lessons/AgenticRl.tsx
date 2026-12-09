@@ -22,8 +22,24 @@ interface FileCounts {
     questions_that_also_name_a_city_in_one_of_the_zones: number; of_those_expecting_the_time_of_that_city_s_zone: number;
     different_questions_among_those: number; of_those_questions_paired_with_every_zone_s_time: number;
     most_common_question_among_those: string; rows_asking_the_most_common_question: number; times_expected_for_the_most_common_question: Record<string, number>;
+    of_those_rows_with_an_input_identical_to_a_row_expecting_another_time?: number; identical_inputs_paired_with_every_zone_s_time?: number;
   };
+  converter?: Record<'temperature' | 'other_units', { rows: number; conversions: number; the_tool_returns_the_expected_value: number; the_true_conversion_is_the_expected_value: number }> & {
+    example: { value: number; from_unit: string; to_unit: string; the_tool_returns: number; the_data_expects: number }; factors: Record<string, number>;
+  };
+  rows_with_a_value_the_right_tool_does_not_return?: number;
+  system_turn?: { tokens_before_the_first_tool_definition: { fewest: number; median: number; most: number }; tokens_of_a_tool_definition: { shortest: number; median: number; longest: number } };
+  scoring_prompts?: {
+    prompts: number; with_tools: number; with_tools_whose_question_is_in_another_row_of_the_file: number; of_those_with_the_same_values_there: number;
+    whose_question_is_in_the_training_file_of_this_machine: number; with_a_clock_value: number; expecting_the_time_of_another_zone_than_the_default: number;
+    with_a_temperature_conversion: number; with_a_value_the_right_tool_does_not_return: number;
+  } | null;
+  met_in_the_fine_tuning_file?: {
+    file: string; rows_without_tools_whose_question_is_there: number; rows_with_tools_whose_question_is_there: number; rows_with_tools_and_earlier_turns: number;
+    of_those_opening_with_a_message_from_there: number; scoring_prompts_without_tools_whose_question_is_there?: number; scoring_prompts_with_tools_whose_question_is_there?: number;
+  } | null;
 }
+interface ClockPart { prompts: number; reward: number; share_of_values_found: number; share_with_the_highest_reward: number }
 interface Tokens { prompt: number; written_and_in_the_loss: number; end_tokens_written: number; tool_results_and_template: number }
 interface Summary {
   prompts: number; rollouts: number; reward: number; reward_standard_error: number; share_with_a_call: number; share_with_the_highest_reward: number;
@@ -39,6 +55,25 @@ interface Summary {
   share_of_those_whose_final_answer_loops?: number | null; rollouts_whose_final_answer_loops?: number;
   of_those_at_the_highest_reward?: number; mean_repetition_term_of_those?: number | null;
   of_those_on_prompts_with_a_temperature?: number; what_they_repeat?: [string, number][];
+  share_of_all_values_found?: number;
+  loops?: {
+    rollouts: number; whose_last_turn_never_ends: number; turns_of_all_rollouts_cut_by_the_cap: number; with_a_repetition_penalty: number; at_the_highest_reward: number;
+    mean_reward: number | null; other_weather_answers: number; mean_reward_of_the_other_weather_answers: number | null;
+    share_of_the_other_weather_answers_at_the_highest_reward: number | null; answers_repeating_a_longer_passage_instead: number;
+    of_those_on_prompts_with_a_temperature: number; of_those_with_a_repetition_penalty: number;
+  };
+  surplus_weather_calls?: {
+    rollouts: number; repeating_one_weather_call_word_for_word: number; with_the_same_call_twice_in_the_first_turn: number; calling_again_only_in_a_later_turn: number;
+    unfinished: number; rollouts_on_prompts_whose_only_values_are_one_city_s_weather: number; of_those_with_exactly_two_calls: number;
+    rollouts_with_a_call: number; of_those_with_as_many_counted_calls_as_values: number;
+  };
+  tokens_cut_from_the_start?: { rollouts: number; fewest: number | null; most: number | null };
+  values_no_tool_returns?: {
+    with_a_clock_value: ClockPart | null; without_a_clock_value: ClockPart | null; prompts_expecting_another_zone_s_time: number; rollouts_on_those: number;
+    of_those_with_the_expected_time_in_the_answer: number; clock_calls: number; of_those_for_the_default_zone: number;
+    prompts_with_a_temperature_conversion: number; rollouts_on_those_prompts: number; of_those_with_the_expected_value_in_the_answer: number;
+    of_those_with_the_converter_s_value_in_the_answer: number;
+  };
 }
 type Group = 'with_tools' | 'without_tools' | 'with_tools_and_no_earlier_turns' | 'with_tools_after_earlier_turns';
 type Scored = { name: string; weights: string; longest_turn: number } & Record<Group, Summary | null>;
@@ -65,7 +100,8 @@ interface AgenticResult {
     beta: number; epsilon: number; epsilon_high: number; thinking_ratio: number; loss_type: string; temperature: number; max_turns: number;
   };
   missing: string[]; data: FileCounts | null; probes: { cases: ProbeCase[] } | null; update: Update | null;
-  split: { prompts_in_the_file: number; kept_for_scoring_with_tools: number; kept_for_scoring_without: number; training: number; batch_size: number; batch_size_by_default: number; steps: number; steps_of_a_default_run: number; rate_factor: number; learning_rate: number; learning_rate_by_default: number } | null;
+  split: { prompts_in_the_file: number; kept_for_scoring_with_tools: number; kept_for_scoring_without: number; training: number; batch_size: number; batch_size_by_default: number; steps: number; steps_of_a_default_run: number; rate_factor: number; learning_rate: number; learning_rate_by_default: number; other_rows_asking_a_scoring_question_left_out_of_training?: number } | null;
+  examples_opening_with_thinking?: number;
   run_commands: string[]; models: Record<string, Scored>; pairs: Pair[]; examples: Example[]; runs: Run[];
 }
 
@@ -181,9 +217,12 @@ export default function AgenticRl() {
         observation <Tex>{String.raw`o_t`}</Tex>. The README writes the whole exchange as a
         trajectory
       </p>
-      <Tex block>{String.raw`\tau = (a_1, o_1, a_2, o_2, \dots, a_T), \qquad a_t \sim \pi_\theta(\cdot \mid s_t)`}</Tex>
+      <Tex block>{String.raw`\tau = (a_1, o_1, a_2, o_2, \dots, a_T), \qquad a_t \sim \pi_\theta(\cdot \mid s_t, \mathcal{T})`}</Tex>
       <p>
-        where the state <Tex>{String.raw`s_t`}</Tex> is everything in the context so far. The
+        where the state <Tex>{String.raw`s_t`}</Tex> is everything in the context so far
+        and <Tex>{String.raw`\mathcal{T}`}</Tex> is the list of tools offered. In this trainer the
+        list is written into the system turn, so it is part of the context, and the formulas below
+        fold it into <Tex>{String.raw`s_t`}</Tex>. The
         probability of a trajectory has two kinds of factor, the model’s choices and the
         environment’s answers:
       </p>
@@ -229,7 +268,7 @@ export default function AgenticRl() {
       <p>
         The six tools are {data?.data ? data.data.tools_in_the_trainer.map((t, i) => <span key={t}>{i > 0 && ', '}<code>{t}</code></span>) : 'a calculator, a unit converter, a weather report, a clock, an exchange rate and a translator'}.
         The calculator evaluates an expression and the converter multiplies by a factor from a
-        table. The others look their answer up in a table of a few entries: fifteen cities have a temperature and a condition, six time zones have a
+        table, which is right for lengths and weights and wrong for temperatures. The others look their answer up in a table of a few entries: fifteen cities have a temperature and a condition, six time zones have a
         fixed time of day, and a city the table does not know is reported as 22°C and sunny. This
         makes the environment small and fully repeatable, which is what lets the data name in
         advance the values a correct answer must contain.
@@ -237,7 +276,7 @@ export default function AgenticRl() {
       <Experiment<AgenticResult>
         command={`${RUN} score`}
         result="agentic_rl.json"
-        what={<>The first rollout of the starting model and of the released agent weights on a few prompts held back from every run, made by the trainer’s own rollout function with its default options: up to {turns} turns of up to {data ? n(data.options.max_gen_len) : ''} tokens each.</>}
+        what={<>The first rollout of the starting model and of the released agent weights on {data?.examples.length === 5 ? 'five' : 'a few'} prompts, picked by hand from the prompts kept out of this machine’s runs because each shows something the later sections count. The rollouts are made by the trainer’s own rollout function with its default options: up to {turns} turns of up to {data ? n(data.options.max_gen_len) : ''} tokens each. Run <code>{RUN} prepare</code> once before it, which writes the scoring prompts and this machine’s training file.</>}
       >
         {d => d.examples.length === 0 ? <p className="empty">No rollouts have been chosen for printing yet.</p> : (
           <>
@@ -262,6 +301,11 @@ export default function AgenticRl() {
                     {neverReturned > 0 && <> In {neverReturned === 1 ? 'one' : neverReturned}, both models call the tool the question needs, report what it
                       says, and are marked down for a value the tool never returned.</>}
                     {loops + neverReturned > 0 && <> Both are worth keeping in mind until then.</>}
+                    {d.examples_opening_with_thinking !== undefined && d.examples_opening_with_thinking / d.examples.length > 2 * d.options.thinking_ratio && (
+                      <> The choice is not typical in one respect: {d.examples_opening_with_thinking} of these {d.examples.length} prompts
+                        happened to end with an opened thinking tag, which the trainer draws for one rollout in {Math.round(1 / d.options.thinking_ratio)}, so
+                        the thinking terms appear here more often than they do in a run.</>
+                    )}
                   </>
                 );
               })()}
@@ -277,7 +321,8 @@ export default function AgenticRl() {
         conversation is an empty assistant turn, which the loader drops. What a row has instead,
         when its question needs tools, is a list called <code>gt</code> of the values a correct
         final answer must contain, for example a product, a converted quantity, or the temperature
-        and the condition of a city. They are the entries the mock tools would return.
+        and the condition of a city. For most questions they are what the mock tools return. The
+        counts below find two kinds of question for which they are not.
       </p>
       <Experiment<AgenticResult>
         command={`${RUN} data`}
@@ -306,7 +351,7 @@ export default function AgenticRl() {
               </div>
               <p>
                 Half of the {n(c.rows)} rows are ordinary questions with no tools, the kind lesson
-                12 trained on, and on them the reward is lesson 12’s. In the other half, {n(c.values_per_row['1'])} rows have one value to find
+                12 trained on, and on them the reward is close to lesson 12’s. In the other half, {n(c.values_per_row['1'])} rows have one value to find
                 and {n(several)} have two to six. {n(c.rows_with_a_temperature_among_the_values)} of
                 them have a temperature among their values, a fact that matters two sections on.
                 {c.rows_with_a_call_written_by_the_assistant === 0
@@ -318,10 +363,10 @@ export default function AgenticRl() {
                 const counts = Object.values(k.times_expected_for_the_most_common_question);
                 return (
                   <p>
-                    One kind of value cannot be worked out from its question. The clock tool keeps a fixed time for each
+                    Two kinds of value are not what the right tool returns. The first is a time of day, which cannot be worked out from its question. The clock tool keeps a fixed time for each
                     of {zones} time zones and answers with the time of <code>{k.zone_the_tool_uses_when_none_is_given}</code> when
                     the call names none. {n(k.rows)} rows expect a clock time, and {k.rows_whose_question_names_a_zone === 0 ? 'not one of their questions names a time zone' : <>{n(k.rows_whose_question_names_a_zone)} of their questions name a time zone</>}
-                    {k.rows_with_a_zone_named_in_any_message > 0 && <> ({n(k.rows_with_a_zone_named_in_any_message)} mention one somewhere in an earlier turn)</>}.
+                    {k.rows_with_a_zone_named_in_any_message > 0 && <> ({n(k.rows_with_a_zone_named_in_any_message)} contain such a word in an earlier exchange about something else)</>}.
                     {k.different_signatures_of_the_clock_tool === 1 && <> The description of the clock that the model reads is the same in every one of them.</>}
                     {k.questions_that_also_name_a_city_in_one_of_the_zones > 0 && <> Where a question also asks about the weather of a city in one of the zones, the city does not tell the zone:
                       of {n(k.questions_that_also_name_a_city_in_one_of_the_zones)} such cases, {n(k.of_those_expecting_the_time_of_that_city_s_zone)} expect the time of the city’s own
@@ -332,8 +377,28 @@ export default function AgenticRl() {
                     appears {n(k.rows_asking_the_most_common_question)} times, and each of the {zones} clock times is its expected value between {Math.min(...counts)} and {Math.max(...counts)} times.
                     The default zone’s time is the expected value in {n(k.rows_expecting_that_zone_s_time)} of
 the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For the rest, a model that calls the clock as asked and reports
-                    what it says has given a wrong answer as far as the reward can tell, and nothing this count found in the row says
-                    which zone its expected time was taken from.
+                    what it says has given a wrong answer as far as the reward can tell.
+                    {k.of_those_rows_with_an_input_identical_to_a_row_expecting_another_time !== undefined
+                      ? <> The row does not say which zone its expected time was taken from: {n(k.of_those_rows_with_an_input_identical_to_a_row_expecting_another_time)} of
+                        the rows that ask only for the time have an input, system turn, tool list and question, that is identical character for character to that of
+                        another row expecting a different time{k.identical_inputs_paired_with_every_zone_s_time ? <>, and {k.identical_inputs_paired_with_every_zone_s_time} such inputs occur with all {zones} times</> : null}.</>
+                      : <> Nothing this count found in the row says which zone its expected time was taken from.</>}
+                  </p>
+                );
+              })()}
+              {c.converter && (() => {
+                const t = c.converter.temperature, u = c.converter.other_units, e = c.converter.example;
+                return (
+                  <p>
+                    The second is a temperature to convert. {n(t.rows)} rows ask for a conversion between Celsius and Fahrenheit, and
+                    in {t.the_true_conversion_is_the_expected_value === t.conversions ? 'every one' : n(t.the_true_conversion_is_the_expected_value)} of them the expected value is
+                    the true conversion. The trainer’s converter multiplies by one factor from its table, {c.converter.factors.celsius_fahrenheit} one
+                    way and {c.converter.factors.fahrenheit_celsius} the other, and never adds or subtracts the 32 degrees between the two scales. Asked
+                    for {e.value} {e.from_unit} in {e.to_unit} it returns {e.the_tool_returns}, where the data expects {e.the_data_expects}. It returns the expected value
+                    in {t.the_tool_returns_the_expected_value === 0 ? 'none' : n(t.the_tool_returns_the_expected_value)} of these rows. For the other units, lengths and
+                    weights, it returns the expected value in {u.the_tool_returns_the_expected_value === u.conversions ? `all ${n(u.conversions)}` : `${n(u.the_tool_returns_the_expected_value)} of ${n(u.conversions)}`} conversions.
+                    {c.rows_with_a_value_the_right_tool_does_not_return !== undefined && <> Counting both kinds, {n(c.rows_with_a_value_the_right_tool_does_not_return)} of
+                      the {n(c.with_tools)} rows with tools, {pct(c.rows_with_a_value_the_right_tool_does_not_return / c.with_tools)}, hold at least one value that the right tool, called as the question asks, does not return.</>}
                   </p>
                 );
               })()}
@@ -371,15 +436,15 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         ]}
         notes={[
           { at: 'for turn_answer in turn_answers: tool_calls.extend(parse_tool_calls(turn_answer))', text: 'Every call of every turn whose tags close and whose JSON parses, in one list. A call that is malformed in either way is not in it.' },
-          { at: "reward -= 0.5 * sum(abs(turn.count('<tool_call>') - turn.count('</tool_call>')) for turn in turn_answers)", text: 'Half a point off for each opening tag without a closing one, or the reverse. This is the format term, and it applies in both branches.' },
-          { at: 'if not tool_calls:', text: 'No parsed call anywhere: the rollout is scored like a reply of lesson 12, by its length, its thinking and the reward model. Whether the question came with tools, and with values to find, is not looked at in this branch.' },
+          { at: "reward -= 0.5 * sum(abs(turn.count('<tool_call>') - turn.count('</tool_call>')) for turn in turn_answers)", text: 'Half a point off for every unit of difference between the opening and the closing call tags of a turn. A stray opening tag and a stray closing tag in the same turn cancel. This is the format term, and it applies in both branches.' },
+          { at: 'if not tool_calls:', text: 'No parsed call anywhere: the rollout is scored much like a reply of lesson 12, by its length, its thinking and the reward model. The length rule starts at 5 characters here, where lesson 12’s starts at 20. Whether the question came with tools, and with values to find, is not looked at in this branch.' },
           { at: 'score = reward_model.get_score(messages, answer)', text: 'The same InternLM2 reward model as in lesson 12, with a score between −3 and +3. It is used only when no call was parsed.' },
           { at: 'valid_call_count += int(bool(name in valid_names and check and check(raw)))', text: 'A call is counted when its tool was offered for this question and its required arguments are present. What the arguments say is not checked.' },
           { at: 'tool_gap = abs(valid_call_count - len(gt)) + max(0, len(tool_calls) - valid_call_count)', text: 'The number of counted calls is compared with the number of values to find, and every call that was not counted is added to the difference.' },
           { at: 'reward += 0.5 if tool_gap == 0 else -0.5 * tool_gap', text: 'Half a point when the two numbers agree, and half a point off for every unit of difference.' },
           { at: 'final_text = "" if unfinished', text: 'Only the text after the last closing tag of the last turn is searched for the values.' },
-          { at: 'if gt: reward += 2.5 * len(verified) / len(gt)', text: 'The largest term: 2.5 times the share of the values that appear in the final text. A number matches any equal number in the text, and any other value matches as a substring.' },
-          { at: 'rewards[idx] = max(min(reward, 3.0), -3.0)', text: 'The highest reward of this branch is 0.5 + 2.5, which is exactly the upper limit of the cut.' },
+          { at: 'if gt: reward += 2.5 * len(verified) / len(gt)', text: 'The largest term: 2.5 times the share of the values that appear in the final text. A number matches an equal number in the text unless a Latin letter, a digit or an underscore touches it, and any other value matches as a substring.' },
+          { at: 'rewards[idx] = max(min(reward, 3.0), -3.0)', text: 'The highest reward of this branch is 0.5 + 2.5, which is exactly the upper limit of the cut. Lesson 12’s reward functions have no such cut of the total.' },
         ]}
       />
       <p>
@@ -464,6 +529,20 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                     a repetition term of {(of('the call twice, then both values and the condition written forty more times with nothing between')!.parts.repetition ?? 0) === 0 ? 'zero' : signed(of('the call twice, then both values and the condition written forty more times with nothing between')!.parts.repetition)}.
                     The same answer ending in an English word written forty times, with spaces between,
                     gets {r('the call twice, then both values and an English word written forty more times with spaces between')}.
+                    {of('the call twice, then both values and the condition written forty more times with commas between') && <> So does the Chinese
+                      condition when a comma stands between its copies: {r('the call twice, then both values and the condition written forty more times with commas between')}. What
+                      the rule misses is repetition with nothing between the copies.</>}
+                  </li>
+                )}
+                {of('the right call, then the same result with the unit written against it') && of('a temperature: the right call, then the converter\'s result') && (
+                  <li>
+                    <b>A converted quantity.</b> The search for a number skips any number that a Latin letter touches. After the
+                    right call, the converter’s result written with a space before its unit
+                    gets {r('the right call, then the result with a space before the unit')}, and the same result with the unit written
+                    against it gets {r('the right call, then the same result with the unit written against it')}. For a temperature the
+                    converter’s own result is not the expected value: reporting it
+                    gets {r('a temperature: the right call, then the converter\'s result')}, and ignoring it in favour of the true
+                    conversion gets {r('a temperature: the right call, then the true conversion, which the converter did not return')}.
                   </li>
                 )}
                 <li>
@@ -502,12 +581,16 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         The smaller terms are there to help the model find that behaviour: they pay for
         intermediate signs of it, a well-formed call, a plausible number of calls. Rewards added
         for this purpose are called shaping rewards, and the classical paper on them opens with a
-        warning. A simulated bicycle that was rewarded for progress towards its
-        goal <q>learned to ride in tiny circles near the start state because no penalty was
-        incurred for riding away from the goal</q><Cite id="ng1999" />. The paper’s result is
-        that a shaping reward leaves the best policy unchanged, whatever the task, only when it
-        can be written as the difference of a potential function between the state arrived at and
-        the state left, the first discounted, so that a path that returns to where it started collects nothing. A term
+        warning. In an experiment by Randløv and Alstrøm that the paper recounts, a simulated
+        bicycle rewarded for progress towards its goal <q>learned to ride in tiny circles near the
+        start state because no penalty was incurred for riding away from the goal</q><Cite id="ng1999" />.
+        The paper’s result is that a shaping reward <Tex>{String.raw`F`}</Tex> leaves the best policy
+        unchanged, whatever the task, only when it has the
+        form <Tex>{String.raw`F(s, a, s') = \gamma\,\Phi(s') - \Phi(s)`}</Tex> for some
+        function <Tex>{String.raw`\Phi`}</Tex> of the state alone, with <Tex>{String.raw`\gamma`}</Tex> the
+        discount. Added up along a path of <Tex>{String.raw`T`}</Tex> steps, with each step discounted, such a reward
+        collapses to <Tex>{String.raw`\gamma^{T}\Phi(s_T) - \Phi(s_0)`}</Tex>: it depends on where the path starts and
+        where it ends, and on nothing done in between, so riding in circles earns nothing extra. A term
         that pays for an act in itself is not of that kind. The count of calls is such a term, and
         the weather question is where it shows: there the highest reward goes to a reply that no
         user would prefer.
@@ -527,8 +610,28 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         The repository’s author released weights under this trainer’s
         name, <code>agent_768.pth</code>. The page cannot say with which options or for how long
         they were trained. It can put them, and the fine-tuned model every run of this trainer
-        starts from, in front of the same held-out prompts and score both with the trainer’s own
-        rollout and reward.
+        starts from, in front of the same prompts and score both with the trainer’s own
+        rollout and reward. The prompts are rows of the trainer’s own file, kept out of this
+        machine’s runs. That does not make them new to either model.
+        {data?.data?.met_in_the_fine_tuning_file && (() => {
+          const m = data.data.met_in_the_fine_tuning_file!, c = data.data;
+          return (
+            <> The file is built on lesson 8’s fine-tuning data. {m.rows_without_tools_whose_question_is_there === c.without_tools ? `All ${n(c.without_tools)}` : `${n(m.rows_without_tools_whose_question_is_there)} of the ${n(c.without_tools)}`} questions
+              of its rows without tools are user messages of <code>{m.file}</code>, and so
+              are the opening messages of {m.of_those_opening_with_a_message_from_there === m.rows_with_tools_and_earlier_turns ? `all ${n(m.rows_with_tools_and_earlier_turns)}` : `${n(m.of_those_opening_with_a_message_from_there)} of the ${n(m.rows_with_tools_and_earlier_turns)}`} rows that reach their tool question after earlier turns. A model fine-tuned on
+              that file, as lesson 8’s is, has been trained on replies to those. The tool questions themselves are another matter:
+              {' '}{n(m.rows_with_tools_whose_question_is_there)} of the {n(c.with_tools)} stand in that
+              file{m.scoring_prompts_with_tools_whose_question_is_there !== undefined && c.scoring_prompts ? <>, and {m.scoring_prompts_with_tools_whose_question_is_there === 0 ? 'none' : m.scoring_prompts_with_tools_whose_question_is_there} of the {c.scoring_prompts.with_tools} scoring questions with tools</> : null}.</>
+          );
+        })()}
+        {' '}For the released weights the scoring rows are probably training rows: the trainer’s default is to read the whole
+        file, so if the author used it, these rows were among them.
+        {data?.data?.scoring_prompts && (
+          <> Nor is a row the same thing as a question. {data.data.scoring_prompts.with_tools_whose_question_is_in_another_row_of_the_file} of
+            the {data.data.scoring_prompts.with_tools} scoring questions with tools stand, word for word, in another row of the file as
+            well, {data.data.scoring_prompts.of_those_with_the_same_values_there} of them with the same values. This machine’s training file
+            therefore leaves out every row that asks a scoring question{data.split?.other_rows_asking_a_scoring_question_left_out_of_training !== undefined ? <>, {n(data.split.other_rows_asking_a_scoring_question_left_out_of_training)} rows beyond the scoring rows themselves</> : null}.</>
+        )}
       </p>
       <Experiment<AgenticResult>
         command={`${RUN} score`}
@@ -548,7 +651,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
               <div className="table-wrap">
                 <table className="data data--long">
                   <caption>Prompts with tools and values</caption>
-                  <thead><tr><th></th><th>Reward</th><th>Rollouts with a parsed call</th><th>Values the reward found</th><th>Rollouts with every value found</th><th>Counted calls equal to the values</th><th>Unfinished</th><th>Rollouts at +3</th></tr></thead>
+                  <thead><tr><th></th><th>Reward</th><th>Rollouts with a parsed call</th><th>Share of a prompt’s values found</th><th>Rollouts with every value found</th><th>Counted calls equal to the values</th><th>Unfinished</th><th>Rollouts at +3</th></tr></thead>
                   <tbody>
                     {keys.map(k => {
                       const m = d.models[k].with_tools;
@@ -578,22 +681,51 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
               <p>
                 The starting model, which this trainer has never touched, writes a parsed call
                 in {pct(s.share_with_a_call)} of its rollouts on prompts with tools, and the
-                reward finds {pct(s.share_of_values_found ?? 0)} of the values in its final
+                reward finds on average {pct(s.share_of_values_found ?? 0)} of a prompt’s values in its final
                 answers. A rollout without a call is not searched for values at all, so that
                 share cannot be higher than the share of rollouts that call.
                 {q && known(pair?.with_tools.reward) && (
                   <>
                     {' '}The released weights call in {pct(q.share_with_a_call)} of their
-                    rollouts and the reward finds {pct(q.share_of_values_found ?? 0)} of the
-                    values. Prompt by prompt their reward is {pm(pair!.with_tools.reward as { difference: number; standard_error: number })} against
+                    rollouts and the reward finds on average {pct(q.share_of_values_found ?? 0)} of a prompt’s
+                    values.
+                    {s.share_of_all_values_found !== undefined && q.share_of_all_values_found !== undefined && (
+                      <> Counted over all values instead, the shares are {pct(s.share_of_all_values_found)} and {pct(q.share_of_all_values_found)}{q.share_of_all_values_found < (q.share_of_values_found ?? 0) && s.share_of_all_values_found < (s.share_of_values_found ?? 0) ? ', lower because the prompts with more values have a smaller share of them found' : ''}.</>
+                    )}
+                    {' '}Prompt by prompt their reward is {pm(pair!.with_tools.reward as { difference: number; standard_error: number })} against
                     the starting model’s{apart(pair!.with_tools.reward as { difference: number; standard_error: number }) ? '' : ', a difference that this sample cannot tell from zero'}.
                   </>
                 )}
               </p>
+              {q?.values_no_tool_returns && s.values_no_tool_returns && q.values_no_tool_returns.with_a_clock_value && q.values_no_tool_returns.without_a_clock_value && (() => {
+                const a = s.values_no_tool_returns, b = q.values_no_tool_returns, w = b.with_a_clock_value!, wo = b.without_a_clock_value!;
+                return (
+                  <p>
+                    These figures sit under a ceiling set by the data and not by the policy. {w.prompts} of the {s.prompts} prompts
+                    hold a clock time, and {b.prompts_expecting_another_zone_s_time} of them expect the time of another zone than the
+                    tool’s default. On those {b.prompts_expecting_another_zone_s_time} prompts {a.of_those_with_the_expected_time_in_the_answer + b.of_those_with_the_expected_time_in_the_answer === 0
+                      ? <>neither model has the expected time in any of its {b.rollouts_on_those} rollouts</>
+                      : <>the starting model has the expected time in {a.of_those_with_the_expected_time_in_the_answer} of its {a.rollouts_on_those} rollouts and the released weights in {b.of_those_with_the_expected_time_in_the_answer}</>}.
+                    Both ask the clock for the default zone, by name or by leaving the zone out: the starting model
+                    in {a.of_those_for_the_default_zone} of its {a.clock_calls} clock calls, the released weights
+                    in {b.of_those_for_the_default_zone} of {b.clock_calls}.
+                    {b.prompts_with_a_temperature_conversion > 0 && (
+                      <> On the {b.prompts_with_a_temperature_conversion} prompts with a temperature to convert, the expected value is
+                        in {a.of_those_with_the_expected_value_in_the_answer + b.of_those_with_the_expected_value_in_the_answer === 0 ? 'no rollout of either model' : `${a.of_those_with_the_expected_value_in_the_answer} and ${b.of_those_with_the_expected_value_in_the_answer} rollouts`},
+                        and the released weights report the converter’s number
+                        in {b.of_those_with_the_converter_s_value_in_the_answer} of {b.rollouts_on_those_prompts}.</>
+                    )}
+                    {' '}The released weights’ reward is {signed(wo.reward)} on the {wo.prompts} prompts without a clock time
+                    and {signed(w.reward)} on the {w.prompts} with one. The share of values found is {pct(wo.share_of_values_found)} against {pct(w.share_of_values_found)}, and
+                    the share of rollouts at +3 is {pct(wo.share_with_the_highest_reward)} against {pct(w.share_with_the_highest_reward)}.
+                  </p>
+                );
+              })()}
               {pair && known(pair.with_tools_and_no_earlier_turns.reward) && known(pair.with_tools_after_earlier_turns.reward) && (() => {
                 const a = pair.with_tools_and_no_earlier_turns.reward as { difference: number; standard_error: number; prompts: number };
                 const b = pair.with_tools_after_earlier_turns.reward as { difference: number; standard_error: number; prompts: number };
                 const sa = start.with_tools_and_no_earlier_turns, sb = start.with_tools_after_earlier_turns;
+                const qa = released?.with_tools_and_no_earlier_turns, qb = released?.with_tools_after_earlier_turns;
                 const between = Math.abs(a.difference - b.difference) > 2 * Math.hypot(a.standard_error, b.standard_error);
                 return (
                   <p>
@@ -605,6 +737,10 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                     {between
                       ? <> The two changes differ by more than their standard errors allow for.</>
                       : <> The two changes are not distinguishable in a sample of this size.</>}
+                    {qa && qb && sa && sb && Math.abs(qa.reward - qb.reward) < Math.abs(sa.reward - sb.reward) / 2 && (
+                      <> Under the released weights the two kinds stand close together, at {signed(qa.reward)} and {signed(qb.reward)}, so
+                        the larger change belongs to the kind that started lower.</>
+                    )}
                   </p>
                 );
               })()}
@@ -620,7 +756,18 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                   {known(weather) && (
                     apart(weather)
                       ? weather.difference > 0
-                        ? <> Prompt by prompt the change is {points(weather)}. The surplus call that the count of calls pays for is something the released weights make and the starting model {s.share_of_those_with_more_weather_calls_than_temperatures < 0.05 ? 'almost never makes' : 'makes less often'}. It is not always the same call twice: a second call about another city is counted just the same.</>
+                        ? <> Prompt by prompt the change is {points(weather)}. The surplus call that the count of calls pays for is something the released weights make and the starting model {s.share_of_those_with_more_weather_calls_than_temperatures < 0.05 ? 'almost never makes' : 'makes less often'}. {q.surplus_weather_calls && s.surplus_weather_calls && (
+                          <> In {q.surplus_weather_calls.with_the_same_call_twice_in_the_first_turn} of the released weights’ {q.surplus_weather_calls.rollouts} surplus
+                            rollouts the same weather call, with the same arguments, stands twice in the first turn, before any result has come back.
+                            On the prompts whose only values are one city’s weather, {q.surplus_weather_calls.of_those_with_exactly_two_calls} of
+                            their {q.surplus_weather_calls.rollouts_on_prompts_whose_only_values_are_one_city_s_weather} rollouts make exactly two calls, and
+                            across all prompts with tools their counted calls equal the number of values
+                            in {q.surplus_weather_calls.of_those_with_as_many_counted_calls_as_values} of the {q.surplus_weather_calls.rollouts_with_a_call} rollouts
+                            that call. The starting model’s surplus calls are of another kind. In {s.surplus_weather_calls.calling_again_only_in_a_later_turn} of
+                            its {s.surplus_weather_calls.rollouts} such rollouts no turn holds two weather calls: the model calls again in a later turn, after it
+                            has read the first result, and {s.surplus_weather_calls.unfinished} of the {s.surplus_weather_calls.rollouts} never reach
+                            an answer. Of the released weights’ surplus rollouts, {q.surplus_weather_calls.unfinished === 0 ? 'none ends' : `${q.surplus_weather_calls.unfinished} end`} without one.</>
+                        )}</>
                         : <> Prompt by prompt the change is {points(weather)}: the released weights make the surplus call less often than the starting model.</>
                       : <> Prompt by prompt the change is {points(weather)}, which this sample cannot tell from zero. On these prompts the released weights have not taken the extra half point the count of calls offers.</>
                   )}
@@ -630,27 +777,58 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                 </p>
               )}
               {q && q.share_of_those_whose_final_answer_loops != null && s.share_of_those_whose_final_answer_loops != null && q.rollouts_whose_final_answer_loops !== undefined && (
+                <>
                 <p>
                   The weather answers differ in one more way, which the printed rollouts showed. Call a final answer
                   looping when it writes the same one to four letters or Chinese characters four or more times in a
                   row, with or without punctuation between. On the weather
-                  prompts {s.share_of_those_whose_final_answer_loops === 0 ? 'none' : pct(s.share_of_those_whose_final_answer_loops)} of the starting model’s final answers loop
+                  prompts {s.share_of_those_whose_final_answer_loops === 0 ? 'none' : pct(s.share_of_those_whose_final_answer_loops)} of the starting model’s final answers loop by this rule
                   and {pct(q.share_of_those_whose_final_answer_loops)} of the released weights’
                   {known(loops) && <>, a change of {points(loops)} prompt by prompt</>}.
                   {q.rollouts_whose_final_answer_loops > 0 && q.mean_repetition_term_of_those != null && <> Across all prompts with tools the released weights
                     write {n(q.rollouts_whose_final_answer_loops)} looping answers{q.of_those_on_prompts_with_a_temperature === q.rollouts_whose_final_answer_loops ? ', every one of them on a weather prompt' : q.of_those_on_prompts_with_a_temperature !== undefined ? `, ${n(q.of_those_on_prompts_with_a_temperature)} of them on weather prompts` : ''}.
                     {q.what_they_repeat && q.what_they_repeat.length > 1 && <> What they repeat most often is <span lang="zh">{q.what_they_repeat[0][0]}</span> ({WEATHER_WORDS[q.what_they_repeat[0][0]] ?? 'a word'}, {q.what_they_repeat[0][1]} answers)
                       and <span lang="zh">{q.what_they_repeat[1][0]}</span> ({WEATHER_WORDS[q.what_they_repeat[1][0]] ?? 'a word'}, {q.what_they_repeat[1][1]}){q.what_they_repeat[0][0] in WEATHER_WORDS && q.what_they_repeat[1][0] in WEATHER_WORDS ? ', both conditions from the weather table' : ''}.</>}
-                    {' '}{n(q.of_those_at_the_highest_reward ?? 0)} of the looping answers collect the full +3, and their
-                    repetition term averages {signed(q.mean_repetition_term_of_those)}.</>}
-                  {' '}The ledger showed why the reward does not object: it searches the final text for the condition and cannot
-                  see the condition repeated. This comparison of two sets of weights cannot show that the trainer taught the loop.
-                  It shows that weights released under this trainer’s name do it, and that this reward pays in full for it.
+                    {q.loops && (
+                      <> {q.loops.whose_last_turn_never_ends} of the {q.loops.rollouts} never write an end token: the loop runs until the
+                        turn’s limit of {n(d.options.max_gen_len)} tokens stops it, and these are {q.loops.whose_last_turn_never_ends} of
+                        the {q.loops.turns_of_all_rollouts_cut_by_the_cap} turns of the released weights that the limit cut.
+                        {(() => {
+                          const printed = d.examples.map((e: Example) => e.rollouts.released).filter(r => !!r && /(\p{L}{1,4}?)(?:[^\p{L}\p{N}]*\1){3,}/su.test(r.turns[r.turns.length - 1]?.text.split('</think>').pop() ?? ''));
+                          return printed.length > 0 && printed.every(r => r.turns[r.turns.length - 1].ended_by_the_end_token)
+                            ? <> The {printed.length === 1 ? 'loop' : printed.length === 2 ? 'two loops' : `${printed.length} loops`} printed above ended by {printed.length === 1 ? 'itself' : 'themselves'}, so {printed.length === 1 ? 'it is' : 'they are'} among the mild cases.</>
+                            : null;
+                        })()}
+                      </>
+                    )}
+                    {' '}{n(q.of_those_at_the_highest_reward ?? 0)} of the {n(q.rollouts_whose_final_answer_loops)} looping answers collect the full +3.
+                    {q.loops
+                      ? <> The repetition term is zero for {q.loops.rollouts - q.loops.with_a_repetition_penalty} of them and averages {signed(q.mean_repetition_term_of_those)} over all {q.loops.rollouts}.
+                        {q.loops.mean_reward != null && q.loops.mean_reward_of_the_other_weather_answers != null && (
+                          <> Their mean reward is {signed(q.loops.mean_reward)}. The released weights’ {q.loops.other_weather_answers} weather answers that do not loop have a mean of {signed(q.loops.mean_reward_of_the_other_weather_answers)}.</>
+                        )}</>
+                      : <> Their repetition term averages {signed(q.mean_repetition_term_of_those)}.</>}
+                  </>}
+                  {s.loops && q.loops && s.loops.answers_repeating_a_longer_passage_instead > 0 && (
+                    <> The starting model does repeat itself, in another way. Under a wider rule, a passage of 5 to 60 characters written
+                      four or more times in a row, {s.loops.answers_repeating_a_longer_passage_instead} of its answers on prompts with tools
+                      repeat, {s.loops.of_those_on_prompts_with_a_temperature} of them on weather prompts, and {s.loops.of_those_with_a_repetition_penalty} of
+                      the {s.loops.answers_repeating_a_longer_passage_instead} carry a repetition penalty: the rule sees a repeated passage when
+                      spaces or punctuation divide it into words. The released weights add {q.loops.answers_repeating_a_longer_passage_instead === 0 ? 'none' : q.loops.answers_repeating_a_longer_passage_instead === 1 ? 'one' : q.loops.answers_repeating_a_longer_passage_instead} of
+                      this kind to their short loops.</>
+                  )}
                 </p>
+                <p>
+                  The ledger showed why the reward does not object to the short loop. The branch with a call has no term for
+                  length, the repetition rule sees nothing when the copies stand with nothing between them, and, as the next section
+                  shows, the end token is not graded. This comparison of two sets of weights cannot show that the trainer taught the loop.
+                  It shows that weights released under this trainer’s name do it, and that this reward does not charge for it.
+                </p>
+                </>
               )}
               {released?.without_tools && start.without_tools && known(pair?.without_tools.reward) && (
                 <p>
-                  On the prompts without tools, where the reward is lesson 12’s, the released
+                  On the prompts without tools, where the reward is close to lesson 12’s, the released
                   weights stand at {pm(pair!.without_tools.reward as { difference: number; standard_error: number })} against
                   the starting model. {start.without_tools.share_with_a_call + released.without_tools.share_with_a_call === 0
                     ? 'Neither writes a call when no tool is offered.'
@@ -672,7 +850,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
       <Experiment<AgenticResult>
         command={`${RUN} score`}
         result="agentic_rl.json"
-        what={<>The mean number of tokens of each kind in one rollout on the held-out prompts with tools, for the starting model and the released weights.</>}
+        what={<>The mean number of tokens of each kind in one rollout on the scoring prompts with tools, for the starting model and the released weights.</>}
       >
         {d => {
           const start = d.models.start?.with_tools, released = d.models.released?.with_tools;
@@ -702,7 +880,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         ]}
         notes={[
           { at: 'mask = [0] * len(p) + m', text: 'The prompt gets zeros, and the rest is the mask the rollout built: ones for the model’s tokens, zeros for the tool results, the template and the end tokens.' },
-          { at: 'ids = ids[-args.max_total_len:]', text: `A sequence longer than ${o ? n(o.max_total_len) : '2,500'} tokens keeps its end and loses its beginning. What goes first is the system turn with the list of tools, so the training pass then reads the model’s calls without the definitions they were written against.` },
+          { at: 'ids = ids[-args.max_total_len:]', text: `A sequence longer than ${o ? n(o.max_total_len) : '2,500'} tokens keeps its end and loses its beginning. What goes first is the start of the system turn: the instruction, then the tool definitions one after another as the overflow grows. The training pass then reads the model’s calls in a context that differs from the one they were written in.` },
           { at: 'is_eos = (input_ids[:, 1:] == tokenizer.eos_token_id) & completion_mask.bool()', text: 'These lines are lesson 12’s: find the first end token among the graded positions and grade nothing after it. Here the rollout has already given every end token a zero, so the search finds nothing and the mask stays as it was.' },
           { at: 'token_counts = completion_mask.sum(dim=1)', text: 'The number of graded tokens of each sequence. The loss of a sequence is divided by it, and the log prints its mean as AvgLen.' },
         ]}
@@ -715,8 +893,18 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
             allowed, a sequence can outgrow the limit of {n(data.options.max_total_len)} even
             from a short prompt, but it does so only if the model writes at length.
             {data.models.start?.with_tools && (
-              <> On the held-out prompts with tools, {pct(data.models.start.with_tools.share_longer_than_the_cap_of_the_training_pass, 1)} of the starting model’s rollouts and {data.models.released?.with_tools ? pct(data.models.released.with_tools.share_longer_than_the_cap_of_the_training_pass, 1) : '?'} of the released weights’ were long enough to be cut.</>
+              <> On the scoring prompts with tools, {pct(data.models.start.with_tools.share_longer_than_the_cap_of_the_training_pass, 1)} of the starting model’s rollouts and {data.models.released?.with_tools ? pct(data.models.released.with_tools.share_longer_than_the_cap_of_the_training_pass, 1) : '?'} of the released weights’ were long enough to be cut.</>
             )}
+            {(() => {
+              const cut = data.models.released?.with_tools?.tokens_cut_from_the_start, turn = data.data.system_turn;
+              if (!cut || !turn || cut.most == null || cut.fewest == null) return null;
+              const before = turn.tokens_before_the_first_tool_definition.fewest, shortest = turn.tokens_of_a_tool_definition.shortest;
+              return (
+                <> Those {cut.rollouts} rollouts were over the limit by {cut.fewest} to {cut.most} tokens. The system turn opens
+                  with {before} tokens of instruction and a tool definition takes {shortest} to {turn.tokens_of_a_tool_definition.longest}, so
+                  the cut removed {cut.most - before < shortest ? 'the instruction and, at most, part of the first definition' : cut.most < before ? 'part of the instruction' : 'the instruction and the first definitions'}.</>
+              );
+            })()}
           </>
         )}
       </p>
@@ -725,7 +913,10 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         model drew, and the token that ends a turn is drawn like any other: stopping here rather
         than going on is one of the model’s choices. Lesson 12’s trainers grade it. This one
         gives it a zero in the rollout, so no update directly raises or lowers the probability of
-        ending a turn at a given place. The length of a turn can still change through the tokens
+        ending a turn at a given place. With the lines inherited from lesson 12 the zero is hard
+        to avoid: they look for the first graded end token of a sequence and grade nothing after
+        it, so a graded end token at the close of the first turn would switch off every later
+        turn of the rollout. The length of a turn can still change through the tokens
         before it, since what is written decides how likely an end is next.
         {data?.models.start?.with_tools && data.models.released?.with_tools && (
           <>
@@ -734,6 +925,10 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
             its turns run into the limit without an end token. For the released weights the
             figures are {f1(data.models.released.with_tools.tokens_per_turn)} tokens
             and {pct(data.models.released.with_tools.share_of_turns_cut_by_the_cap, 1)}.
+            {data.models.released.with_tools.loops && data.models.released.with_tools.loops.whose_last_turn_never_ends > 0 && (
+              <> Nearly all of those are the looping weather answers of the last
+                section, {data.models.released.with_tools.loops.whose_last_turn_never_ends} of {data.models.released.with_tools.loops.turns_of_all_rollouts_cut_by_the_cap} turns.</>
+            )}
           </>
         )}
       </p>
@@ -753,7 +948,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
       <Experiment<AgenticResult>
         command={`${RUN} update`}
         result="agentic_rl.json"
-        what={<>The first {data?.update ? data.update.steps.length : 'six'} steps of <code>rl_train_epoch</code> at the default options ({data?.update ? data.update.batch_size : 2} prompts and {group} rollouts each per step, a learning rate of {data?.update ? data.update.learning_rate : '3e-07'}), on the processor in 32-bit arithmetic. The trainer’s graphics-card run uses 16-bit arithmetic in the same passes, so the ratios and the logged KL of this table are those of 32 bits.</>}
+        what={<>The first {data?.update ? data.update.steps.length : 'six'} steps of <code>rl_train_epoch</code> at the default options ({data?.update ? data.update.batch_size : 2} prompts and {group} rollouts each per step, a learning rate of {data?.update ? data.update.learning_rate : '3e-07'}), on the processor in 32-bit arithmetic. The trainer’s graphics-card run uses 16-bit arithmetic in the same passes, so the ratios reported below are those of 32 bits.</>}
       >
         {d => {
           const u = d.update;
@@ -770,7 +965,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
             <>
               <div className="table-wrap">
                 <table className="data">
-                  <thead><tr><th>Step</th><th>Prompts with tools</th><th>Tokens in the pass</th><th>Tokens in the loss</th><th>Groups with one reward {u.group} times</th><th>Mean reward</th><th>Loss in the log</th><th>Loss recomputed</th><th>Gradient size</th></tr></thead>
+                  <thead><tr><th>Step</th><th>Prompts with tools</th><th>Tokens in the sequences</th><th>Tokens in the loss</th><th>Groups with one reward {u.group} times</th><th>Mean reward</th><th>Loss in the log</th><th>Loss recomputed</th><th>Gradient size</th></tr></thead>
                   <tbody>
                     {steps.map((s, i) => (
                       <tr key={i}>
@@ -785,10 +980,11 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
               <p>
                 The recomputed loss is within {u.largest_gap_between_the_logged_and_the_recomputed_loss < 1e-4 ? '0.0001' : u.largest_gap_between_the_logged_and_the_recomputed_loss.toFixed(4)} of
                 the logged one at every step, so the reading of the code above is the code’s own
-                arithmetic. Over the {steps.length} steps the model was run
-                over {n(total('tokens_in_the_pass'))} tokens with gradients,
-                and {n(total('tokens_in_the_loss'))} of them, {pct(total('tokens_in_the_loss') / total('tokens_in_the_pass'), 1)},
-                were graded. The model wrote {n(total('end_tokens_the_model_wrote'))} end tokens, and
+                arithmetic. Over the {steps.length} steps the sequences
+                held {n(total('tokens_in_the_pass'))} tokens. The sequences of a step are padded to the longest
+                of them, which added {n(total('padding_tokens'))} positions that the network computes
+                as well. {n(total('tokens_in_the_loss'))} tokens were graded, {pct(total('tokens_in_the_loss') / total('tokens_in_the_pass'), 1)} of
+                the real tokens and {pct(total('tokens_in_the_loss') / (total('tokens_in_the_pass') + total('padding_tokens')), 1)} of all computed positions. The model wrote {n(total('end_tokens_the_model_wrote'))} end tokens, and
                 the search for an end token among the graded
                 positions {fired === 0 ? 'found one in no sequence' : `found one in ${fired} sequences`}.
                 {cut > 0 ? <> {cut} of the {n(total('sequences'))} sequences were cut at the limit.</> : <> None of the {n(total('sequences'))} sequences reached the limit.</>}
@@ -817,14 +1013,13 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         lesson’s runs are shorter and keep one thing equal. They take {data?.split ? n(data.split.steps) : 400} steps
         of one prompt at {data?.split ? data.split.rate_factor : 50} times the default learning
         rate, so that the learning rates of all their steps add up to the same total as a default
-        run’s. The run is made twice with the same command, and the difference between the two is
-        the yardstick for every other difference: on this graphics card, lesson 12 found that two
-        runs of one command do not produce the same weights.
+        run’s. The run is made twice with the same command, as lesson 12 makes its runs twice,
+        and the difference between the two is the yardstick for every other difference.
       </p>
       <Experiment<AgenticResult>
         command={data?.run_commands?.[0] ?? 'uv run --python .venv python learn/lab/run_trainer.py local_agent_rate_x50 ...'}
         result="agentic_rl.json"
-        what={<>Two runs of <code>trainer/train_agent.py</code> on {data?.split ? n(data.split.training) : 400} prompts that hold none of the scoring prompts, then <code>{RUN} score</code> for the weights of each run’s last step on the held-out prompts.</>}
+        what={<>Two runs of <code>trainer/train_agent.py</code> on {data?.split ? n(data.split.training) : 400} prompts written by <code>{RUN} prepare</code>, none of which asks a question of the scoring prompts, then <code>{RUN} score</code> for the weights of each run’s last step on the held-out prompts.</>}
       >
         {d => {
           if (d.runs.length === 0) {
@@ -910,8 +1105,8 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
       </Check>
       <Check question="A question comes with three values to find, and the model answers with all three and no call. Which terms score the rollout?">
         <p>
-          The terms of lesson 12: the length of the reply, its thinking if it closed any, the
-          reward model’s score and the repetition penalty. The branch that searches the answer for
+          Nearly the terms of lesson 12: the length of the reply, here from 5 characters up, its
+          thinking if it closed any, the reward model’s score and the repetition penalty. The branch that searches the answer for
           the values is entered only when a call was parsed, so the three right values earn
           nothing as such.
         </p>

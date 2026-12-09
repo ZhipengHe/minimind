@@ -67,11 +67,11 @@ export const signed = (v: number, digits = 2) => `${v < 0 ? '−' : '+'}${Math.a
 
 /** What each term of the reward is, in the words of the code that computes it. */
 export const TERMS: Record<string, string> = {
-  unbalanced_tags: 'Call tags that open without closing, or close without opening: −0.5 each',
+  unbalanced_tags: 'Opening call tags against closing ones, turn by turn: −0.5 for each one apart',
   calls_against_values: 'Counted calls against values to find: +0.5 when equal, −0.5 for each one apart and for each call not counted',
   values_found: 'Values found in the final text: 2.5 times the share found',
   unfinished: 'Still calling a tool in the last turn allowed: −0.5',
-  repetition: 'Repeated runs of three tokens in the final text',
+  repetition: 'Repeated runs of three of the rule’s words in the final text',
   length: 'A reply of 5 to 800 characters: +0.5, otherwise −0.5',
   thinking_length: 'Thinking of 20 to 300 characters: +1, otherwise −0.5',
   one_closing_tag: 'Exactly one closing thinking tag: +0.25, otherwise −0.25',
@@ -80,6 +80,7 @@ export const TERMS: Record<string, string> = {
 const GROUPS: Record<string, string> = {
   'one value': 'A question with one value to find',
   'one call, two values': 'A question whose one call returns two values',
+  'a quantity to convert': 'A question with a quantity to convert',
   'no tools offered': 'A question with no tools offered',
 };
 
