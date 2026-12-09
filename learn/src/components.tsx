@@ -1,9 +1,13 @@
-import { useId, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import katex from 'katex';
 import hljs from 'highlight.js/lib/core';
 import python from 'highlight.js/lib/languages/python';
+import { resolveExcerpt, type NoteSpec, type Span } from './lib/excerpt';
 
 hljs.registerLanguage('python', python);
+
+/** Result files the rendered lessons ask for, so the check script can confirm each one exists. */
+export const experimentFiles = new Set<string>();
 
 /** Per-browser memory for predictions and progress. The page works without it. */
 export function useStored<T>(key: string, initial: T): [T, (value: T) => void] {
@@ -53,20 +57,32 @@ interface CodeProps {
   source: string;
   /** Path from the repository root, shown in the block's header. */
   file: string;
-  /** Line ranges to show, 1-based and inclusive. A gap is drawn between ranges. */
-  ranges: [number, number][];
-  /** Text that must still be on the first shown line, so a moved line is noticed. */
-  expect: string;
-  notes?: Record<number, string>;
+  /** The lines to show, addressed by their text. A gap is drawn between spans. */
+  show?: Span[];
+  /** Notes, each tied to the text of the line it explains. */
+  notes?: NoteSpec[] | Record<number, string>;
+  /** Older form, by line number: ranges to show and text expected on the first line. */
+  ranges?: [number, number][];
+  expect?: string;
 }
 
 /**
  * Lines read straight from the repository file. A note opens directly under the line it
  * explains, one at a time, so the explanation and the code are read in the same place.
  */
-export function Code({ source, file, ranges, expect, notes = {} }: CodeProps) {
+export function Code({ source, file, show, ranges: fixedRanges, expect, notes: noteInput = [] }: CodeProps) {
   const lines = useMemo(() => source.split(/\r?\n/), [source]);
-  const stale = !(lines[ranges[0][0] - 1] ?? '').includes(expect);
+  const excerpt = useMemo(
+    () => (show ? resolveExcerpt(source, file, show, Array.isArray(noteInput) ? noteInput : []) : null),
+    [source, file, show, noteInput],
+  );
+  const ranges = excerpt ? excerpt.ranges : fixedRanges ?? [];
+  const notes: Record<number, string> = excerpt ? excerpt.notes : Array.isArray(noteInput) ? {} : noteInput;
+  const problems = excerpt
+    ? excerpt.problems
+    : (lines[(ranges[0]?.[0] ?? 1) - 1] ?? '').includes(expect ?? '')
+      ? []
+      : [`line ${ranges[0]?.[0]} no longer holds “${expect}”`];
   const noted = useMemo(() => Object.keys(notes).map(Number).sort((a, b) => a - b), [notes]);
   const [open, setOpen] = useState<number | 'all' | null>(noted[0] ?? null);
   const uid = useId();
@@ -83,10 +99,9 @@ export function Code({ source, file, ranges, expect, notes = {} }: CodeProps) {
           {file}:{ranges.map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`)).join(', ')}
         </span>
       </div>
-      {stale && (
+      {problems.length > 0 && (
         <div className="code__stale" role="status">
-          This file changed after the lesson was written. Line {ranges[0][0]} no longer holds “{expect}”, so the
-          notes may point at the wrong lines.
+          This file changed after the lesson was written, so the excerpt or its notes may be wrong: {problems.join('; ')}.
         </div>
       )}
       {noted.length > 0 && (
@@ -233,6 +248,33 @@ export function Predict({ id, question, answer, children }: PredictProps) {
   );
 }
 
+/**
+ * A result file written by a lab script, loaded when the page opens. Demos and worked examples
+ * use it for their data; numbers that answer a prediction stay behind the prediction itself.
+ */
+export function useResult<T>(file: string): T | null {
+  experimentFiles.add(file);
+  const [data, setData] = useState<T | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`/results/${file}`, { cache: 'no-store' })
+      .then(r => (r.ok && (r.headers.get('content-type') ?? '').includes('json') ? r.json() : Promise.reject()))
+      .then((d: T) => { if (live) setData(d); })
+      .catch(() => { /* the lesson says how to produce the file */ });
+    return () => { live = false; };
+  }, [file]);
+  return data;
+}
+
+/** Shown in place of a demo until its result file exists. */
+export function NeedsResult({ command }: { command: string }) {
+  return (
+    <p className="empty">
+      This part reads a result file that is not here yet. Run <code>{command}</code> in the repository root, then reload the page.
+    </p>
+  );
+}
+
 interface ExperimentProps<T> {
   /** The command, run from the repository root. */
   command: string;
@@ -244,6 +286,7 @@ interface ExperimentProps<T> {
 
 /** A script you run in the terminal; the page reads the JSON it writes. */
 export function Experiment<T>({ command, result, what, children }: ExperimentProps<T>) {
+  experimentFiles.add(result);
   const [data, setData] = useState<T | null>(null);
   const [state, setState] = useState<'idle' | 'loading' | 'missing' | 'ready'>('idle');
   const [copied, setCopied] = useState(false);

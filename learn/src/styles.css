@@ -350,6 +350,14 @@ table.data th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
 .lab__speed span { display: grid; place-items: center; min-inline-size: 40px; block-size: 32px; border-radius: 999px; font: 500 13px/1 var(--font-text); color: var(--soft); cursor: pointer; }
 .lab__speed input:checked + span { background: var(--paper); color: var(--stage); }
 .lab__speed input:focus-visible + span { outline: 2px solid var(--paper); outline-offset: 2px; }
+.lab { --d: 0; }
+.lab__choice { display: inline-flex; margin: 0; padding: 3px; border: 0; border-radius: 999px; background: rgb(255 255 255 / 0.08); }
+.lab__choice legend { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.lab__choice input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
+.lab__choice span { display: grid; place-items: center; min-inline-size: 40px; block-size: 32px; padding: 0 14px; border-radius: 999px; font: 500 13px/1 var(--font-text); color: var(--soft); cursor: pointer; white-space: nowrap; }
+.lab__choice input:checked + span { background: var(--paper); color: var(--stage); }
+.lab__choice input:focus-visible + span { outline: 2px solid var(--paper); outline-offset: 2px; }
+.lab__player--single { grid-template-columns: minmax(0, 1fr); }
 .lab-edit { margin-top: 12px !important; font: 400 15px/1.5 var(--font-text); }
 .lab-edit summary { cursor: pointer; font-weight: 500; color: var(--accent); }
 .lab-edit .field { margin-top: 10px; }

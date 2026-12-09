@@ -1,0 +1,40 @@
+import type { Reference } from './theory';
+
+// One registry for the whole course. Every entry was checked against the paper's own page
+// (title, authors, year, venue) before it was added, and a lesson may only attribute to a
+// paper what was read in it. Classic, canonical sources are preferred; a recent paper is
+// listed only where no classic covers the point.
+const REGISTRY = {
+  // information theory and statistics of language
+  shannon1948: { authors: 'Claude E. Shannon', year: 1948, title: 'A Mathematical Theory of Communication', venue: 'Bell System Technical Journal 27(3), 379–423', url: 'https://doi.org/10.1002/j.1538-7305.1948.tb01338.x' },
+  shannon1951: { authors: 'Claude E. Shannon', year: 1951, title: 'Prediction and Entropy of Printed English', venue: 'Bell System Technical Journal 30(1), 50–64', url: 'https://doi.org/10.1002/j.1538-7305.1951.tb01366.x' },
+  zipf1949: { authors: 'George Kingsley Zipf', year: 1949, title: 'Human Behavior and the Principle of Least Effort', venue: 'Addison-Wesley Press (book)' },
+
+  // language models and the Transformer
+  bengio2003: { authors: 'Yoshua Bengio, Réjean Ducharme, Pascal Vincent and Christian Jauvin', year: 2003, title: 'A Neural Probabilistic Language Model', venue: 'Journal of Machine Learning Research 3, 1137–1155', url: 'https://www.jmlr.org/papers/v3/bengio03a.html' },
+  vaswani2017: { authors: 'Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Łukasz Kaiser and Illia Polosukhin', year: 2017, title: 'Attention Is All You Need', venue: 'NeurIPS 2017', url: 'https://arxiv.org/abs/1706.03762' },
+  press2017: { authors: 'Ofir Press and Lior Wolf', year: 2017, title: 'Using the Output Embedding to Improve Language Models', venue: 'EACL 2017', url: 'https://arxiv.org/abs/1608.05859' },
+  radford2019: { authors: 'Alec Radford, Jeffrey Wu, Rewon Child, David Luan, Dario Amodei and Ilya Sutskever', year: 2019, title: 'Language Models are Unsupervised Multitask Learners', venue: 'OpenAI technical report (the GPT-2 paper)', url: 'https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf' },
+
+  radford2018: { authors: 'Alec Radford, Karthik Narasimhan, Tim Salimans and Ilya Sutskever', year: 2018, title: 'Improving Language Understanding by Generative Pre-Training', venue: 'OpenAI technical report (the GPT-1 paper)', url: 'https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf' },
+
+  // training on sequences
+  williams1989: { authors: 'Ronald J. Williams and David Zipser', year: 1989, title: 'A Learning Algorithm for Continually Running Fully Recurrent Neural Networks', venue: 'Neural Computation 1(2), 270–280', url: 'https://doi.org/10.1162/neco.1989.1.2.270' },
+  bengio2015: { authors: 'Samy Bengio, Oriol Vinyals, Navdeep Jaitly and Noam Shazeer', year: 2015, title: 'Scheduled Sampling for Sequence Prediction with Recurrent Neural Networks', venue: 'NeurIPS 2015', url: 'https://arxiv.org/abs/1506.03099' },
+
+  // tokenization
+  gage1994: { authors: 'Philip Gage', year: 1994, title: 'A New Algorithm for Data Compression', venue: 'C Users Journal 12(2), 23–38' },
+  sennrich2016: { authors: 'Rico Sennrich, Barry Haddow and Alexandra Birch', year: 2016, title: 'Neural Machine Translation of Rare Words with Subword Units', venue: 'ACL 2016', url: 'https://arxiv.org/abs/1508.07909' },
+  kudo2018: { authors: 'Taku Kudo', year: 2018, title: 'Subword Regularization: Improving Neural Network Translation Models with Multiple Subword Candidates', venue: 'ACL 2018', url: 'https://arxiv.org/abs/1804.10959' },
+  wu2016: { authors: 'Yonghui Wu, Mike Schuster, Zhifeng Chen, Quoc V. Le, Mohammad Norouzi and 26 others', year: 2016, title: 'Google’s Neural Machine Translation System: Bridging the Gap between Human and Machine Translation', venue: 'arXiv preprint 1609.08144', url: 'https://arxiv.org/abs/1609.08144' },
+  zouhar2023: { authors: 'Vilém Zouhar, Clara Meister, Juan Luis Gastaldi, Li Du, Tim Vieira, Mrinmaya Sachan and Ryan Cotterell', year: 2023, title: 'A Formal Perspective on Byte-Pair Encoding', venue: 'ACL 2023', url: 'https://arxiv.org/abs/2306.16837' },
+  bostrom2020: { authors: 'Kaj Bostrom and Greg Durrett', year: 2020, title: 'Byte Pair Encoding is Suboptimal for Language Model Pretraining', venue: 'Findings of EMNLP 2020', url: 'https://arxiv.org/abs/2004.03720' },
+  xue2022: { authors: 'Linting Xue, Aditya Barua, Noah Constant, Rami Al-Rfou, Sharan Narang, Mihir Kale, Adam Roberts and Colin Raffel', year: 2022, title: 'ByT5: Towards a Token-Free Future with Pre-trained Byte-to-Byte Models', venue: 'TACL 2022', url: 'https://arxiv.org/abs/2105.13626' },
+} satisfies Record<string, Omit<Reference, 'id'>>;
+
+export type ReferenceId = keyof typeof REGISTRY;
+
+/** A lesson's reference list, numbered in the order given (the order of its reading list). */
+export function pickReferences(ids: ReferenceId[]): Reference[] {
+  return ids.map(id => ({ id, ...REGISTRY[id] }));
+}

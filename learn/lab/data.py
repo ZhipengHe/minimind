@@ -1,0 +1,201 @@
+"""Lesson 2 experiment: what one training example is, and which positions carry loss.
+
+Run from the repository root:
+
+    uv run --python .venv python learn/lab/data.py
+
+Needs dataset/pretrain_t2t_mini.jsonl, dataset/sft_t2t_mini.jsonl and the released
+pretrain weights in out/pretrain_768.pth. Writes learn/public/results/data.json.
+
+The examples are built by the repository's own PretrainDataset and SFTDataset, with the
+maximum lengths the trainers use by default (340 for pretraining, 768 for fine-tuning).
+"""
+import json
+import math
+import random
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO))
+
+import torch  # noqa: E402
+import torch.nn.functional as F  # noqa: E402
+from transformers import AutoTokenizer  # noqa: E402
+
+from dataset.lm_dataset import PretrainDataset, SFTDataset  # noqa: E402
+from model.model_minimind import MiniMindConfig, MiniMindForCausalLM  # noqa: E402
+
+OUT = REPO / "learn" / "public" / "results" / "data.json"
+SCRATCH = REPO / "out" / "data"
+SAMPLE = 4000
+PRETRAIN_LEN = 340
+SFT_LEN = 768
+SEED = 0
+
+
+def reservoir(path, k, seed):
+    """A uniform random sample of k lines from a file too large to hold in memory."""
+    rng = random.Random(seed)
+    kept, total = [], 0
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            total += 1
+            if len(kept) < k:
+                kept.append(line)
+            else:
+                j = rng.randrange(total)
+                if j < k:
+                    kept[j] = line
+    return kept, total
+
+
+def histogram(values, width, top):
+    bins = [0] * (top // width + 1)
+    for v in values:
+        bins[min(v // width, len(bins) - 1)] += 1
+    return {"width": width, "top": top, "counts": bins}
+
+
+def percentile(values, q):
+    s = sorted(values)
+    return s[min(len(s) - 1, int(q * len(s)))]
+
+
+def pieces(tok, ids):
+    return [tok.decode([i]) for i in ids]
+
+
+def main():
+    SCRATCH.mkdir(parents=True, exist_ok=True)
+    tok = AutoTokenizer.from_pretrained(str(REPO / "model"))
+    pad = tok.pad_token_id
+
+    # ---- pretraining data -------------------------------------------------------------
+    lines, pretrain_total = reservoir(REPO / "dataset" / "pretrain_t2t_mini.jsonl", SAMPLE, SEED)
+    pre_path = SCRATCH / "pretrain_sample.jsonl"
+    pre_path.write_text("".join(lines), encoding="utf-8")
+    texts = [json.loads(line)["text"] for line in lines]
+    raw_len = [len(tok(t, add_special_tokens=False).input_ids) + 2 for t in texts]  # + BOS and EOS
+    pre = PretrainDataset(str(pre_path), tok, max_length=PRETRAIN_LEN)
+    pad_share = []
+    for i in range(len(pre)):
+        ids, labels = pre[i]
+        pad_share.append((ids == pad).float().mean().item())
+        assert ((labels == -100) == (ids == pad)).all()  # in pretraining, only padding is ignored
+    pretrain = {
+        "file_lines": pretrain_total,
+        "sample": len(texts),
+        "max_length": PRETRAIN_LEN,
+        "length_median": percentile(raw_len, 0.5),
+        "length_p90": percentile(raw_len, 0.9),
+        "length_max": max(raw_len),
+        "truncated_share": sum(n > PRETRAIN_LEN for n in raw_len) / len(raw_len),
+        "padding_share": sum(pad_share) / len(pad_share),
+        "histogram": histogram(raw_len, 20, 800),
+    }
+
+    # One short example, exactly as the trainer receives it.
+    short = min(range(len(texts)), key=lambda i: abs(raw_len[i] - 28))
+    ids, labels = pre[short]
+    keep = raw_len[short] + 4  # the real tokens and the first few padding positions
+    pretrain["example"] = {
+        "text": texts[short],
+        "length": raw_len[short],
+        "tokens": [{"id": int(i), "piece": tok.decode([int(i)]), "label": int(l)}
+                   for i, l in zip(ids[:keep], labels[:keep])],
+    }
+
+    # ---- fine-tuning data -------------------------------------------------------------
+    lines, sft_total = reservoir(REPO / "dataset" / "sft_t2t_mini.jsonl", SAMPLE, SEED)
+    sft_path = SCRATCH / "sft_sample.jsonl"
+    sft_path.write_text("".join(lines), encoding="utf-8")
+    convs = [json.loads(line)["conversations"] for line in lines]
+    random.seed(SEED)  # SFTDataset adds a system prompt and drops empty think blocks at random
+    sft = SFTDataset(str(sft_path), tok, max_length=SFT_LEN)
+    real, supervised, truncated, raw_sft = [], [], 0, []
+    for i in range(len(sft)):
+        full = len(tok(sft.create_chat_prompt(convs[i])).input_ids)
+        raw_sft.append(full)
+        truncated += full > SFT_LEN
+        ids, labels = sft[i]
+        n_real = int((ids != pad).sum())
+        real.append(n_real)
+        supervised.append(int((labels != -100).sum()))
+    fine_tuning = {
+        "file_lines": sft_total,
+        "sample": len(convs),
+        "max_length": SFT_LEN,
+        "length_median": percentile(raw_sft, 0.5),
+        "length_p90": percentile(raw_sft, 0.9),
+        "truncated_share": truncated / len(convs),
+        "padding_share": 1 - sum(real) / (len(real) * SFT_LEN),
+        "supervised_share_of_positions": sum(supervised) / (len(supervised) * SFT_LEN),
+        "supervised_share_of_real_tokens": sum(supervised) / sum(real),
+        "with_tools_share": sum(any(m.get("tools") for m in c) for c in convs) / len(convs),
+        "with_reasoning_share": sum(any(m.get("reasoning_content") for m in c) for c in convs) / len(convs),
+        "multi_turn_share": sum(sum(m["role"] == "assistant" for m in c) > 1 for c in convs) / len(convs),
+        "histogram": histogram(raw_sft, 40, 1600),
+    }
+
+    # One short conversation with its labels, for the page's mask view: the shortest one
+    # with two assistant turns and no tool or reasoning fields.
+    def is_plain(c):
+        return (sum(m["role"] == "assistant" for m in c) == 2
+                and not any(m.get("tools") or m.get("reasoning_content") or m.get("tool_calls") for m in c))
+    plain = [i for i, c in enumerate(convs) if is_plain(c)]
+    pick = min(plain, key=lambda i: raw_sft[i])
+    random.seed(SEED + 1)
+    ids, labels = sft[pick]
+    n = int((ids != pad).sum()) + 3
+    fine_tuning["example"] = {
+        "conversation": convs[pick],
+        "tokens": [{"id": int(i), "piece": tok.decode([int(i)]), "label": int(l)}
+                   for i, l in zip(ids[:n], labels[:n])],
+    }
+
+    # ---- the shift, checked on the released pretrained model -----------------------------
+    model = MiniMindForCausalLM(MiniMindConfig())
+    state = torch.load(REPO / "out" / "pretrain_768.pth", map_location="cpu", weights_only=True)
+    model.load_state_dict({k: v.float() for k, v in state.items()}, strict=False)
+    model.eval()
+    batch = [pre[i] for i in range(16)]
+    ids = torch.stack([b[0] for b in batch])
+    labels = torch.stack([b[1] for b in batch])
+    with torch.no_grad():
+        out = model(ids, labels=labels)
+        logits = out.logits
+    v = logits.size(-1)
+    by_hand = F.cross_entropy(logits[:, :-1].reshape(-1, v), labels[:, 1:].reshape(-1), ignore_index=-100)
+    no_shift = F.cross_entropy(logits.reshape(-1, v), labels.reshape(-1), ignore_index=-100)
+    with_padding = F.cross_entropy(logits[:, :-1].reshape(-1, v), ids[:, 1:].reshape(-1))
+    counted = int((labels[:, 1:] != -100).sum())
+    n_bytes = sum(len(texts[i].encode("utf-8")) for i in range(16))
+    shift = {
+        "examples": 16,
+        "model_loss": round(out.loss.item(), 4),
+        "by_hand_loss": round(by_hand.item(), 4),
+        "no_shift_loss": round(no_shift.item(), 4),
+        "padding_counted_loss": round(with_padding.item(), 4),
+        "positions_total": int(labels[:, 1:].numel()),
+        "positions_counted": counted,
+        "perplexity": round(math.exp(out.loss.item()), 2),
+        "bits_per_byte": round(out.loss.item() * counted / (n_bytes * math.log(2)), 3),
+        "uniform_loss": round(math.log(v), 4),
+    }
+
+    result = {"pretraining": pretrain, "fine_tuning": fine_tuning, "shift": shift}
+    OUT.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    print(f"pretraining: median {pretrain['length_median']} tokens, {pretrain['truncated_share']:.1%} truncated at "
+          f"{PRETRAIN_LEN}, {pretrain['padding_share']:.1%} of positions are padding")
+    print(f"fine-tuning: median {fine_tuning['length_median']} tokens, {fine_tuning['truncated_share']:.1%} truncated at "
+          f"{SFT_LEN}, {fine_tuning['padding_share']:.1%} padding, "
+          f"{fine_tuning['supervised_share_of_real_tokens']:.1%} of real tokens carry loss")
+    print(f"loss on 16 examples: model {shift['model_loss']}, by hand {shift['by_hand_loss']}, "
+          f"without the shift {shift['no_shift_loss']}, counting padding {shift['padding_counted_loss']}")
+    print(f"wrote {OUT.relative_to(REPO)}")
+
+
+if __name__ == "__main__":
+    main()

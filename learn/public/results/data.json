@@ -1,0 +1,1765 @@
+{
+  "pretraining": {
+    "file_lines": 1270238,
+    "sample": 4000,
+    "max_length": 340,
+    "length_median": 204,
+    "length_p90": 422,
+    "length_max": 4549,
+    "truncated_share": 0.194,
+    "padding_share": 0.39200367750250736,
+    "histogram": {
+      "width": 20,
+      "top": 800,
+      "counts": [
+        7,
+        43,
+        190,
+        305,
+        270,
+        259,
+        246,
+        225,
+        199,
+        207,
+        182,
+        190,
+        184,
+        205,
+        187,
+        173,
+        148,
+        139,
+        99,
+        78,
+        57,
+        35,
+        39,
+        25,
+        33,
+        19,
+        19,
+        14,
+        6,
+        9,
+        10,
+        3,
+        3,
+        2,
+        7,
+        5,
+        4,
+        5,
+        0,
+        1,
+        168
+      ]
+    },
+    "example": {
+      "text": "今天天气非常好，我想出去玩。The weather is very nice today and I want to go out and play.",
+      "length": 28,
+      "tokens": [
+        {
+          "id": 1,
+          "piece": "<|im_start|>",
+          "label": 1
+        },
+        {
+          "id": 5640,
+          "piece": "今天",
+          "label": 5640
+        },
+        {
+          "id": 3660,
+          "piece": "天气",
+          "label": 3660
+        },
+        {
+          "id": 1307,
+          "piece": "非常",
+          "label": 1307
+        },
+        {
+          "id": 658,
+          "piece": "好",
+          "label": 658
+        },
+        {
+          "id": 294,
+          "piece": "，",
+          "label": 294
+        },
+        {
+          "id": 3925,
+          "piece": "我想",
+          "label": 3925
+        },
+        {
+          "id": 597,
+          "piece": "出",
+          "label": 597
+        },
+        {
+          "id": 1692,
+          "piece": "去",
+          "label": 1692
+        },
+        {
+          "id": 2450,
+          "piece": "玩",
+          "label": 2450
+        },
+        {
+          "id": 302,
+          "piece": "。",
+          "label": 302
+        },
+        {
+          "id": 750,
+          "piece": "The",
+          "label": 750
+        },
+        {
+          "id": 2730,
+          "piece": " weather",
+          "label": 2730
+        },
+        {
+          "id": 395,
+          "piece": " is",
+          "label": 395
+        },
+        {
+          "id": 4965,
+          "piece": " very",
+          "label": 4965
+        },
+        {
+          "id": 399,
+          "piece": " n",
+          "label": 399
+        },
+        {
+          "id": 1126,
+          "piece": "ice",
+          "label": 1126
+        },
+        {
+          "id": 2122,
+          "piece": " today",
+          "label": 2122
+        },
+        {
+          "id": 376,
+          "piece": " and",
+          "label": 376
+        },
+        {
+          "id": 442,
+          "piece": " I",
+          "label": 442
+        },
+        {
+          "id": 1818,
+          "piece": " want",
+          "label": 1818
+        },
+        {
+          "id": 364,
+          "piece": " to",
+          "label": 364
+        },
+        {
+          "id": 2379,
+          "piece": " go",
+          "label": 2379
+        },
+        {
+          "id": 1695,
+          "piece": " out",
+          "label": 1695
+        },
+        {
+          "id": 376,
+          "piece": " and",
+          "label": 376
+        },
+        {
+          "id": 2865,
+          "piece": " play",
+          "label": 2865
+        },
+        {
+          "id": 49,
+          "piece": ".",
+          "label": 49
+        },
+        {
+          "id": 2,
+          "piece": "<|im_end|>",
+          "label": 2
+        },
+        {
+          "id": 0,
+          "piece": "<|endoftext|>",
+          "label": -100
+        },
+        {
+          "id": 0,
+          "piece": "<|endoftext|>",
+          "label": -100
+        },
+        {
+          "id": 0,
+          "piece": "<|endoftext|>",
+          "label": -100
+        },
+        {
+          "id": 0,
+          "piece": "<|endoftext|>",
+          "label": -100
+        }
+      ]
+    }
+  },
+  "fine_tuning": {
+    "file_lines": 905718,
+    "sample": 4000,
+    "max_length": 768,
+    "length_median": 497,
+    "length_p90": 704,
+    "truncated_share": 0.05,
+    "padding_share": 0.36502018229166666,
+    "supervised_share_of_positions": 0.5302809244791666,
+    "supervised_share_of_real_tokens": 0.8351146126076432,
+    "with_tools_share": 0.08975,
+    "with_reasoning_share": 0.30725,
+    "multi_turn_share": 0.22,
+    "histogram": {
+      "width": 40,
+      "top": 1600,
+      "counts": [
+        3,
+        36,
+        93,
+        40,
+        74,
+        101,
+        80,
+        138,
+        195,
+        282,
+        313,
+        466,
+        439,
+        383,
+        376,
+        271,
+        215,
+        147,
+        128,
+        72,
+        42,
+        38,
+        19,
+        22,
+        12,
+        3,
+        4,
+        2,
+        1,
+        2,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1
+      ]
+    },
+    "example": {
+      "conversation": [
+        {
+          "role": "user",
+          "content": "你有没有想过，如果每天只能在三个时间点做一件事，你会选择哪三个，并为什么？这样的选择会如何影响你的生活？"
+        },
+        {
+          "role": "assistant",
+          "content": "如果每天只能在三个时间点做一件事，我会选择以下三个时间点：\n\n1. **早晨6:00**：专注于起床后的高效启动，如运动、冥想或晨间阅读，提升一天的精力和专注力。\n2. **下午3:00**：安排深度工作或学习，利用午后时段的专注力完成重要任务。\n3. **晚上8:00**：进行放松和反思，如阅读、听音乐或与亲友交流，保持身心平衡。\n\n这样的选择能优化时间管理，提升效率，同时避免信息过载和压力。生活会更有序，但也需注意平衡，避免过度依赖单一时间点。"
+        },
+        {
+          "role": "user",
+          "content": "你今天最喜欢做什么？"
+        },
+        {
+          "role": "assistant",
+          "content": "我作为AI助手，没有个人喜好，但可以协助用户完成各种任务，如解答问题、提供信息、协助学习等。若需帮助，请随时告诉我！"
+        }
+      ],
+      "tokens": [
+        {
+          "id": 1,
+          "piece": "<|im_start|>",
+          "label": -100
+        },
+        {
+          "id": 118,
+          "piece": "s",
+          "label": -100
+        },
+        {
+          "id": 4849,
+          "piece": "ystem",
+          "label": -100
+        },
+        {
+          "id": 234,
+          "piece": "\n",
+          "label": -100
+        },
+        {
+          "id": 441,
+          "piece": "你",
+          "label": -100
+        },
+        {
+          "id": 357,
+          "piece": "是",
+          "label": -100
+        },
+        {
+          "id": 4704,
+          "piece": "min",
+          "label": -100
+        },
+        {
+          "id": 467,
+          "piece": "im",
+          "label": -100
+        },
+        {
+          "id": 916,
+          "piece": "ind",
+          "label": -100
+        },
+        {
+          "id": 294,
+          "piece": "，",
+          "label": -100
+        },
+        {
+          "id": 466,
+          "piece": "一个",
+          "label": -100
+        },
+        {
+          "id": 700,
+          "piece": "小",
+          "label": -100
+        },
+        {
+          "id": 2644,
+          "piece": "巧",
+          "label": -100
+        },
+        {
+          "id": 760,
+          "piece": "但",
+          "label": -100
+        },
+        {
+          "id": 398,
+          "piece": "有",
+          "label": -100
+        },
+        {
+          "id": 3684,
+          "piece": "用的",
+          "label": -100
+        },
+        {
+          "id": 1282,
+          "piece": "语言",
+          "label": -100
+        },
+        {
+          "id": 1135,
+          "piece": "模型",
+          "label": -100
+        },
+        {
+          "id": 302,
+          "piece": "。",
+          "label": -100
+        },
+        {
+          "id": 2,
+          "piece": "<|im_end|>",
+          "label": -100
+        },
+        {
+          "id": 234,
+          "piece": "\n",
+          "label": -100
+        },
+        {
+          "id": 1,
+          "piece": "<|im_start|>",
+          "label": -100
+        },
+        {
+          "id": 832,
+          "piece": "us",
+          "label": -100
+        },
+        {
+          "id": 311,
+          "piece": "er",
+          "label": -100
+        },
+        {
+          "id": 234,
+          "piece": "\n",
+          "label": -100
+        },
+        {
+          "id": 441,
+          "piece": "你",
+          "label": -100
+        },
+        {
+          "id": 398,
+          "piece": "有",
+          "label": -100
+        },
+        {
+          "id": 1464,
+          "piece": "没有",
+          "label": -100
+        },
+        {
+          "id": 1125,
+          "piece": "想",
+          "label": -100
+        },
+        {
+          "id": 472,
+          "piece": "过",
+          "label": -100
+        },
+        {
+          "id": 294,
+          "piece": "，",
+          "label": -100
+        },
+        {
+          "id": 661,
+          "piece": "如果",
+          "label": -100
+        },
+        {
+          "id": 4619,
+          "piece": "每天",
+          "label": -100
+        },
+        {
+          "id": 1547,
+          "piece": "只",
+          "label": -100
+        },
+        {
+          "id": 372,
+          "piece": "能",
+          "label": -100
+        },
+        {
+          "id": 369,
+          "piece": "在",
+          "label": -100
+        },
+        {
+          "id": 3774,
+          "piece": "三个",
+          "label": -100
+        },
+        {
+          "id": 911,
+          "piece": "时间",
+          "label": -100
+        },
+        {
+          "id": 749,
+          "piece": "点",
+          "label": -100
+        },
+        {
+          "id": 1714,
+          "piece": "做",
+          "label": -100
+        },
+        {
+          "id": 349,
+          "piece": "一",
+          "label": -100
+        },
+        {
+          "id": 712,
+          "piece": "件",
+          "label": -100
+        },
+        {
+          "id": 928,
+          "piece": "事",
+          "label": -100
+        },
+        {
+          "id": 294,
+          "piece": "，",
+          "label": -100
+        },
+        {
+          "id": 441,
+          "piece": "你",
+          "label": -100
+        },
+        {
+          "id": 508,
+          "piece": "会",
+          "label": -100
+        },
+        {
+          "id": 894,
+          "piece": "选择",
+          "label": -100
+        },
+        {
+          "id": 1742,
+          "piece": "哪",
+          "label": -100
+        },
+        {
+          "id": 3774,
+          "piece": "三个",
+          "label": -100
+        },
+        {
+          "id": 294,
+          "piece": "，",
+          "label": -100
+        },
+        {
+          "id": 797,
+          "piece": "并",
+          "label": -100
+        },
+        {
+          "id": 4568,
+          "piece": "为什么",
+          "label": -100
+        },
+        {
+          "id": 776,
+          "piece": "？",
+          "label": -100
+        },
+        {
+          "id": 4833,
+          "piece": "这样的",
+          "label": -100
+        },
+        {
+          "id": 894,
+          "piece": "选择",
+          "label": -100
+        },
+        {
+          "id": 508,
+          "piece": "会",
+          "label": -100
+        },
+        {
+          "id": 1185,
+          "piece": "如何",
+          "label": -100
+        },
+        {
+          "id": 1010,
+          "piece": "影响",
+          "label": -100
+        },
+        {
+          "id": 1214,
+          "piece": "你的",
+          "label": -100
+        },
+        {
+          "id": 1298,
+          "piece": "生活",
+          "label": -100
+        },
+        {
+          "id": 776,
+          "piece": "？",
+          "label": -100
+        },
+        {
+          "id": 2,
+          "piece": "<|im_end|>",
+          "label": -100
+        },
+        {
+          "id": 234,
+          "piece": "\n",
+          "label": -100
+        },
+        {
+          "id": 1,
+          "piece": "<|im_start|>",
+          "label": -100
+        },
+        {
+          "id": 1388,
+          "piece": "ass",
+          "label": -100
+        },
+        {
+          "id": 570,
+          "piece": "ist",
+          "label": -100
+        },
+        {
+          "id": 811,
+          "piece": "ant",
+          "label": -100
+        },
+        {
+          "id": 234,
+          "piece": "\n",
+          "label": -100
+        },
+        {
+          "id": 661,
+          "piece": "如果",
+          "label": 661
+        },
+        {
+          "id": 4619,
+          "piece": "每天",
+          "label": 4619
+        },
+        {
+          "id": 1547,
+          "piece": "只",
+          "label": 1547
+        },
+        {
+          "id": 372,
+          "piece": "能",
+          "label": 372
+        },
+        {
+          "id": 369,
+          "piece": "在",
+          "label": 369
+        },
+        {
+          "id": 3774,
+          "piece": "三个",
+          "label": 3774
+        },
+        {
+          "id": 911,
+          "piece": "时间",
+          "label": 911
+        },
+        {
+          "id": 749,
+          "piece": "点",
+          "label": 749
+        },
+        {
+          "id": 1714,
+          "piece": "做",
+          "label": 1714
+        },
+        {
+          "id": 349,
+          "piece": "一",
+          "label": 349
+        },
+        {
+          "id": 712,
+          "piece": "件",
+          "label": 712
+        },
+        {
+          "id": 928,
+          "piece": "事",
+          "label": 928
+        },
+        {
+          "id": 294,
+          "piece": "，",
+          "label": 294
+        },
+        {
+          "id": 3714,
+          "piece": "我会",
+          "label": 3714
+        },
+        {
+          "id": 894,
+          "piece": "选择",
+          "label": 894
+        },
+        {
+          "id": 850,
+          "piece": "以下",
+          "label": 850
+        },
+        {
+          "id": 3774,
+          "piece": "三个",
+          "label": 3774
+        },
+        {
+          "id": 911,
+          "piece": "时间",
+          "label": 911
+        },
+        {
+          "id": 749,
+          "piece": "点",
+          "label": 749
+        },
+        {
+          "id": 337,
+          "piece": "：",
+          "label": 337
+        },
+        {
+          "id": 234,
+          "piece": "\n",
+          "label": 234
+        },
+        {
+          "id": 234,
+          "piece": "\n",
+          "label": 234
+        },
+        {
+          "id": 52,
+          "piece": "1",
+          "label": 52
+        },
+        {
+          "id": 49,
+          "piece": ".",
+          "label": 49
+        },
+        {
+          "id": 359,
+          "piece": " **",
+          "label": 359
+        },
+        {
+          "id": 3180,
+          "piece": "早",
+          "label": 3180
+        },
+        {
+          "id": 6383,
+          "piece": "晨",
+          "label": 6383
+        },
+        {
+          "id": 57,
+          "piece": "6",
+          "label": 57
+        },
+        {
+          "id": 61,
+          "piece": ":",
+          "label": 61
+        },
+        {
+          "id": 670,
+          "piece": "00",
+          "label": 670
+        },
+        {
+          "id": 374,
+          "piece": "**：",
+          "label": 374
+        },
+        {
+          "id": 5562,
+          "piece": "专注于",
+          "label": 5562
+        },
+        {
+          "id": 1234,
+          "piece": "起",
+          "label": 1234
+        },
+        {
+          "id": 5351,
+          "piece": "床",
+          "label": 5351
+        },
+        {
+          "id": 3357,
+          "piece": "后的",
+          "label": 3357
+        },
+        {
+          "id": 2255,
+          "piece": "高效",
+          "label": 2255
+        },
+        {
+          "id": 4811,
+          "piece": "启动",
+          "label": 4811
+        },
+        {
+          "id": 294,
+          "piece": "，",
+          "label": 294
+        },
+        {
+          "id": 404,
+          "piece": "如",
+          "label": 404
+        },
+        {
+          "id": 2290,
+          "piece": "运动",
+          "label": 2290
+        },
+        {
+          "id": 345,
+          "piece": "、",
+          "label": 345
+        },
+        {
+          "id": 407,
+          "piece": "�",
+          "label": 407
+        },
+        {
+          "id": 134,
+          "piece": "�",
+          "label": 134
+        },
+        {
+          "id": 1125,
+          "piece": "想",
+          "label": 1125
+        },
+        {
+          "id": 459,
+          "piece": "或",
+          "label": 459
+        },
+        {
+          "id": 6383,
+          "piece": "晨",
+          "label": 6383
+        },
+        {
+          "id": 607,
+          "piece": "间",
+          "label": 607
+        },
+        {
+          "id": 2666,
+          "piece": "阅读",
+          "label": 2666
+        },
+        {
+          "id": 294,
+          "piece": "，",
+          "label": 294
+        },
+        {
+          "id": 1779,
+          "piece": "提升",
+          "label": 1779
+        },
+        {
+          "id": 6238,
+          "piece": "一天",
+          "label": 6238
+        },
+        {
+          "id": 5521,
+          "piece": "的精",
+          "label": 5521
+        },
+        {
+          "id": 3994,
+          "piece": "力和",
+          "label": 3994
+        },
+        {
+          "id": 4659,
+          "piece": "专注",
+          "label": 4659
+        },
+        {
+          "id": 594,
+          "piece": "力",
+          "label": 594
+        },
+        {
+          "id": 302,
+          "piece": "。",
+          "label": 302
+        },
+        {
+          "id": 234,
+          "piece": "\n",
+          "label": 234
+        },
+        {
+          "id": 53,
+          "piece": "2",
+          "label": 53
+        },
+        {
+          "id": 49,
+          "piece": ".",
+          "label": 49
+        },
+        {
+          "id": 359,
+          "piece": " **",
+          "label": 359
+        },
+        {
+          "id": 504,
+          "piece": "下",
+          "label": 504
+        },
+        {
+          "id": 5160,
+          "piece": "午",
+          "label": 5160
+        },
+        {
+          "id": 54,
+          "piece": "3",
+          "label": 54
+        },
+        {
+          "id": 61,
+          "piece": ":",
+          "label": 61
+        },
+        {
+          "id": 670,
+          "piece": "00",
+          "label": 670
+        },
+        {
+          "id": 374,
+          "piece": "**：",
+          "label": 374
+        },
+        {
+          "id": 4668,
+          "piece": "安排",
+          "label": 4668
+        },
+        {
+          "id": 2663,
+          "piece": "深度",
+          "label": 2663
+        },
+        {
+          "id": 1159,
+          "piece": "工作",
+          "label": 1159
+        },
+        {
+          "id": 459,
+          "piece": "或",
+          "label": 459
+        },
+        {
+          "id": 768,
+          "piece": "学习",
+          "label": 768
+        },
+        {
+          "id": 294,
+          "piece": "，",
+          "label": 294
+        },
+        {
+          "id": 1641,
+          "piece": "利用",
+          "label": 1641
+        },
+        {
+          "id": 5160,
+          "piece": "午",
+          "label": 5160
+        },
+        {
+          "id": 701,
+          "piece": "后",
+          "label": 701
+        },
+        {
+          "id": 443,
+          "piece": "时",
+          "label": 443
+        },
+        {
+          "id": 1317,
+          "piece": "段",
+          "label": 1317
+        },
+        {
+          "id": 296,
+          "piece": "的",
+          "label": 296
+        },
+        {
+          "id": 4659,
+          "piece": "专注",
+          "label": 4659
+        },
+        {
+          "id": 594,
+          "piece": "力",
+          "label": 594
+        },
+        {
+          "id": 1996,
+          "piece": "完成",
+          "label": 1996
+        },
+        {
+          "id": 963,
+          "piece": "重要",
+          "label": 963
+        },
+        {
+          "id": 1740,
+          "piece": "任务",
+          "label": 1740
+        },
+        {
+          "id": 302,
+          "piece": "。",
+          "label": 302
+        },
+        {
+          "id": 234,
+          "piece": "\n",
+          "label": 234
+        },
+        {
+          "id": 54,
+          "piece": "3",
+          "label": 54
+        },
+        {
+          "id": 49,
+          "piece": ".",
+          "label": 49
+        },
+        {
+          "id": 359,
+          "piece": " **",
+          "label": 359
+        },
+        {
+          "id": 3431,
+          "piece": "晚",
+          "label": 3431
+        },
+        {
+          "id": 562,
+          "piece": "上",
+          "label": 562
+        },
+        {
+          "id": 59,
+          "piece": "8",
+          "label": 59
+        },
+        {
+          "id": 61,
+          "piece": ":",
+          "label": 61
+        },
+        {
+          "id": 670,
+          "piece": "00",
+          "label": 670
+        },
+        {
+          "id": 374,
+          "piece": "**：",
+          "label": 374
+        },
+        {
+          "id": 815,
+          "piece": "进行",
+          "label": 815
+        },
+        {
+          "id": 4756,
+          "piece": "放松",
+          "label": 4756
+        },
+        {
+          "id": 334,
+          "piece": "和",
+          "label": 334
+        },
+        {
+          "id": 1133,
+          "piece": "反",
+          "label": 1133
+        },
+        {
+          "id": 1510,
+          "piece": "思",
+          "label": 1510
+        },
+        {
+          "id": 294,
+          "piece": "，",
+          "label": 294
+        },
+        {
+          "id": 404,
+          "piece": "如",
+          "label": 404
+        },
+        {
+          "id": 2666,
+          "piece": "阅读",
+          "label": 2666
+        },
+        {
+          "id": 345,
+          "piece": "、",
+          "label": 345
+        },
+        {
+          "id": 2205,
+          "piece": "听",
+          "label": 2205
+        },
+        {
+          "id": 2331,
+          "piece": "音乐",
+          "label": 2331
+        },
+        {
+          "id": 459,
+          "piece": "或",
+          "label": 459
+        },
+        {
+          "id": 552,
+          "piece": "与",
+          "label": 552
+        },
+        {
+          "id": 3467,
+          "piece": "亲",
+          "label": 3467
+        },
+        {
+          "id": 1984,
+          "piece": "友",
+          "label": 1984
+        },
+        {
+          "id": 2363,
+          "piece": "交流",
+          "label": 2363
+        },
+        {
+          "id": 294,
+          "piece": "，",
+          "label": 294
+        },
+        {
+          "id": 1258,
+          "piece": "保持",
+          "label": 1258
+        },
+        {
+          "id": 1296,
+          "piece": "身",
+          "label": 1296
+        },
+        {
+          "id": 795,
+          "piece": "心",
+          "label": 795
+        },
+        {
+          "id": 3228,
+          "piece": "平衡",
+          "label": 3228
+        },
+        {
+          "id": 302,
+          "piece": "。",
+          "label": 302
+        },
+        {
+          "id": 234,
+          "piece": "\n",
+          "label": 234
+        },
+        {
+          "id": 234,
+          "piece": "\n",
+          "label": 234
+        },
+        {
+          "id": 4833,
+          "piece": "这样的",
+          "label": 4833
+        },
+        {
+          "id": 894,
+          "piece": "选择",
+          "label": 894
+        },
+        {
+          "id": 372,
+          "piece": "能",
+          "label": 372
+        },
+        {
+          "id": 1495,
+          "piece": "优化",
+          "label": 1495
+        },
+        {
+          "id": 911,
+          "piece": "时间",
+          "label": 911
+        },
+        {
+          "id": 1038,
+          "piece": "管理",
+          "label": 1038
+        },
+        {
+          "id": 294,
+          "piece": "，",
+          "label": 294
+        },
+        {
+          "id": 1779,
+          "piece": "提升",
+          "label": 1779
+        },
+        {
+          "id": 1440,
+          "piece": "效率",
+          "label": 1440
+        },
+        {
+          "id": 294,
+          "piece": "，",
+          "label": 294
+        },
+        {
+          "id": 1127,
+          "piece": "同时",
+          "label": 1127
+        },
+        {
+          "id": 1450,
+          "piece": "避免",
+          "label": 1450
+        },
+        {
+          "id": 839,
+          "piece": "信息",
+          "label": 839
+        },
+        {
+          "id": 472,
+          "piece": "过",
+          "label": 472
+        },
+        {
+          "id": 2313,
+          "piece": "载",
+          "label": 2313
+        },
+        {
+          "id": 334,
+          "piece": "和",
+          "label": 334
+        },
+        {
+          "id": 2713,
+          "piece": "压力",
+          "label": 2713
+        },
+        {
+          "id": 302,
+          "piece": "。",
+          "label": 302
+        },
+        {
+          "id": 1298,
+          "piece": "生活",
+          "label": 1298
+        },
+        {
+          "id": 508,
+          "piece": "会",
+          "label": 508
+        },
+        {
+          "id": 517,
+          "piece": "更",
+          "label": 517
+        },
+        {
+          "id": 398,
+          "piece": "有",
+          "label": 398
+        },
+        {
+          "id": 1006,
+          "piece": "序",
+          "label": 1006
+        },
+        {
+          "id": 294,
+          "piece": "，",
+          "label": 294
+        },
+        {
+          "id": 760,
+          "piece": "但",
+          "label": 760
+        },
+        {
+          "id": 720,
+          "piece": "也",
+          "label": 720
+        },
+        {
+          "id": 524,
+          "piece": "需",
+          "label": 524
+        },
+        {
+          "id": 1764,
+          "piece": "注意",
+          "label": 1764
+        },
+        {
+          "id": 3228,
+          "piece": "平衡",
+          "label": 3228
+        },
+        {
+          "id": 294,
+          "piece": "，",
+          "label": 294
+        },
+        {
+          "id": 1450,
+          "piece": "避免",
+          "label": 1450
+        },
+        {
+          "id": 4392,
+          "piece": "过度",
+          "label": 4392
+        },
+        {
+          "id": 3556,
+          "piece": "依赖",
+          "label": 3556
+        },
+        {
+          "id": 1066,
+          "piece": "单",
+          "label": 1066
+        },
+        {
+          "id": 349,
+          "piece": "一",
+          "label": 349
+        },
+        {
+          "id": 911,
+          "piece": "时间",
+          "label": 911
+        },
+        {
+          "id": 749,
+          "piece": "点",
+          "label": 749
+        },
+        {
+          "id": 302,
+          "piece": "。",
+          "label": 302
+        },
+        {
+          "id": 2,
+          "piece": "<|im_end|>",
+          "label": 2
+        },
+        {
+          "id": 234,
+          "piece": "\n",
+          "label": 234
+        },
+        {
+          "id": 1,
+          "piece": "<|im_start|>",
+          "label": -100
+        },
+        {
+          "id": 832,
+          "piece": "us",
+          "label": -100
+        },
+        {
+          "id": 311,
+          "piece": "er",
+          "label": -100
+        },
+        {
+          "id": 234,
+          "piece": "\n",
+          "label": -100
+        },
+        {
+          "id": 441,
+          "piece": "你",
+          "label": -100
+        },
+        {
+          "id": 5640,
+          "piece": "今天",
+          "label": -100
+        },
+        {
+          "id": 695,
+          "piece": "最",
+          "label": -100
+        },
+        {
+          "id": 3045,
+          "piece": "喜欢",
+          "label": -100
+        },
+        {
+          "id": 1714,
+          "piece": "做",
+          "label": -100
+        },
+        {
+          "id": 1403,
+          "piece": "什么",
+          "label": -100
+        },
+        {
+          "id": 776,
+          "piece": "？",
+          "label": -100
+        },
+        {
+          "id": 2,
+          "piece": "<|im_end|>",
+          "label": -100
+        },
+        {
+          "id": 234,
+          "piece": "\n",
+          "label": -100
+        },
+        {
+          "id": 1,
+          "piece": "<|im_start|>",
+          "label": -100
+        },
+        {
+          "id": 1388,
+          "piece": "ass",
+          "label": -100
+        },
+        {
+          "id": 570,
+          "piece": "ist",
+          "label": -100
+        },
+        {
+          "id": 811,
+          "piece": "ant",
+          "label": -100
+        },
+        {
+          "id": 234,
+          "piece": "\n",
+          "label": -100
+        },
+        {
+          "id": 463,
+          "piece": "我",
+          "label": 463
+        },
+        {
+          "id": 1748,
+          "piece": "作为",
+          "label": 1748
+        },
+        {
+          "id": 1339,
+          "piece": "AI",
+          "label": 1339
+        },
+        {
+          "id": 5127,
+          "piece": "助手",
+          "label": 5127
+        },
+        {
+          "id": 294,
+          "piece": "，",
+          "label": 294
+        },
+        {
+          "id": 1464,
+          "piece": "没有",
+          "label": 1464
+        },
+        {
+          "id": 1109,
+          "piece": "个人",
+          "label": 1109
+        },
+        {
+          "id": 2220,
+          "piece": "喜",
+          "label": 2220
+        },
+        {
+          "id": 658,
+          "piece": "好",
+          "label": 658
+        },
+        {
+          "id": 294,
+          "piece": "，",
+          "label": 294
+        },
+        {
+          "id": 760,
+          "piece": "但",
+          "label": 760
+        },
+        {
+          "id": 410,
+          "piece": "可以",
+          "label": 410
+        },
+        {
+          "id": 2060,
+          "piece": "协",
+          "label": 2060
+        },
+        {
+          "id": 616,
+          "piece": "助",
+          "label": 616
+        },
+        {
+          "id": 863,
+          "piece": "用户",
+          "label": 863
+        },
+        {
+          "id": 1996,
+          "piece": "完成",
+          "label": 1996
+        },
+        {
+          "id": 2237,
+          "piece": "各种",
+          "label": 2237
+        },
+        {
+          "id": 1740,
+          "piece": "任务",
+          "label": 1740
+        },
+        {
+          "id": 294,
+          "piece": "，",
+          "label": 294
+        },
+        {
+          "id": 404,
+          "piece": "如",
+          "label": 404
+        },
+        {
+          "id": 6063,
+          "piece": "解答",
+          "label": 6063
+        },
+        {
+          "id": 746,
+          "piece": "问题",
+          "label": 746
+        },
+        {
+          "id": 345,
+          "piece": "、",
+          "label": 345
+        },
+        {
+          "id": 644,
+          "piece": "提供",
+          "label": 644
+        },
+        {
+          "id": 839,
+          "piece": "信息",
+          "label": 839
+        },
+        {
+          "id": 345,
+          "piece": "、",
+          "label": 345
+        },
+        {
+          "id": 2060,
+          "piece": "协",
+          "label": 2060
+        },
+        {
+          "id": 616,
+          "piece": "助",
+          "label": 616
+        },
+        {
+          "id": 768,
+          "piece": "学习",
+          "label": 768
+        },
+        {
+          "id": 464,
+          "piece": "等",
+          "label": 464
+        },
+        {
+          "id": 302,
+          "piece": "。",
+          "label": 302
+        },
+        {
+          "id": 1458,
+          "piece": "�",
+          "label": 1458
+        },
+        {
+          "id": 134,
+          "piece": "�",
+          "label": 134
+        },
+        {
+          "id": 524,
+          "piece": "需",
+          "label": 524
+        },
+        {
+          "id": 739,
+          "piece": "帮助",
+          "label": 739
+        },
+        {
+          "id": 294,
+          "piece": "，",
+          "label": 294
+        },
+        {
+          "id": 960,
+          "piece": "请",
+          "label": 960
+        },
+        {
+          "id": 3367,
+          "piece": "随时",
+          "label": 3367
+        },
+        {
+          "id": 3106,
+          "piece": "告诉我",
+          "label": 3106
+        },
+        {
+          "id": 1364,
+          "piece": "！",
+          "label": 1364
+        },
+        {
+          "id": 2,
+          "piece": "<|im_end|>",
+          "label": 2
+        },
+        {
+          "id": 234,
+          "piece": "\n",
+          "label": 234
+        },
+        {
+          "id": 0,
+          "piece": "<|endoftext|>",
+          "label": -100
+        },
+        {
+          "id": 0,
+          "piece": "<|endoftext|>",
+          "label": -100
+        },
+        {
+          "id": 0,
+          "piece": "<|endoftext|>",
+          "label": -100
+        }
+      ]
+    }
+  },
+  "shift": {
+    "examples": 16,
+    "model_loss": 1.7477,
+    "by_hand_loss": 1.7477,
+    "no_shift_loss": 11.4561,
+    "padding_counted_loss": 3.7873,
+    "positions_total": 5424,
+    "positions_counted": 3537,
+    "perplexity": 5.74,
+    "bits_per_byte": 0.487,
+    "uniform_loss": 8.7641
+  }
+}
