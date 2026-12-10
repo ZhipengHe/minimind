@@ -104,31 +104,43 @@ def measure(quick=False):
     # The trainer adds a system prompt to one conversation in five at random. Here that choice is
     # fixed (none is added), so every model is scored on identical tokens.
     def asked(sample):
-        """What a conversation asks: everything before its last reply."""
-        return json.dumps([(m["role"], m["content"]) for m in sample["conversations"][:-1]], ensure_ascii=False)
+        """What a conversation asks before each of its replies: the text up to every assistant turn. Every reply is graded, so each one counts."""
+        turns = [(m["role"], m["content"]) for m in sample["conversations"]]
+        return [json.dumps(turns[:i], ensure_ascii=False) for i, (role, _) in enumerate(turns) if role == "assistant"]
+
+    without_a_graded_token = {}
 
     def conversations(path, count=None, leave_out=()):
         ds = SFTDataset(str(path), tok, max_length=window)
         rows = []
+        without_a_graded_token[path.stem] = 0
         for index in range(len(ds) if count is None else min(count, len(ds))):
-            if leave_out and asked(ds.samples[index]) in leave_out:
+            if leave_out and any(a in leave_out for a in asked(ds.samples[index])):
                 continue
             text = post_processing_chat(ds.create_chat_prompt([dict(m) for m in ds.samples[index]["conversations"]]), remove_empty_think=True)
             ids = tok(text).input_ids[:window]
             ids = ids + [tok.pad_token_id] * (window - len(ids))
-            rows.append((ids, ds.generate_labels(ids)))
+            labels = ds.generate_labels(ids)
+            if all(label == -100 for label in labels[1:]):
+                # A long system prompt or first question can push the first reply out of the window. Such a row has nothing to score.
+                without_a_graded_token[path.stem] += 1
+                continue
+            rows.append((ids, labels))
         return rows
 
-    # The file repeats questions, so a held-back row can ask what a training row asks. Those rows are not scored.
+    # The file repeats questions, so a held-back row can ask what a training row asks, at its last turn or an earlier one. Those rows are not scored.
+    asked_in_training = set()
     with open(TRAIN, encoding="utf-8") as f:
-        asked_in_training = {asked(json.loads(line)) for line in f}
+        for line in f:
+            asked_in_training.update(asked(json.loads(line)))
     with open(HELD_OUT, encoding="utf-8") as f:
-        held_back_and_asked_in_training = sum(asked(json.loads(line)) in asked_in_training for line in f)
+        held_back_and_asked_in_training = sum(any(a in asked_in_training for a in asked(json.loads(line))) for line in f)
     sets = {"held_out_conversations": limit(conversations(HELD_OUT, leave_out=asked_in_training))}
+    held_out_without_a_graded_token = without_a_graded_token[HELD_OUT.stem]
     if MEDICAL.exists():
         sets["medical_questions"] = limit(conversations(MEDICAL))
-    train_rows = conversations(TRAIN, 16)
-    print({name: len(rows) for name, rows in sets.items()}, flush=True)
+    train_rows = conversations(TRAIN, 32)
+    print({name: len(rows) for name, rows in sets.items()}, "left out", held_back_and_asked_in_training, "nothing graded", without_a_graded_token, flush=True)
 
     def read(path):
         state = torch.load(path, map_location="cpu", weights_only=True)
@@ -143,10 +155,11 @@ def measure(quick=False):
     def weights(state):
         return sum(v.numel() for k, v in state.items() if k != "lm_head.weight")  # the output layer shares the embedding table
 
-    def compare(student, teacher, rows, chunk=50):
-        """For each conversation, over its graded tokens: both models' loss on the labels, and how far the student's distribution is from the teacher's."""
+    def compare(student, teacher, rows, temperature=None, chunk=50):
+        """For each conversation, over its graded tokens: both models' loss on the labels, and how far the student's distribution is from the teacher's, at temperature 1 and at the temperature of the student's training."""
+        temperature = temperature0 if temperature is None else temperature
         out = {"student_loss": [], "teacher_loss": [], "agreement": [], "teacher_entropy": [], "teacher_top_is_the_label": [],
-               "kl": {t: [] for t in (1.0, temperature0)}}
+               "kl": {t: [] for t in {1.0, temperature}}, "training_temperature": temperature}
         for i in range(0, len(rows), chunk):
             x = torch.tensor([r[0] for r in rows[i:i + chunk]], device=device)
             y = torch.tensor([r[1] for r in rows[i:i + chunk]], device=device)[:, 1:]
@@ -163,9 +176,9 @@ def measure(quick=False):
             out["teacher_top_is_the_label"] += per_row((t.argmax(-1) == y).float())
             log_t = F.log_softmax(t, -1)
             out["teacher_entropy"] += per_row(-(log_t.exp() * log_t).sum(-1))
-            for temperature in out["kl"]:
-                log_t, log_s = F.log_softmax(t / temperature, -1), F.log_softmax(s / temperature, -1)
-                out["kl"][temperature] += per_row((log_t.exp() * (log_t - log_s)).sum(-1))
+            for softening in out["kl"]:
+                log_t, log_s = F.log_softmax(t / softening, -1), F.log_softmax(s / softening, -1)
+                out["kl"][softening] += per_row((log_t.exp() * (log_t - log_s)).sum(-1))
             del s, t, log_t, log_s
         return out
 
@@ -174,7 +187,7 @@ def measure(quick=False):
         out = {"student_loss": mean(c["student_loss"]), "student_loss_standard_error": stderr(c["student_loss"]),
                "teacher_loss": mean(c["teacher_loss"]), "agreement_with_the_teacher": mean(c["agreement"]),
                "distance_from_the_teacher": mean(c["kl"][1.0]), "distance_from_the_teacher_standard_error": stderr(c["kl"][1.0]),
-               "distance_at_the_training_temperature": mean(c["kl"][temperature0])}
+               "distance_at_the_training_temperature": mean(c["kl"][c["training_temperature"]]), "training_temperature": c["training_temperature"]}
         if start is not None:
             for key, source in (("student_loss", c["student_loss"]), ("distance_from_the_teacher", c["kl"][1.0])):
                 before = start["student_loss"] if key == "student_loss" else start["kl"][1.0]
@@ -198,11 +211,16 @@ def measure(quick=False):
     # ---- the loss as the trainer computes it, against the same loss in full precision --------------
     # The student runs under autocast and its scores leave that block as 16-bit numbers. The
     # teacher runs outside it. Both losses are then computed from those tensors.
-    x = torch.tensor([r[0] for r in train_rows], device=device)
-    y = torch.tensor([r[1] for r in train_rows], device=device)
-    mask = (y[..., 1:] != -100).float().view(-1)
+    def as_batch(rows):
+        tokens = torch.tensor([r[0] for r in rows], device=device)
+        labels = torch.tensor([r[1] for r in rows], device=device)
+        return tokens, labels, (labels[..., 1:] != -100).float().view(-1)
 
-    def trainer_losses(student, teacher, temperature, autocast=True):
+    first_batch, second_batch = as_batch(train_rows[:16]), as_batch(train_rows[16:32])
+    x, y, mask = first_batch
+
+    def trainer_losses(student, teacher, temperature, autocast=True, batch=None):
+        x, y, mask = first_batch if batch is None else batch
         with torch.autocast(device_type="cuda" if device == "cuda" else "cpu", dtype=torch.bfloat16, enabled=autocast):
             student_logits = student(x).logits[..., :-1, :].contiguous()
         with torch.no_grad():
@@ -231,8 +249,14 @@ def measure(quick=False):
     del logits16, logits32, t64, s64
 
     # ---- how hard each part of the loss pulls ----------------------------------------------------
-    def gradients(student, teacher):
-        """Lengths of the gradient of the label loss and of the teacher loss, on one batch, for several temperatures."""
+    def gradients(student, teacher, batch=None):
+        """Lengths of the gradient of the label loss and of the teacher loss, on one batch, for several temperatures.
+
+        The gradient over all the weights is what the optimizer receives. Beside it, the gradient of the
+        divergence at the student's scores is given by a closed form, (q - p) / T per graded position,
+        whose size is measured two ways without the factor of the temperature squared.
+        """
+        tokens, _, graded = first_batch if batch is None else batch
         parameters = [p for p in student.parameters()]
         for p in parameters:
             p.requires_grad_(True)
@@ -241,30 +265,60 @@ def measure(quick=False):
             flat = torch.cat([g.reshape(-1) for g in torch.autograd.grad(loss, parameters, allow_unused=True) if g is not None])
             return flat
 
-        ce, _, _ = trainer_losses(student, teacher, temperature0, autocast=False)
+        with torch.no_grad():
+            student_scores = student(tokens).logits[..., :-1, :].flatten(0, 1)[graded == 1].double()
+            teacher_scores = teacher(tokens).logits[..., :-1, :].flatten(0, 1)[graded == 1].double()
+        ce, _, _ = trainer_losses(student, teacher, temperature0, autocast=False, batch=batch)
         g_ce = gradient(ce)
         rows = []
         for temperature in TEMPERATURES:
-            _, kd, _ = trainer_losses(student, teacher, temperature, autocast=False)
+            _, kd, _ = trainer_losses(student, teacher, temperature, autocast=False, batch=batch)
             g_kd = gradient(kd)
+            difference = F.softmax(student_scores / temperature, -1) - F.softmax(teacher_scores / temperature, -1)
+            at_the_scores = difference / temperature / len(difference)
             row = {"temperature": temperature, "teacher_loss": kd.item(), "gradient_of_the_teacher_loss": g_kd.norm().item(),
                    "the_same_without_the_factor_of_temperature_squared": g_kd.norm().item() / temperature ** 2,
-                   "cosine_with_the_gradient_of_the_label_loss": (torch.dot(g_kd, g_ce) / (g_kd.norm() * g_ce.norm())).item()}
+                   "cosine_with_the_gradient_of_the_label_loss": (torch.dot(g_kd, g_ce) / (g_kd.norm() * g_ce.norm())).item(),
+                   "at_the_scores_without_the_factor": {"length": at_the_scores.norm().item(), "sum_of_absolute_values": at_the_scores.abs().sum().item()},
+                   "total_variation_between_the_softened_distributions": 0.5 * difference.abs().sum(-1).mean().item()}
             if temperature == temperature0:
                 row["gradient_of_the_default_mix"] = (alpha0 * g_ce + (1 - alpha0) * g_kd).norm().item()
             rows.append(row)
-            del g_kd
+            del g_kd, difference, at_the_scores
         for p in parameters:
             p.requires_grad_(False)
-        return {"label_loss": ce.item(), "gradient_of_the_label_loss": g_ce.norm().item(), "clip": clip, "alpha": alpha0, "by_temperature": rows}
+        return {"label_loss": ce.item(), "gradient_of_the_label_loss": g_ce.norm().item(), "clip": clip, "alpha": alpha0,
+                "conversations": len(tokens), "graded_tokens": int(graded.sum()), "by_temperature": rows}
 
     torch.manual_seed(0)
     fresh_small = MiniMindForCausalLM(MiniMindConfig(hidden_size=SMALL["hidden"], num_hidden_layers=SMALL["layers"])).eval().to(device)
     small_weights = sum(p.numel() for n, p in fresh_small.named_parameters())
     pull = {"the released dense model under the released MoE teacher": gradients(dense, moe),
             "a small student at its random start under the released dense teacher": gradients(fresh_small, dense)}
+    # The same table on the next 16 training conversations and on all 32 together, to see how much of it is this batch.
+    pull_again = gradients(dense, moe, second_batch)
+    pull_together = gradients(dense, moe, as_batch(train_rows[:32]))
     print("gradients", json.dumps(pull)[:900], flush=True)
     del fresh_small
+
+    # ---- how soft this teacher's targets are, over many positions ---------------------------------
+    band, shown_tokens, spread = (1.2, 2.5), 8, {"entropy": [], "top": [], "outside": {t: [] for t in (1.0, temperature0, 4.0)}}
+    sample = sets["held_out_conversations"][:100]
+    for i in range(0, len(sample), 50):
+        tokens, labels, graded = as_batch(sample[i:i + 50])
+        with torch.no_grad():
+            scores = dense(tokens).logits[..., :-1, :].flatten(0, 1)[graded == 1].float()
+        log_p = F.log_softmax(scores, -1)
+        spread["entropy"] += (-(log_p.exp() * log_p).sum(-1)).tolist()
+        spread["top"] += log_p.exp().max(-1).values.tolist()
+        for softening in spread["outside"]:
+            spread["outside"][softening] += (1 - F.softmax(scores / softening, -1).topk(shown_tokens).values.sum(-1)).tolist()
+        del scores, log_p
+    soft_targets = {"conversations": len(sample), "graded_positions": len(spread["entropy"]), "mean_entropy": mean(spread["entropy"]),
+                    "entropy_band_of_the_example": list(band), "share_of_positions_in_that_band": mean([band[0] < e < band[1] for e in spread["entropy"]]),
+                    "share_where_the_top_token_has_over_0_9": mean([p > 0.9 for p in spread["top"]]),
+                    "mean_share_outside_the_most_probable": {str(t): mean(v) for t, v in spread["outside"].items()}, "most_probable_tokens_counted": shown_tokens}
+    print("soft targets", soft_targets, flush=True)
 
     # ---- one position, to look at: what the teacher's distribution says beyond the label -----------
     example = None
@@ -280,9 +334,9 @@ def measure(quick=False):
         entropy = -(log_t.exp() * log_t).sum(-1)
         for j in range(8, len(ids) - 1):
             label = labels[j + 1]
-            if label == -100 or not 1.2 < entropy[j].item() < 2.5 or label not in t[j].topk(3).indices.tolist():
+            if label == -100 or not band[0] < entropy[j].item() < band[1] or label not in t[j].topk(3).indices.tolist():
                 continue
-            shown = t[j].topk(8).indices.tolist()
+            shown = t[j].topk(shown_tokens).indices.tolist()
             example = {"context": tok.decode(ids[max(0, j - 24):j + 1]), "label": tok.decode([label]), "entropy": entropy[j].item(),
                        "tokens": [tok.decode([i]) for i in shown],
                        "is_the_label": [i == label for i in shown],
@@ -339,7 +393,7 @@ def measure(quick=False):
             for set_name, rows in sets.items():
                 if set_name != "held_out_conversations" and not last:
                     continue
-                c = compare(student, dense, rows)
+                c = compare(student, dense, rows, record["temperature"])
                 entry[set_name] = summary(c)
                 if last and set_name == "held_out_conversations":
                     finals[name] = c
@@ -347,6 +401,8 @@ def measure(quick=False):
                     record["held_out_distance_by_conversation"] = [round(v, 4) for v in c["kl"][1.0]]
             if last:
                 writers.append({"name": name, "replies": replies(student)})
+            # How hard each part of the loss pulls on this student, on the first training batch, at each temperature.
+            entry["gradients"] = gradients(student, dense)
             record["snapshots"].append(entry)
             print(name, step, {k: round(v, 4) for k, v in entry["held_out_conversations"].items()}, flush=True)
             del student
@@ -359,10 +415,22 @@ def measure(quick=False):
     first, second = "local_distill_small_mixed", "local_distill_small_mixed_again"
     by_name = {r["name"]: r for r in small_runs}
     if first in finals and second in finals:
-        both = [abs(a - b) for a, b in zip(by_name[first]["log"]["loss"], by_name[second]["log"]["loss"])]
+        apart = {key: [abs(a - b) for a, b in zip(by_name[first]["log"][key], by_name[second]["log"][key])] for key in ("loss", "label_loss", "teacher_loss")}
+        both = apart["loss"]
         pairs = [a - b for a, b in zip(finals[first]["student_loss"], finals[second]["student_loss"])]
         rerun = {"logged_lines_compared": len(both), "largest_difference_in_a_logged_loss": max(both),
+                 "largest_difference_in_a_logged_part": max(apart["label_loss"] + apart["teacher_loss"]),
+                 "logged_lines_equal_in_every_column": sum(all(apart[key][i] == 0 for key in apart) for i in range(len(both))),
                  "held_out_difference": mean(pairs), "held_out_difference_standard_error": stderr(pairs)}
+        kept_for_resuming = [REPO / "checkpoints" / f"{name}_{SMALL['hidden']}_resume.pth" for name in (first, second)]
+        if all(p.exists() for p in kept_for_resuming):
+            # How far apart the two runs end, in the 32-bit weights each trainer held at its last step.
+            a, b = read(kept_for_resuming[0]), read(kept_for_resuming[1])
+            total = weights(a)
+            rerun["share_of_weights_that_differ"] = sum(int((a[k] != b[k]).sum()) for k in a if k != "lm_head.weight") / total
+            rerun["mean_difference_of_a_weight"] = sum(float((a[k] - b[k]).abs().sum()) for k in a if k != "lm_head.weight") / total
+            rerun["mean_size_of_a_weight"] = sum(float(a[k].abs().sum()) for k in a if k != "lm_head.weight") / total
+            del a, b
         print("rerun", rerun, flush=True)
 
     # ---- the trainer's default run: the released dense model under the released MoE teacher ------
@@ -379,8 +447,8 @@ def measure(quick=False):
         stored = read(kept[-1][1])
         default_run["share_of_stored_values_unchanged"] = sum(int((stored[k] == v).sum()) for k, v in dense_state.items() if k != "lm_head.weight") / weights(dense_state)
         if resume.exists() and default_run["finished"]:
-            # The kept files are rounded to 16 bits, and this run's rate is low enough for most of a
-            # weight's travel to fall under that rounding. The resume file has the weights as the trainer had them.
+            # The kept files are rounded to 16 bits. The resume file has the weights as the trainer had them,
+            # so scoring it shows whether that rounding changes the result (the last kept file is scored above).
             exact = read(resume)
             student = build(exact)
             default_run["from_the_trainer_s_own_weights"] = {name: summary(compare(student, moe, rows), pair[name]) for name, rows in sets.items()}
@@ -394,7 +462,8 @@ def measure(quick=False):
 
     result = {
         "data": {**json.loads(SPLIT.read_text(encoding="utf-8")), "window": window, **{f"{name}_scored": len(rows) for name, rows in sets.items()},
-                 "held_out_left_out_for_a_question_the_training_file_asks": held_back_and_asked_in_training},
+                 "held_out_left_out_for_a_question_the_training_file_asks": held_back_and_asked_in_training,
+                 "held_out_left_out_for_no_graded_token_in_the_window": held_out_without_a_graded_token},
         "defaults": {"alpha": alpha0, "temperature": temperature0, "learning_rate": base_rate, "epochs": default("epochs", int), "batch_size": default("batch_size", int),
                      "window": window, "grad_clip": clip, "student": re.search(r"--from_student_weight', default='(\w+)'", trainer).group(1),
                      "teacher": re.search(r"--from_teacher_weight', default='(\w+)'", trainer).group(1),
@@ -404,6 +473,9 @@ def measure(quick=False):
         "released_pair": released,
         "precision": precision,
         "gradients": pull,
+        "gradients_on_a_second_batch": pull_again,
+        "gradients_on_both_batches_together": pull_together,
+        "soft_targets_of_the_dense_model": soft_targets,
         "example": example,
         "small_runs": small_runs,
         "rerun": rerun,
