@@ -3,6 +3,7 @@ import AgenticRl from './AgenticRl';
 import Lora from './Lora';
 import PolicyGradients from './PolicyGradients';
 import FineTuning from './FineTuning';
+import Distillation from './Distillation';
 import Attention from './Attention';
 import Data from './Data';
 import Decoding from './Decoding';
@@ -32,7 +33,7 @@ export const lessons: Lesson[] = [
   { slug: 'pretraining', title: 'Pretraining', group: 'Training', reads: 'trainer/train_pretrain.py', page: Pretraining },
   { slug: 'fine-tuning', title: 'Supervised fine-tuning', group: 'Training', reads: 'trainer/train_full_sft.py', page: FineTuning },
   { slug: 'lora', title: 'LoRA', group: 'Training', reads: 'model/model_lora.py', page: Lora },
-  { slug: 'distillation', title: 'Distillation', group: 'Training', reads: 'trainer/train_distillation.py' },
+  { slug: 'distillation', title: 'Distillation', group: 'Training', reads: 'trainer/train_distillation.py', page: Distillation },
   { slug: 'dpo', title: 'Preference tuning with DPO', group: 'Alignment and serving', reads: 'trainer/train_dpo.py' },
   { slug: 'policy-gradients', title: 'PPO and GRPO', group: 'Alignment and serving', reads: 'trainer/train_ppo.py', page: PolicyGradients },
   { slug: 'agentic-rl', title: 'Tool use with agentic RL', group: 'Alignment and serving', reads: 'trainer/train_agent.py', page: AgenticRl },

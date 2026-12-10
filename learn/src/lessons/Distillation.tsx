@@ -61,6 +61,8 @@ const n = (v: number) => v.toLocaleString('en');
 const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`;
 const f2 = (v: number) => v.toFixed(2);
 const f3 = (v: number) => v.toFixed(3);
+const f1 = (v: number) => v.toFixed(1);
+const listing = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
 const signed = (v: number, digits = 3) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(digits)}`;
 const sci = (v: number) => (v === 0 ? '0' : v.toExponential(1));
 const millions = (v: number) => `${(v / 1e6).toFixed(1)} million`;
@@ -244,9 +246,8 @@ export default function Distillation() {
             {(rows => {
               const at = (t: number) => rows.find(r => r.temperature === t)!;
               return <>Without the factor the gradient at temperature 4 is {f2(at(1).the_same_without_the_factor_of_temperature_squared / at(4).the_same_without_the_factor_of_temperature_squared)} times shorter than at temperature 1. With it, the two lengths are {f3(at(1).gradient_of_the_teacher_loss)} and {f3(at(4).gradient_of_the_teacher_loss)}.</>;
-            })(Object.values(data.gradients)[0].by_temperature)} A flatter target and a flatter student disagree by less at every token, and the
-            scores are divided by the temperature once more on the way back, which is where the two
-            factors of 1/T come from.
+            })(Object.values(data.gradients)[0].by_temperature)} A rule of 1/T² would have made it 16 times shorter. The experiment below
+            measures more temperatures, and then asks the paper where its rule holds.
           </p>
         </Predict>
       ) : <NeedsResult command={RUN} />}
@@ -282,6 +283,54 @@ export default function Distillation() {
                 </div>
               );
             })}
+            {(() => {
+              const [trained, fresh] = Object.values(d.gradients);
+              const bare = (g: Gradients, t: number) => g.by_temperature.find(r => r.temperature === t)?.the_same_without_the_factor_of_temperature_squared;
+              const shorter = (g: Gradients, t: number) => bare(g, 1)! / bare(g, t)!;
+              const others = trained.by_temperature.filter(r => r.temperature !== 1 && bare(trained, 1));
+              if (!others.length) return null;
+              const follows = others.every(r => Math.abs(shorter(trained, r.temperature) / r.temperature ** 2 - 1) < 0.25);
+              const first = trained.by_temperature.find(r => r.temperature === 1)!, last = trained.by_temperature.find(r => r.temperature === 4) ?? others[others.length - 1];
+              const divergence = trained.by_temperature.map(r => ({ t: r.temperature, v: r.teacher_loss / r.temperature ** 2 }));
+              const peak = divergence.reduce((a, b) => (b.v > a.v ? b : a));
+              if (follows) {
+                return <p>For the released pair the gradient without the factor is {listing(others.map(r => f2(shorter(trained, r.temperature))))} times shorter at temperatures {listing(others.map(r => String(r.temperature)))} than at 1, close to the {listing(others.map(r => String(r.temperature ** 2)))} that 1/T² gives. With the factor the teacher’s part of the gradient stays near one length, as the paper says.</p>;
+              }
+              return (
+                <>
+                  <p>
+                    The rule does not describe these gradients. For the released pair, the gradient
+                    without the factor is {listing(others.map(r => f2(shorter(trained, r.temperature))))} times
+                    shorter at temperatures {listing(others.map(r => String(r.temperature)))} than at 1,
+                    where 1/T² gives {listing(others.map(r => String(r.temperature ** 2)))}. So with the
+                    factor in place the teacher’s part does not stay level. It
+                    is {f2(first.gradient_of_the_teacher_loss / trained.gradient_of_the_label_loss)} times as long as the
+                    label loss’s gradient at temperature 1
+                    and {f2(last.gradient_of_the_teacher_loss / trained.gradient_of_the_label_loss)} times as long at
+                    temperature {last.temperature}.
+                    {fresh && bare(fresh, 1) && bare(fresh, last.temperature)
+                      ? <> The small student at its random start departs from the rule the other way at that temperature: without the factor its gradient is {f1(shorter(fresh, last.temperature))} times shorter than at 1.</>
+                      : null}
+                  </p>
+                  <p>
+                    The paper says where its rule comes from. The gradient on one score of the student is
+                    exactly <Tex>{String.raw`(q_i - p_i)/T`}</Tex>, the difference between the two softened
+                    probabilities of that token divided by the temperature. That is one factor of 1/T,
+                    at any temperature. The second factor is an approximation the paper makes “if the
+                    temperature is high compared with the magnitude of the logits”<Cite id="hinton2015" />,
+                    where a softened probability becomes a straight-line function of its score. The
+                    student’s scores on this batch reach {f1(d.precision.largest_student_score)} in size,
+                    and temperatures of 1 to 4 are not high beside that.
+                    {peak.t !== 1
+                      ? <> In this range softening can even bring more disagreement into view: the divergence before the factor, which is the teacher loss of the table divided by T², is {f3(divergence[0].v)} at temperature {divergence[0].t} and {f3(peak.v)} at {peak.t}.</>
+                      : null}
+                    {' '}For this trainer the consequence is practical. Between temperatures 1 and 4 the
+                    temperature is also a dial on how much of the gradient is the teacher’s, so changing
+                    it changes two things at once.
+                  </p>
+                </>
+              );
+            })()}
             <p>
               One more thing decides what these lengths mean. Lesson 7 found that the size of an
               Adam step does not follow the size of the gradient<Cite id="kingma2015" />. Doubling
@@ -349,8 +398,11 @@ export default function Distillation() {
               <p>
                 {sets.map(s => {
                   const r = d.released_pair[s]!, gap = { mean: r.teacher_minus_student, se: r.teacher_minus_student_standard_error };
-                  return <span key={s}>On the {s === 'medical_questions' ? 'medical questions' : 'held-back conversations'} the teacher’s loss is {!apart(gap) ? 'not distinguishable from the student’s' : gap.mean < 0 ? `lower than the student’s by ${f3(-gap.mean)}` : `higher than the student’s by ${f3(gap.mean)}`}. </span>;
+                  return <span key={s}>On the {s === 'medical_questions' ? 'medical questions' : 'held-back conversations'} the teacher’s loss is {!apart(gap) ? 'not distinguishable from the student’s' : gap.mean < 0 ? `lower than the student’s by ${f3(-gap.mean)}, ${pct(-gap.mean / r.student_loss, 1)} of the student’s loss` : `higher than the student’s by ${f3(gap.mean)}`}. </span>;
                 })}
+                {sets.every(s => d.released_pair[s]!.teacher_minus_student < 0 && apart({ mean: d.released_pair[s]!.teacher_minus_student, se: d.released_pair[s]!.teacher_minus_student_standard_error }))
+                  ? <>So this teacher is ahead of this student, and by little. As far as the labels go, that lead is what the default run has to pass on. The last two columns say how differently the two models spread their probability, which is what the teacher loss works on.</>
+                  : null}
               </p>
             </>
           );
@@ -447,16 +499,37 @@ export default function Distillation() {
                   by {signed(gapTeacher.mean)} ± {f3(gapTeacher.se)}. A negative number is a lower loss.
                 </p>
               )}
+              {gapMixed && gapTeacher && labels && mixed && teacher && apart(gapMixed) && gapMixed.mean < 0 && (
+                <p>
+                  So the answer to the question this lesson opened with is yes, on this machine, and
+                  by a small margin. Shown the teacher’s distribution beside the labels, the small
+                  student ends {f3(-gapMixed.mean)} lower on the labels. That
+                  is {Math.round(-gapMixed.mean / gapMixed.se)} standard errors{d.rerun ? <>, against a difference of {Math.abs(d.rerun.held_out_difference).toFixed(4)} ± {d.rerun.held_out_difference_standard_error.toFixed(4)} between the two runs of one command described below</> : null}.
+                  It is also {pct(-gapMixed.mean / (end(labels).student_loss - end(labels).teacher_loss))} of
+                  the distance from the labels-alone student to the teacher, whose loss is {f3(end(labels).teacher_loss)}.
+                  {apart(gapTeacher) && gapTeacher.mean < 0
+                    ? <> The student that never saw a label also ends lower on the labels than the one trained on nothing else, by {(-gapTeacher.mean / gapTeacher.se).toFixed(1)} standard errors on one seed, which is a sign more than a measurement.</>
+                    : !apart(gapTeacher)
+                      ? <> The student that never saw a label ends where the one trained on nothing else does, within the errors.</>
+                      : <> The student that never saw a label ends higher on the labels than the one trained on them.</>}
+                  {end(teacher).distance_from_the_teacher > end(mixed).distance_from_the_teacher
+                    ? <> It also ends farther from the teacher than the mixed student does ({f3(end(teacher).distance_from_the_teacher)} against {f3(end(mixed).distance_from_the_teacher)}), although the teacher’s distribution was its only target. The distance is measured at temperature 1 and the runs trained at {d.defaults.temperature}, so it is not the quantity either run minimised. The paper’s remark on why labels help a small student is under Going deeper.</>
+                    : null}
+                </p>
+              )}
               {d.rerun && second && (
                 <p>
-                  The trainer fixes its random seed, so the second run of the mixed loss started from
-                  the same weights and read the same conversations in the same order. Its logged
-                  losses differ from the first run’s by at
-                  most {sci(d.rerun.largest_difference_in_a_logged_loss)} over {n(d.rerun.logged_lines_compared)} lines,
-                  and its loss on the held-back conversations
-                  by {signed(d.rerun.held_out_difference, 4)} ± {d.rerun.held_out_difference_standard_error.toFixed(4)}.
-                  That is the noise of this GPU. What another random start would change was not
-                  measured.
+                  The trainer fixes its random seed, so the second run of the mixed loss was the same
+                  command from the same starting weights. It is not a copy of the first. Its logged
+                  losses follow the first run’s line by line and differ from them by up
+                  to {sci(d.rerun.largest_difference_in_a_logged_loss)} over {n(d.rerun.logged_lines_compared)} lines
+                  {(w => (w.length === 2 && w[0].replies.some((r, i) => r.text !== w[1].replies[i].text) ? ', and the two students write different completions in the last section' : ''))(d.writers.filter(w => w.name === mixed?.name || w.name === second.name))}.
+                  Lesson 12 meets trainers whose second run repeats the first to the last bit. This
+                  one does not, and what on this machine makes the difference was not traced. On the
+                  held-back conversations the two runs differ
+                  by {signed(d.rerun.held_out_difference, 4)} ± {d.rerun.held_out_difference_standard_error.toFixed(4)},
+                  which is the floor under every comparison in this table that comes from running a
+                  command again. What another random start would change was not measured.
                 </p>
               )}
               {temperatures.length > 1 && labels && (
@@ -467,6 +540,36 @@ export default function Distillation() {
                   }).join('; ')}.
                 </p>
               )}
+              {temperatures.length > 2 && labels && (() => {
+                const gaps = temperatures.map(r => paired(r.held_out_loss_by_conversation, labels.held_out_loss_by_conversation));
+                const rising = gaps.every((g, i) => i === 0 || g.mean > gaps[i - 1].mean + 2 * Math.hypot(g.se, gaps[i - 1].se));
+                const top = gaps[gaps.length - 1], hot = temperatures[temperatures.length - 1], cool = temperatures[0];
+                if (!rising) return null;
+                const start = Object.values(d.gradients)[1];
+                const cosine = (t: number) => start?.by_temperature.find(r => r.temperature === t)?.cosine_with_the_gradient_of_the_label_loss;
+                const outside = (t: number) => d.example && Object.entries(d.example.share_outside_the_shown_tokens).find(([k]) => Number(k) === t)?.[1];
+                return (
+                  <p>
+                    Of the {temperatures.length === 3 ? 'three' : temperatures.length} temperatures the lowest did best{apart(top) && top.mean > 0 ? <>, and at {hot.temperature} the student ended worse than with no teacher at all</> : null}.
+                    That runs against the case for raising the temperature made at the top of this
+                    lesson, and three things qualify it. The mix was held at half each in name only: by
+                    the gradients measured above, the temperature also changes how much of the gradient
+                    is the teacher’s and where it points
+                    {cosine(cool.temperature) !== undefined && cosine(hot.temperature) !== undefined
+                      ? <> (for a small student at its random start, the cosine with the labels’ gradient is {f2(cosine(cool.temperature)!)} at temperature {cool.temperature} and {f2(cosine(hot.temperature)!)} at {hot.temperature})</>
+                      : null}.
+                    The paper expects a small student to be the hard case: “when the distilled model is
+                    much too small to capture all of the knowledege in the cumbersome model, intermediate
+                    temperatures work best which strongly suggests that ignoring the large negative
+                    logits can be helpful” (the spelling is the paper’s)<Cite id="hinton2015" />.
+                    {outside(cool.temperature) !== undefined && outside(hot.temperature) !== undefined && d.example
+                      ? <> At the position of the first figure, the teacher at temperature {hot.temperature} puts {pct(outside(hot.temperature)!)} of its probability outside its {d.example.tokens.length} most probable tokens, against {pct(outside(cool.temperature)!)} at temperature {cool.temperature}. Most of such a target is the teacher’s ranking of thousands of unlikely tokens.</>
+                      : null}
+                    {' '}And the distance column is measured at temperature 1, so it favours the student
+                    trained at 1 by construction. The loss on the labels does not.
+                  </p>
+                );
+              })()}
             </>
           );
         }}
@@ -476,7 +579,9 @@ export default function Distillation() {
       <p>
         Back to the pair the trainer ships with: the dense chat model as student, the MoE chat model
         as teacher, at the default rate, mix and temperature. The run here is one epoch over the
-        same training conversations. Its rate is lower than that of lesson 8’s fine-tuning, where
+        same training conversations
+        {data ? <>, {n(data.data.steps)} steps. Left to its defaults the trainer makes {data.defaults.epochs} epochs over the whole file of {n(data.data.conversations_in_the_file)} conversations, {n(data.defaults.epochs * Math.ceil(data.data.conversations_in_the_file / data.defaults.batch_size))} steps, so this run is {pct(data.data.steps / (data.defaults.epochs * Math.ceil(data.data.conversations_in_the_file / data.defaults.batch_size)), 1)} of that in length, with the learning rate decaying over the short run</> : null}.
+        Its rate is lower than that of lesson 8’s fine-tuning, where
         one step was already too small to show in a 16-bit file for part of the weights. So the
         measurement is made on the 32-bit weights the trainer keeps for resuming, and the 16-bit
         file is looked at separately.
@@ -517,6 +622,34 @@ export default function Distillation() {
                   the stored values are exactly what they were before the run.
                 </p>
               )}
+              {(() => {
+                const rows = sets.map(s => ({ s, after: exact[s]!, before: d.released_pair[s]! })).filter(r => r.after.student_loss_change !== undefined && r.after.distance_from_the_teacher_change !== undefined);
+                if (rows.length !== sets.length) return null;
+                const name = (s: SetName) => (s === 'medical_questions' ? 'the medical questions' : 'the held-back conversations');
+                const loss = (r: typeof rows[number]) => ({ mean: r.after.student_loss_change!, se: r.after.student_loss_change_standard_error ?? 0 });
+                const closer = rows.every(r => r.after.distance_from_the_teacher_change! < 0 && apart({ mean: r.after.distance_from_the_teacher_change!, se: r.after.distance_from_the_teacher_change_standard_error ?? 0 }));
+                const gained = rows.filter(r => apart(loss(r)) && loss(r).mean < 0);
+                const path = rows.map(r => ({ r, losses: run.snapshots.map(p => p[r.s]?.student_loss).filter((v): v is number => v !== undefined) }));
+                const dipped = run.snapshots.length > 2 && path.every(p => p.losses.length === run.snapshots.length && p.losses[0] > p.r.before.student_loss && p.losses[p.losses.length - 1] < p.losses[0]);
+                return (
+                  <p>
+                    {closer
+                      ? <>The student moved towards its teacher: the distance between them fell by {listing(rows.map(r => `${pct(-r.after.distance_from_the_teacher_change! / r.before.distance_from_the_teacher)} on ${name(r.s)}`))}.</>
+                      : <>The distance between student and teacher did not fall on every text.</>}
+                    {gained.length === 0
+                      ? <> Its loss on the labels did not fall.{rows.map(r => (
+                        <span key={r.s}> On {name(r.s)} the change is {signed(loss(r).mean)} ± {f3(loss(r).se)}, where the teacher’s lead was {f3(-r.before.teacher_minus_student)}.{apart(loss(r)) && loss(r).mean > 0 && r.s === 'held_out_conversations' ? ' The student may have trained on these conversations before this run, so the rise may be its memory of them fading, as the loss on pretraining text rose in lesson 8, and is no evidence of a cost of the teacher.' : ''}</span>
+                      ))}</>
+                      : <> Its loss on the labels fell on {listing(gained.map(r => `${name(r.s)} (${signed(loss(r).mean)} ± ${f3(loss(r).se)})`))}.</>}
+                    {dipped
+                      ? <> The saved snapshots show the path. At step {n(run.snapshots[0].step)} the loss on the labels stood {listing(path.map(p => `${f3(p.losses[0] - p.r.before.student_loss)} above its start on ${name(p.r.s)}`))}, and it came down from there over the rest of the run.</>
+                      : null}
+                    {closer && gained.length === 0
+                      ? <> So these {n(d.data.steps)} steps brought the student’s distribution closer to the teacher’s and handed over none of the teacher’s lead on the labels. What the whole default run would do was not measured.</>
+                      : null}
+                  </p>
+                );
+              })()}
             </>
           );
         }}
@@ -588,11 +721,13 @@ export default function Distillation() {
       </Check>
       <Check question="Why is the teacher loss multiplied by the temperature squared?">
         <p>
-          Because its gradient shrinks by that factor as the temperature rises: once because softer
-          distributions differ by less, and once because the scores are divided by the temperature
-          before the softmax. Without the factor, raising the temperature would also quietly lower
-          the teacher’s share of the mixed loss. With it, the temperature and the mix can be chosen
-          separately.
+          Because, by the paper’s argument, its gradient shrinks by that factor as the temperature
+          rises: once because the scores are divided by the temperature before the softmax, which
+          holds exactly, and once because softened distributions differ by less, which holds when
+          the temperature is high compared with the scores. The factor is meant to let the
+          temperature and the mix be chosen separately. On the batch measured in this lesson the
+          second part does not hold between temperatures 1 and 4, and there the factor makes the
+          teacher’s part of the gradient grow with the temperature.
         </p>
       </Check>
       <Check question="With alpha set to 1 the teacher is ignored. Is that run then the same as lesson 8’s fine-tuning?">
