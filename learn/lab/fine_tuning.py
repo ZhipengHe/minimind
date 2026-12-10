@@ -67,7 +67,11 @@ def schedule(step, total, lr):
     return lr * (0.1 + 0.45 * (1 + math.cos(math.pi * step / total)))
 
 
-def main():
+def main(quick=False):
+    """With quick, a small part of everything is measured and written beside the data, to test the script."""
+    global LATE_BATCHES, PRETRAIN_TEXTS, OUT
+    if quick:
+        LATE_BATCHES, PRETRAIN_TEXTS, OUT = 2, 32, REPO / "out" / "data" / "fine_tuning_quick.json"
     torch.set_num_threads(4)
     tok = AutoTokenizer.from_pretrained(str(REPO / "model"))
     batch_size, accumulation = default(TRAINER, "batch_size", int), default(TRAINER, "accumulation_steps", int)
@@ -81,6 +85,14 @@ def main():
     record = json.loads((RUN / "run.json").read_text(encoding="utf-8")) if (RUN / "run.json").exists() else {}
     finished = record.get("exit_code") == 0
     kept = sorted(int(p.stem.split("_")[1]) for p in RUN.glob("step_*.pth"))  # read from disk: the run may still be going
+    if quick:
+        kept = [kept[0], kept[-1]]
+    # Pretraining cut every text to its window and closed it with an end marker, so a long text has
+    # its end marker at the window's last index, and no pretraining token ever stood past that index.
+    # Fine-tuning reads a longer window. Losses are therefore also given apart for positions before
+    # that index, which pretraining covered with ordinary text, and from it on.
+    pre_window = default(PRETRAINER, "max_seq_len", int)
+    edge = pre_window - 1
     # A run that was stopped and continued from a save logs the steps between the save and the stop
     # twice. The later line is the pass that the final weights come from, so it is the one kept.
     by_step, logged_twice = {}, []
@@ -172,34 +184,101 @@ def main():
         return out
 
     def by_kind(losses, kinds):
-        """Mean loss per kind over all tokens of that kind, and the graded loss averaged two ways."""
+        """Mean loss per kind over all tokens of that kind, and the graded loss averaged two ways.
+
+        Everything is also given for the positions before the edge of the pretraining window and
+        for the positions from it on (side 0 and side 1 below).
+        """
         sums, counts, per_conversation, reply = [0.0] * len(KINDS), [0] * len(KINDS), [], []
+        side_sums, side_counts = [[0.0] * len(KINDS) for _ in range(2)], [[0] * len(KINDS) for _ in range(2)]
+        inside = []  # per conversation, the graded loss before the edge (None where nothing is graded there)
         for row, kind in zip(losses, kinds):
             graded = [v for v, k in zip(row, kind) if k in GRADED]
             if graded:
                 per_conversation.append(mean(graded))
+                early = [v for v, k in zip(row[:edge], kind[:edge]) if k in GRADED]
+                inside.append(mean(early) if early else None)
             text = [v for v, k in zip(row, kind) if k == 0]
             reply.append(mean(text) if text else None)
-            for v, k in zip(row, kind):
+            for j, (v, k) in enumerate(zip(row, kind)):
                 if k >= 0:
                     sums[k] += v
                     counts[k] += 1
-        return {"loss": {name: (sums[k] / counts[k] if counts[k] else None) for k, name in enumerate(KINDS)},
-                "count": {name: counts[k] for k, name in enumerate(KINDS)},
+                    side_sums[j >= edge][k] += v
+                    side_counts[j >= edge][k] += 1
+        named = lambda values: {name: values[k] for k, name in enumerate(KINDS)}  # noqa: E731
+        sides = [{"loss": named([s / c if c else None for s, c in zip(side_sums[side], side_counts[side])]), "count": named(side_counts[side]),
+                  "per_token": sum(side_sums[side][k] for k in GRADED) / max(sum(side_counts[side][k] for k in GRADED), 1)} for side in range(2)]
+        return {"loss": named([sums[k] / counts[k] if counts[k] else None for k in range(len(KINDS))]),
+                "count": named(counts),
                 "per_conversation": per_conversation,                      # one number per conversation, then averaged
                 "per_token": sum(sums[k] for k in GRADED) / sum(counts[k] for k in GRADED),  # as the trainer averages a batch
-                "reply_per_conversation": reply}
+                "reply_per_conversation": reply,
+                "before_the_edge": sides[0], "from_the_edge_on": sides[1], "per_conversation_before_the_edge": inside}
+
+    TOOL_RESPONSE = tok("<tool_response>", add_special_tokens=False).input_ids[0]
+    PARTS = ["what the user asked", "tool declarations in a system turn", "tool results", "opening thinking tag", "closing thinking tag", "line breaks after a thinking tag"]
+
+    def parts_of(ids, kinds):
+        """A finer split of two kinds: whose text an ungraded turn holds, and which token of a thinking tag a position is."""
+        out, role, tool_result = [None] * len(ids), "", False
+        for j in range(len(ids)):  # from the first position: the first turn's start marker stands there
+            if ids[j] == START:
+                # The role name runs from the start marker to the line break. A tool's result is written as a user turn that opens with a tag.
+                end = next((e for e in range(j + 1, min(j + 8, len(ids))) if ids[e] == NEWLINE), j + 1)
+                role = tok.decode(ids[j + 1:end]).strip()
+                tool_result = end + 1 < len(ids) and ids[end + 1] == TOOL_RESPONSE
+            if kinds[j] == 6:
+                out[j] = 2 if tool_result else 1 if role == "system" else 0
+            elif kinds[j] == 4:
+                out[j] = 3 if ids[j] == OPEN_THINK else 4 if ids[j] == CLOSE_THINK else 5
+        return out
+
+    def by_part(losses, parts):
+        sums, counts = [0.0] * len(PARTS), [0] * len(PARTS)
+        for row, part in zip(losses, parts):
+            for v, p in zip(row, part):
+                if p is not None:
+                    sums[p] += v
+                    counts[p] += 1
+        return {"loss": {name: (sums[p] / counts[p] if counts[p] else None) for p, name in enumerate(PARTS)},
+                "count": {name: counts[p] for p, name in enumerate(PARTS)}}
+
+    AROUND_THE_EDGE = range(edge - 4, edge + 7)
+
+    def reply_text_by_position(losses, kinds):
+        """The loss of reply text at each position around the edge of the pretraining window."""
+        out = []
+        for j in AROUND_THE_EDGE:
+            here = [row[j] for row, kind in zip(losses, kinds) if kind[j] == 0]
+            out.append({"position": j, "loss": mean(here) if here else None, "tokens": len(here)})
+        return out
 
     late = [i for s in range(LATE_FROM + 1, LATE_FROM + 1 + LATE_BATCHES) for i in batch_ids(s)]
     late_rows = [render(i) for i in late]
     late_kinds = [kinds_of(*row) for row in late_rows]
-    kinds_count = by_kind([[0.0] * max_len for _ in late_rows], late_kinds)["count"]
+    late_parts = [parts_of(row[0], kind) for row, kind in zip(late_rows, late_kinds)]
+    counted = by_kind([[0.0] * max_len for _ in late_rows], late_kinds)
+    kinds_count = counted["count"]
+    lengths = [sum(i != tok.pad_token_id for i in row[0]) for row in late_rows]
+    position = {"edge": edge, "pretraining_window": pre_window,
+                "share_of_conversations_longer_than_the_pretraining_window": mean([n > pre_window for n in lengths]),
+                "graded_tokens_before_the_edge": sum(counted["before_the_edge"]["count"][KINDS[k]] for k in GRADED),
+                "graded_tokens_from_the_edge_on": sum(counted["from_the_edge_on"]["count"][KINDS[k]] for k in GRADED),
+                "tokens_by_kind_before_the_edge": counted["before_the_edge"]["count"], "tokens_by_kind_from_the_edge_on": counted["from_the_edge_on"]["count"],
+                "tokens_by_part": by_part([[0.0] * max_len for _ in late_rows], late_parts)["count"]}
+    print("position", {k: v for k, v in position.items() if not isinstance(v, dict)}, position["tokens_by_part"], flush=True)
     with_empty_think = [i for i in late if EMPTY_THINK in ds.create_chat_prompt([dict(m) for m in ds.samples[i]["conversations"]])]
     kept_rows = [render(i, remove_empty_think=False) for i in with_empty_think]
     kept_kinds = [kinds_of(*row) for row in kept_rows]
     removed_rows = [render(i) for i in with_empty_think]
     removed_kinds = [kinds_of(*row) for row in removed_rows]
-    print("late conversations", len(late), "with an empty thinking block", len(with_empty_think), flush=True)
+    # A conversation cut at the window loses the end of its reply, and loses more of it when the block is kept.
+    # The two forms hold the same reply tokens only where neither is cut.
+    whole_in_both = [a[0][-1] == tok.pad_token_id and b[0][-1] == tok.pad_token_id for a, b in zip(kept_rows, removed_rows)]
+    print("late conversations", len(late), "with an empty thinking block", len(with_empty_think), "of which whole in both forms", sum(whole_in_both), flush=True)
+    kept_rows, kept_kinds, removed_rows, removed_kinds = (
+        [v for v, whole in zip(rows, whole_in_both) if whole] for rows in (kept_rows, kept_kinds, removed_rows, removed_kinds))
 
     # ---- the same reply, read after the question in two forms --------------------------------
     # A pretraining text is questions and answers written one after the other with nothing
@@ -224,14 +303,39 @@ def main():
         reply_places.append((places, list(range(1 + len(question), len(plain)))))
     print("conversations of one question and one answer", len(plain_rows), flush=True)
 
+    ENOUGH = 20  # reply tokens a conversation must have on one side of the edge to be counted there
+
     def reply_in_two_forms(model):
-        through, as_text = [], []
+        """The same reply tokens in both forms, also apart by where a token stands.
+
+        The template form puts a reply token later than the plain form does, by the tokens of its
+        markers, so the places at which the starting model expects a text to end fall on different
+        reply tokens in the two forms. Three cases are kept apart: a token before the edge in both
+        forms, a token past those places in both forms, and the rest, which stand at those places
+        in one form or between the two.
+        """
+        zone_of = lambda p: "before_the_edge" if max(p) < edge else "past_the_costly_places" if min(p) >= past_the_costly_places else "around_the_costly_places"  # noqa: E731
+        sides = {"all": ([], []), "before_the_edge": ([], []), "past_the_costly_places": ([], [])}
+        shares = {zone: [] for zone in ("before_the_edge", "around_the_costly_places", "past_the_costly_places")}
         for (in_template, in_plain), a, b in zip(reply_places, token_losses(model, template_rows), token_losses(model, plain_rows)):
-            through.append(mean([a[j] for j in in_template]))
-            as_text.append(mean([b[j] for j in in_plain]))
-        gap = [a - b for a, b in zip(through, as_text)]
-        return {"through_the_template": mean(through), "after_the_question_as_plain_text": mean(as_text),
-                "difference_per_conversation": mean(gap), "difference_standard_error": stderr(gap), "conversations": len(gap)}
+            pairs = list(zip(in_template, in_plain))
+            chosen = {"all": pairs, **{zone: [p for p in pairs if zone_of(p) == zone] for zone in shares}}
+            for side, (through, as_text) in sides.items():
+                if side == "all" or len(chosen[side]) >= ENOUGH:
+                    through.append(mean([a[j] for j, _ in chosen[side]]))
+                    as_text.append(mean([b[j] for _, j in chosen[side]]))
+            # What the tokens of each case add to this conversation's difference: the three sum to it.
+            for zone in shares:
+                shares[zone].append(sum(a[j] - b[k] for j, k in chosen[zone]) / len(pairs))
+
+        def summary(through, as_text):
+            gap = [a - b for a, b in zip(through, as_text)]
+            return {"through_the_template": mean(through), "after_the_question_as_plain_text": mean(as_text),
+                    "difference_per_conversation": mean(gap), "difference_standard_error": stderr(gap), "conversations": len(gap)}
+
+        return {**summary(*sides["all"]), "before_the_edge": summary(*sides["before_the_edge"]), "past_the_costly_places": summary(*sides["past_the_costly_places"]),
+                "parts_of_the_difference": {zone: {"mean": mean(values), "standard_error": stderr(values)} for zone, values in shares.items()},
+                "share_of_reply_tokens_from_the_edge_on_as_plain_text": mean([mean([j >= edge for j in in_plain]) for _, in_plain in reply_places])}
 
     # ---- pretraining texts, in the order of this machine's pretraining run -----------------
     pre = PretrainDataset(str(REPO / "dataset" / "pretrain_t2t_mini.jsonl"), tok, max_length=default(PRETRAINER, "max_seq_len", int))
@@ -250,11 +354,15 @@ def main():
             pre_rows[group].append((x.tolist(), y.tolist()))
 
     def pretraining_loss(model, group):
-        out = []
+        """Per text: its loss, its loss with the closing end marker left out, and the loss of that end marker where the text was cut at the window."""
+        out, without_end, end_of_cut = [], [], []
         for row, losses in zip(pre_rows[group], token_losses(model, pre_rows[group])):
             real = [v for v, label in zip(losses[1:], row[1][1:]) if label != -100]
             out.append(mean(real))
-        return out
+            without_end.append(mean(real[:-1]))
+            if row[0][-1] != tok.pad_token_id:  # the text fills the window: its end marker stands at the edge
+                end_of_cut.append(real[-1])
+        return out, without_end, end_of_cut
 
     # ---- is a held-back conversation really new? --------------------------------------------
     # The pretraining file is plain text built from questions and answers. Search it for the
@@ -266,20 +374,42 @@ def main():
 
     g = torch.Generator().manual_seed(0)
     sample = [late[j] for j in torch.randperm(len(late), generator=g)[:OVERLAP_SAMPLE].tolist()]
-    questions = []
+    questions, answers, question_lengths = [], [], []
     for i in sample:
         user = next((m["content"] for m in ds.samples[i]["conversations"] if m["role"] == "user"), "")
+        reply = next((m["content"] for m in ds.samples[i]["conversations"] if m["role"] == "assistant"), "")
         if len(user) >= 12:
             questions.append(as_in_the_file(user[:OVERLAP_CHARACTERS]))
+            answers.append(as_in_the_file(reply[:30]))
+            question_lengths.append(len(user))
     controls = []
     for i in torch.randperm(len(pre), generator=g)[:OVERLAP_CONTROL].tolist():
         text = str(pre.samples[i]["text"])
         start = max(0, len(text) // 2 - OVERLAP_CHARACTERS // 2)
         controls.append(as_in_the_file(text[start:start + OVERLAP_CHARACTERS]))
     whole_file = (REPO / "dataset" / "pretrain_t2t_mini.jsonl").read_bytes()
+    # A question found in the file says little if it is a stock instruction. So for each one found:
+    # is it short, and does the pretraining text go on with the answer the conversation gives?
+    SHORT, NEARBY = 25, 400
+    found_at = [whole_file.find(q) for q in questions]
+
+    def followed_by_its_answer(question, answer, at):
+        """Does any of the first few thousand places where the question stands go on with the conversation's answer?"""
+        for _ in range(5000):
+            if at < 0:
+                return False
+            if whole_file.find(answer, at, at + len(question) + NEARBY) >= 0:
+                return True
+            at = whole_file.find(question, at + 1)
+        return False
+
+    with_the_answer = sum(at >= 0 and len(a) > 8 and followed_by_its_answer(q, a, at) for at, q, a in zip(found_at, questions, answers))
     overlap = {
         "conversations_searched": len(questions), "characters_compared": OVERLAP_CHARACTERS,
-        "question_found_in_the_pretraining_file": sum(whole_file.find(q) >= 0 for q in questions),
+        "question_found_in_the_pretraining_file": sum(at >= 0 for at in found_at),
+        "found_questions_under_this_many_characters": SHORT,
+        "found_questions_that_are_that_short": sum(at >= 0 and n < SHORT for at, n in zip(found_at, question_lengths)),
+        "found_questions_followed_by_the_same_answer": with_the_answer,
         "control_pieces_of_the_pretraining_file": len(controls),
         "control_pieces_found": sum(whole_file.find(c) >= 0 for c in controls),
     }
@@ -327,14 +457,22 @@ def main():
                 continue
             after = state[name].float()
             delta = after - before
-            g = groups.setdefault(group_of(name), [0.0, 0.0])
+            g = groups.setdefault(group_of(name), [0.0, 0.0, 0.0, 0.0, 0])
             g[0] += float(delta.pow(2).sum())
             g[1] += float(before.pow(2).sum())
+            g[2] += float(delta.abs().sum())
+            g[3] += float(before.abs().sum())
+            g[4] += delta.numel()
             total_abs += float(delta.abs().sum())
             total_n += delta.numel()
             unchanged += int((delta == 0).sum())
-        return {"relative_change": {k: math.sqrt(a / b) for k, (a, b) in groups.items()},
+        return {"relative_change": {k: math.sqrt(g[0] / g[1]) for k, g in groups.items()},
+                "mean_move_by_group": {k: g[2] / g[4] for k, g in groups.items()}, "mean_size_by_group": {k: g[3] / g[4] for k, g in groups.items()},
                 "mean_move_per_weight": total_abs / total_n, "share_of_stored_values_unchanged": unchanged / total_n}
+
+    def flat(state):
+        """All the weights as one vector, the output layer left out because it is the embedding table."""
+        return torch.cat([state[name].float().flatten() for name in start_state if not name.startswith("lm_head")])
 
     # The saved files hold 16-bit floats. Within each power of two their neighbouring values are a
     # fixed distance apart, and a weight that training moved by less than half that distance is
@@ -359,15 +497,17 @@ def main():
         "fine_tuning": {"steps": steps, "updates": len(update_steps), "sum_of_learning_rates": sum(schedule(s, steps, base_lr) for s in update_steps)},
     }
 
-    def order_check(model, step):
+    def order_check(model, step, after=None):
         """Do the rebuilt batches follow the trainer's log?
 
-        The trainer renders each conversation with random choices, so no logged loss can be
-        recomputed exactly. But if the rebuilt order is right, one snapshot's loss on the batches of
-        the following logged steps rises and falls with the log, and its loss on the batches one
-        step later does not.
+        The weights of a logged step were not saved, and the rendering here is fixed where the
+        trainer's has random choices, so no logged loss is recomputed exactly. But if the rebuilt
+        order is right, one snapshot's loss on the batches of later logged steps rises and falls
+        with the log, and its loss on the batches one step later does not. The steps compared
+        follow the snapshot, or follow `after` when that is given.
         """
-        logged = [(s, v) for s, v, _ in log if step < s <= step + 100 * ORDER_CHECK_LINES]
+        after = step if after is None else after
+        logged = [(s, v) for s, v, _ in log if after < s <= after + 100 * ORDER_CHECK_LINES]
         if len(logged) < ORDER_CHECK_LINES:
             return None
 
@@ -387,26 +527,58 @@ def main():
                 "correlation_with_the_log": correlation(values, on_batches(0)),
                 "correlation_one_batch_later": correlation(values, on_batches(1))}
 
-    checked = [s for s in kept if s + 100 * ORDER_CHECK_LINES <= log[-1][0]]
-    snapshots, at_the_start, order_checked, previous = [], {}, None, None
+    checked = [] if quick else [s for s in kept if s + 100 * ORDER_CHECK_LINES <= log[-1][0]]
+    restarts = [r["continued_from_the_save_at_step"] for r in record.get("interruptions", [])]
+    snapshots, at_the_start, order_checked, order_checked_late, previous, previous_inside, previous_change = [], {}, None, None, None, None, None
+    start_vector = flat(start_state)
+    previous_vector, previous_stretch = start_vector, None
     for step in [0] + kept:
         path = start_path if step == 0 else RUN / f"step_{step}.pth"
         model = load(path)
-        scored = by_kind(token_losses(model, late_rows), late_kinds)
-        per_conversation = scored["per_conversation"]
-        step_change = [a - b for a, b in zip(per_conversation, previous)] if previous else None  # the same conversations: paired
-        previous = per_conversation
-        pre_losses = {group: pretraining_loss(model, group) for group in pre_groups}
+        late_losses = token_losses(model, late_rows)
+        by_position = reply_text_by_position(late_losses, late_kinds)
         if step == 0:
-            at_the_start = pre_losses
+            # Where the starting model expects a text to end: the places at which reply text costs it more than an even guess over the vocabulary.
+            costly = [p["position"] for p in by_position if p["loss"] is not None and p["loss"] > math.log(len(tok))]
+            past_the_costly_places = max(costly) + 1 if costly else edge
+            position["costly_places"] = costly
+        scored = by_kind(late_losses, late_kinds)
+        per_conversation, inside = scored["per_conversation"], scored["per_conversation_before_the_edge"]
+        step_change = [a - b for a, b in zip(per_conversation, previous)] if previous else None  # the same conversations: paired
+        inside_change = [a - b for a, b in zip(inside, previous_inside) if a is not None and b is not None] if previous_inside else None
+        # Two successive changes on the same conversations can be compared more closely than their two errors suggest.
+        change_of_the_change = [a - b for a, b in zip(step_change, previous_change)] if step_change and previous_change else None
+        previous, previous_inside, previous_change = per_conversation, inside, step_change
+        inside_now = [v for v in inside if v is not None]
+        pre_all = {group: pretraining_loss(model, group) for group in pre_groups}
+        pre_losses = {group: pre_all[group][0] for group in pre_groups}
+        if step == 0:
+            at_the_start, at_the_start_without_end = pre_losses, pre_all["middle"][1]
         change = {group: [a - b for a, b in zip(pre_losses[group], at_the_start[group])] for group in pre_groups}  # the same texts: paired
+        change_without_end = [a - b for a, b in zip(pre_all["middle"][1], at_the_start_without_end)]
         kept_reply = by_kind(token_losses(model, kept_rows), kept_kinds)
         removed_reply = by_kind(token_losses(model, removed_rows), removed_kinds)
         gap = [a - b for a, b in zip(kept_reply["reply_per_conversation"], removed_reply["reply_per_conversation"]) if a is not None and b is not None]
         if checked and step == checked[-1]:
             order_checked = order_check(model, step)
             print("order check", order_checked, flush=True)
+            # The held-back conversations come after both restarts of the run, so the order is tested there as well.
+            order_checked_late = order_check(model, step, after=max([LATE_FROM] + restarts))
+            print("order check after the restarts", order_checked_late, flush=True)
         entry = {
+            "graded_loss_before_the_edge": mean(inside_now), "graded_loss_before_the_edge_standard_error": stderr(inside_now),
+            "graded_change_before_the_edge_from_the_snapshot_before": mean(inside_change) if inside_change else None,
+            "graded_change_before_the_edge_standard_error": stderr(inside_change) if inside_change else None,
+            "graded_change_minus_the_change_before": mean(change_of_the_change) if change_of_the_change else None,
+            "graded_change_minus_the_change_before_standard_error": stderr(change_of_the_change) if change_of_the_change else None,
+            "graded_loss_per_token_before_the_edge": scored["before_the_edge"]["per_token"],
+            "graded_loss_per_token_from_the_edge_on": scored["from_the_edge_on"]["per_token"],
+            "loss_by_kind_before_the_edge": scored["before_the_edge"]["loss"], "loss_by_kind_from_the_edge_on": scored["from_the_edge_on"]["loss"],
+            "loss_by_part": by_part(late_losses, late_parts)["loss"],
+            "reply_text_by_position": by_position,
+            "pretraining_text_change_without_end_markers": mean(change_without_end),
+            "pretraining_text_change_without_end_markers_standard_error": stderr(change_without_end),
+            "end_marker_of_cut_pretraining_texts": {"texts": len(pre_all["middle"][2]), "loss": mean(pre_all["middle"][2]) if pre_all["middle"][2] else None},
             "step": step, "learning_rate": schedule(step, steps, base_lr),
             "has_seen_the_late_conversations": step > LATE_FROM,
             "graded_loss": mean(per_conversation), "graded_loss_standard_error": stderr(per_conversation),
@@ -422,6 +594,7 @@ def main():
             "empty_thinking_block": {
                 "kept": kept_reply["loss"]["reply text"], "removed": removed_reply["loss"]["reply text"],
                 "difference_per_conversation": mean(gap), "difference_standard_error": stderr(gap), "conversations": len(gap),
+                "conversations_with_the_block": len(with_empty_think),
             },
             "replies": replies(model),
             "sum_of_learning_rates": sum(schedule(s, steps, base_lr) for s in update_steps if s <= step),
@@ -429,6 +602,15 @@ def main():
         if step:
             state = torch.load(path, map_location="cpu", weights_only=True)
             entry["movement"] = movement(state)
+            # The move between two kept files, as a vector over all weights. If updates were unrelated,
+            # one stretch would be unrelated to the next: a cosine near 0.
+            vector = flat(state)
+            stretch = (vector - previous_vector).double()
+            entry["movement"]["length_of_this_stretch"] = float(stretch.norm())
+            entry["movement"]["length_of_the_whole_move"] = float((vector - start_vector).double().norm())
+            entry["movement"]["cosine_with_the_stretch_before"] = (
+                float(torch.dot(stretch, previous_stretch) / (stretch.norm() * previous_stretch.norm())) if previous_stretch is not None else None)
+            previous_vector, previous_stretch = vector, stretch
             del state
         snapshots.append(entry)
         print("snapshot", step, round(entry["graded_loss"], 3), round(entry["graded_loss_per_token"], 3),
@@ -441,16 +623,17 @@ def main():
     released_model = load(REPO / "out" / "full_sft_768.pth")
     scored = by_kind(token_losses(released_model, late_rows), late_kinds)
     released = {"graded_loss": mean(scored["per_conversation"]), "graded_loss_standard_error": stderr(scored["per_conversation"]),
-                "loss_by_kind": scored["loss"], "pretraining_text_loss": mean(pretraining_loss(released_model, "middle")),
+                "loss_by_kind": scored["loss"], "pretraining_text_loss": mean(pretraining_loss(released_model, "middle")[0]),
                 "reply_in_two_forms": reply_in_two_forms(released_model),
                 "replies": replies(released_model)}
     del released_model
 
     # ---- what the data looks like ------------------------------------------------------------
     g = torch.Generator().manual_seed(1)
-    looked = torch.randperm(len(ds), generator=g)[:4000].tolist()
+    looked = torch.randperm(len(ds), generator=g)[:200 if quick else 4000].tolist()
     shape = {"conversations": len(looked), "empty_thinking_block": 0, "written_reasoning": 0, "system_turn": 0, "tools": 0, "more_than_one_exchange": 0,
-             "mean_tokens": 0, "cut_at_the_window": 0}
+             "mean_tokens": 0, "cut_at_the_window": 0, "written_reasoning_in_some_turn": 0, "a_second_question_from_the_user": 0,
+             "one_question_answered_through_a_tool_call": 0, "longer_than_the_pretraining_window": 0}
     for i in looked:
         conversation = ds.samples[i]["conversations"]
         text = ds.create_chat_prompt([dict(m) for m in conversation])
@@ -462,6 +645,12 @@ def main():
         shape["system_turn"] += conversation[0]["role"] == "system"
         shape["tools"] += any(m.get("tools") for m in conversation)
         shape["more_than_one_exchange"] += len(conversation) > 3
+        # "written_reasoning" above counts a conversation only when no turn has an empty block, so it is the complement of the row before it.
+        shape["written_reasoning_in_some_turn"] += "<think>" in text.replace(EMPTY_THINK, "")
+        asked = sum(m["role"] == "user" for m in conversation)
+        shape["a_second_question_from_the_user"] += asked > 1
+        shape["one_question_answered_through_a_tool_call"] += asked == 1 and len(conversation) > 3
+        shape["longer_than_the_pretraining_window"] += length > pre_window
     for key in list(shape)[1:]:
         shape[key] /= len(looked)
 
@@ -480,7 +669,10 @@ def main():
         "pretraining_texts": {"texts_per_group": PRETRAIN_TEXTS, "middle_used_at_step": middle // default(PRETRAINER, "batch_size", int) + 1,
                               "steps_of_pretraining": pre_steps},
         "order_check": order_checked,
+        "order_check_after_the_restarts": order_checked_late,
+        "position": position,
         "kinds": KINDS,
+        "parts": PARTS,
         "overlap": overlap,
         "budget": budget,
         "sixteen_bit": sixteen_bit,
@@ -497,4 +689,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(quick=sys.argv[1:] == ["quick"])

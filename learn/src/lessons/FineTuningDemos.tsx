@@ -5,8 +5,22 @@ import { Choice, PlayerKeys, Stage, Timeline } from '../stage';
 // ------------------------------------------------------------------ the run, snapshot by snapshot
 
 export interface Reply { text: string; ended: boolean; tokens: number }
-export interface TwoForms { through_the_template: number; after_the_question_as_plain_text: number; difference_per_conversation: number; difference_standard_error: number; conversations: number }
+export interface TwoFormsSide { through_the_template: number; after_the_question_as_plain_text: number; difference_per_conversation: number; difference_standard_error: number; conversations: number }
+/** The edge is the last position of the pretraining window: positions before it were covered by pretraining text, positions from it on were not. */
+export interface TwoForms extends TwoFormsSide {
+  before_the_edge?: TwoFormsSide; past_the_costly_places?: TwoFormsSide; share_of_reply_tokens_from_the_edge_on_as_plain_text?: number;
+  parts_of_the_difference?: Record<'before_the_edge' | 'around_the_costly_places' | 'past_the_costly_places', { mean: number; standard_error: number }>;
+}
 export interface TuningSnapshot {
+  graded_loss_before_the_edge?: number; graded_loss_before_the_edge_standard_error?: number;
+  graded_change_before_the_edge_from_the_snapshot_before?: number | null; graded_change_before_the_edge_standard_error?: number | null;
+  graded_change_minus_the_change_before?: number | null; graded_change_minus_the_change_before_standard_error?: number | null;
+  graded_loss_per_token_before_the_edge?: number; graded_loss_per_token_from_the_edge_on?: number;
+  loss_by_kind_before_the_edge?: Record<string, number | null>; loss_by_kind_from_the_edge_on?: Record<string, number | null>;
+  loss_by_part?: Record<string, number | null>;
+  reply_text_by_position?: { position: number; loss: number | null; tokens: number }[];
+  pretraining_text_change_without_end_markers?: number; pretraining_text_change_without_end_markers_standard_error?: number;
+  end_marker_of_cut_pretraining_texts?: { texts: number; loss: number | null };
   step: number; learning_rate: number; has_seen_the_late_conversations: boolean;
   graded_loss: number; graded_loss_standard_error: number; graded_loss_per_token: number;
   graded_change_from_the_snapshot_before: number | null; graded_change_standard_error: number | null;
@@ -15,10 +29,14 @@ export interface TuningSnapshot {
   pretraining_text_loss: number; pretraining_text_loss_standard_error: number;
   pretraining_text_change: number; pretraining_text_change_standard_error: number;
   recent_pretraining_text_change: number; recent_pretraining_text_change_standard_error: number;
-  empty_thinking_block: { kept: number; removed: number; difference_per_conversation: number; difference_standard_error: number; conversations: number };
+  empty_thinking_block: { kept: number; removed: number; difference_per_conversation: number; difference_standard_error: number; conversations: number; conversations_with_the_block?: number };
   replies: Record<'chat template' | 'question alone', Reply>[];
   sum_of_learning_rates: number;
-  movement?: { relative_change: Record<string, number>; mean_move_per_weight: number; share_of_stored_values_unchanged: number };
+  movement?: {
+    relative_change: Record<string, number>; mean_move_per_weight: number; share_of_stored_values_unchanged: number;
+    mean_move_by_group?: Record<string, number>; mean_size_by_group?: Record<string, number>;
+    length_of_this_stretch?: number; length_of_the_whole_move?: number; cosine_with_the_stretch_before?: number | null;
+  };
 }
 export interface TuningView {
   log: { steps: number[]; loss: number[] };
@@ -102,7 +120,7 @@ const BARS: [string, string][] = [
   ['reply text', 'reply text'],
   ['end marker', 'the end marker'],
   ['thinking tags', 'thinking tags'],
-  ['not graded: text of the other turns', 'the user’s text (never graded)'],
+  ['not graded: text of the other turns', 'text of the other turns (never graded)'],
 ];
 
 export function FineTuningRun({ view }: { view: TuningView }) {
