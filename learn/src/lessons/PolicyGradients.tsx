@@ -885,7 +885,7 @@ export default function PolicyGradients() {
             <p>
               {same.map(p => <span key={p.first}>{p.first.includes('grpo') ? 'GRPO' : 'PPO'}: {n(p.weights!.that_differ_in_32_bits)} of {n(p.weights!.values)} differ in 32 bits, and {n(p.weights!.that_differ_in_the_saved_16_bit_files)} in the 16-bit files the runs saved. </span>)}
               {all
-                ? <>The second run is the first one over again{same.every(p => p.logged_columns_that_differ?.length === 0) ? ': the same samples, the same rewards, the same log line for line' : ''}. That is an observation about one card, one driver and one build of PyTorch, whose notes on reproducibility do not promise it across them. Nor does the same call make every trainer repeatable: lesson 9’s second run of one command did not come out identical to its first. It also means the repeat says nothing about how a run with another seed would have come out.</>
+                ? <>The second run is the first one over again{same.every(p => p.logged_columns_that_differ?.length === 0) ? ': the same samples, the same rewards, the same log line for line' : ''}. That is an observation about one card, one driver and one build of PyTorch, whose notes on reproducibility do not promise it across them. Nor does the same call make every trainer repeatable: in lessons 9 and 11 a second run of one command did not come out identical to its first, and lesson 11 finds a 16-bit backward pass that does not repeat on this card. It also means the repeat says nothing about how a run with another seed would have come out.</>
                 : <>Two runs of one command do not end on the same weights here, so the gap between them is a yardstick for every other gap below.</>}
             </p>
           </Predict>

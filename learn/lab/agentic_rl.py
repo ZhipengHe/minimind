@@ -52,7 +52,7 @@ LAUNCH = "uv run --python .venv python learn/lab/run_trainer.py"
 # At batch size 1 and 50 times the default rate, the 400 steps of these runs sum to the same total
 # rate as the 19,994 steps of a default run at batch size 2. One run: the trainer fixes its seed, so a
 # second run could show only what the card does differently between two runs of one command (nothing
-# in lesson 12, a little in lesson 9), never the spread across seeds.
+# in lesson 12, a little in lessons 9 and 11), never the spread across seeds.
 LESSON_RUNS = ["local_agent_rate_x50"]
 LOOP_PROBE_REPEATS = 40
 # A final answer "loops" when it writes the same one to four letters or Chinese characters four or more times in a row.

@@ -1039,7 +1039,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         run’s. It is made once. The trainer fixes its seed, so a second run of the same command
         could differ from the first only by what the card does differently from one run to the
         next. That was nothing in lesson 12, where each second run was the first over again,
-        weight for weight, and a little in lesson 9. Neither says how far a run with another
+        weight for weight, and a little in lessons 9 and 11. None of them says how far a run with another
         seed would land, and that is not measured here.
       </p>
       <Experiment<AgenticResult>

@@ -62,7 +62,8 @@ const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`;
 const f2 = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v.toFixed(2));
 const f3 = (v: number) => v.toFixed(3);
 const f1 = (v: number) => v.toFixed(1);
-const signed = (v: number, digits = 3) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(digits)}`;
+// A value that rounds to zero is printed without a sign.
+const signed = (v: number, digits = 3) => { const t = Math.abs(v).toFixed(digits); return Number(t) === 0 ? t : `${v < 0 ? '−' : '+'}${t}`; };
 const sci = (v: number) => v.toExponential(1);
 const REPLY = 'reply text', REASONING = 'written reasoning', END = 'end marker', BREAK = 'line break after the end marker', THINK = 'thinking tags', TOOL = 'tool call tags';
 const OTHERS = 'not graded: text of the other turns', MARKERS = 'not graded: turn markers and role names';
@@ -637,7 +638,7 @@ export default function FineTuning() {
                   so no logged loss is recomputed to the digit here. A looser test is possible. The snapshot of step {n(d.order_check.snapshot)} was scored on the rebuilt
                   batches of the next {d.order_check.logged_steps} logged steps. If the order is right, its
                   losses rise and fall with the log, because some batches are harder than others. Their
-                  correlation with the logged losses is {f2(d.order_check.correlation_with_the_log)}. On the
+                  correlation with the logged losses is {f3(d.order_check.correlation_with_the_log)}. On the
                   batches one step later, which the log does not describe, it
                   is {f2(d.order_check.correlation_one_batch_later)}.
                   {d.order_check_after_the_restarts && (
@@ -646,7 +647,7 @@ export default function FineTuning() {
                       : null}
                       {' '}The same snapshot on the batches of
                       steps {n(d.order_check_after_the_restarts.from_step)} to {n(d.order_check_after_the_restarts.to_step)}, which
-                      follow the held-back conversations, gives {f2(d.order_check_after_the_restarts.correlation_with_the_log)} with
+                      follow the held-back conversations, gives {f3(d.order_check_after_the_restarts.correlation_with_the_log)} with
                       the log and {f2(d.order_check_after_the_restarts.correlation_one_batch_later)} one
                       batch later{d.order_check_after_the_restarts.correlation_with_the_log > 0.9 && d.order_check_after_the_restarts.correlation_one_batch_later < 0.6 ? ', so the rebuilt order holds there too' : ''}.</>
                   )}
