@@ -109,6 +109,108 @@ def held_out_questions_in_pretraining():
     return {"file": "dataset/pretrain_t2t_mini.jsonl", "held_out_questions": len(held), "found_in_a_text_there": found}
 
 
+def held_out_conversations_against_the_window(window):
+    """How many held-back conversations have more tokens than the trainer's window, built the way the measurement builds its rows. Needs no GPU."""
+    from transformers import AutoTokenizer
+
+    from dataset.lm_dataset import SFTDataset, post_processing_chat
+
+    if not HELD_OUT.exists():
+        return None
+    tok = AutoTokenizer.from_pretrained(str(REPO / "model"))
+    ds = SFTDataset(str(HELD_OUT), tok, max_length=window)
+    lengths = [len(tok(post_processing_chat(ds.create_chat_prompt([dict(m) for m in sample["conversations"]]), remove_empty_think=True)).input_ids)
+               for sample in ds.samples]
+    return {"window": window, "conversations": len(lengths), "longer_than_the_window": sum(n > window for n in lengths),
+            "median_tokens": sorted(lengths)[len(lengths) // 2], "share_of_tokens_beyond_the_window": sum(max(0, n - window) for n in lengths) / sum(lengths)}
+
+
+def _weights(path):
+    import torch
+
+    state = torch.load(path, map_location="cpu", weights_only=True)
+    state = state["model"] if "model" in state else state  # a resume file holds more than the weights
+    return {k: v.float() for k, v in state.items()}
+
+
+def _adapter_changes(state):
+    """For every adapted layer, the matrix B A times the scale (1 when the file holds none), with A itself."""
+    layers = [k[:-len(".lora.A.weight")] for k in state if k.endswith(".lora.A.weight")]
+    return {layer: (state[f"{layer}.lora.B.weight"] @ state[f"{layer}.lora.A.weight"] * state.get(f"{layer}.lora.scaling", 1.0), state[f"{layer}.lora.A.weight"])
+            for layer in layers}
+
+
+def adapters_against_full_fine_tuning(fixed=64):
+    """Where each adapter's directions lie against the largest directions of what full fine-tuning changed in the same matrices.
+
+    An adapter of rank r has r output directions (the left singular vectors of B A) and r input directions (the right ones).
+    For each side: the share of them inside full fine-tuning's top r directions on that side, and inside its top `fixed`.
+    Directions chosen at random would share r, or `fixed`, parts in the width of the matrix. Needs no GPU.
+    """
+    import torch
+
+    full_resume = REPO / "checkpoints" / f"{FULL_RUN}_768_resume.pth"
+    last = {rank: sorted((RUNS / f"local_lora_medical_rank{rank}").glob("step_*.pth"), key=lambda p: int(p.stem.split("_")[1])) for rank in RANKS}
+    if not full_resume.exists() or not all(last.values()):
+        return None
+    base, full = _weights(BASE), _weights(full_resume)
+    inside = lambda mine, theirs: (mine.T @ theirs).pow(2).sum().item() / mine.shape[1]  # noqa: E731
+    mean = lambda v: sum(v) / len(v)  # noqa: E731
+    of_full, rows, first_a = {}, [], None
+    for rank in RANKS:
+        changes = _adapter_changes(_weights(last[rank][-1]))
+        if rank == 16:
+            first_a = torch.cat([a.flatten() for _, a in changes.values()])
+        shares = {"output_side": [], "input_side": [], f"output_side_inside_the_top_{fixed}": [], f"input_side_inside_the_top_{fixed}": []}
+        for layer, (delta, _) in changes.items():
+            if layer not in of_full:
+                u, _, vh = torch.linalg.svd((full[f"{layer}.weight"] - base[f"{layer}.weight"]).double(), full_matrices=False)
+                of_full[layer] = (u, vh.T)
+            u, _, vh = torch.linalg.svd(delta.double(), full_matrices=False)
+            mine = {"output_side": u[:, :rank], "input_side": vh.T[:, :rank]}
+            for side, (name, theirs) in zip(("output_side", "input_side"), zip(("output_side", "input_side"), of_full[layer])):
+                shares[name].append(inside(mine[side], theirs[:, :rank]))
+                shares[f"{name}_inside_the_top_{fixed}"].append(inside(mine[side], theirs[:, :max(rank, fixed)]))
+        width = next(iter(changes.values()))[0].shape[1]
+        rows.append({"rank": rank, **{k: mean(v) for k, v in shares.items()}, "by_chance": rank / width, f"by_chance_inside_the_top_{fixed}": max(rank, fixed) / width})
+    out = {"fixed": fixed, "adapters": rows}
+    # Two adapters of the same rank that began from the trainer's fixed seed, trained on different files: how alike their A matrices still are.
+    other = REPO / "out" / f"{IDENTITY_RUNS[-1][0]}_768.pth"
+    if first_a is not None and other.exists():
+        other_a = torch.cat([a.flatten() for _, a in _adapter_changes(_weights(other)).values()])
+        if other_a.shape == first_a.shape:
+            out["cosine_of_A_between_the_medical_and_the_identity_adapter_of_rank_16"] = torch.nn.functional.cosine_similarity(first_a, other_a, dim=0).item()
+    return out
+
+
+def identity_adapters_compared():
+    """The identity adapters trained here against the released one, as weights: the size of the change B A and the direction of it. Needs no GPU."""
+    import torch
+
+    released = RELEASED["identity"]
+    here = {epochs: REPO / "out" / f"{name}_768.pth" for name, epochs in IDENTITY_RUNS}
+    if not released.exists() or not all(p.exists() for p in here.values()):
+        return None
+    flat = lambda changes, part: torch.cat([pair[part].flatten() for pair in changes.values()])  # noqa: E731
+    theirs = _adapter_changes(_weights(released))
+    out = {}
+    for epochs, path in here.items():
+        mine = _adapter_changes(_weights(path))
+        out[f"{epochs}_epochs"] = {
+            "size_against_the_released_adapter": (flat(mine, 0).norm() / flat(theirs, 0).norm()).item(),
+            "cosine_of_the_two_changes": torch.nn.functional.cosine_similarity(flat(mine, 0), flat(theirs, 0), dim=0).item(),
+            "cosine_of_the_two_A": torch.nn.functional.cosine_similarity(flat(mine, 1), flat(theirs, 1), dim=0).item(),
+        }
+    return out
+
+
+def measured_without_the_card(window):
+    """Everything in the result that is read from files alone, as (place in the result, name, value)."""
+    return [("data", "met_in_fine_tuning", held_out_questions_in_fine_tuning()), ("data", "met_in_pretraining", held_out_questions_in_pretraining()),
+            ("data", "held_out_against_the_window", held_out_conversations_against_the_window(window)),
+            (None, "adapters_against_full_fine_tuning", adapters_against_full_fine_tuning()), (None, "identity_adapters_compared", identity_adapters_compared())]
+
+
 def measure(quick=False):
     import datasets  # noqa: F401  (imported before torch, as the trainers do on Windows)
     import torch
@@ -132,8 +234,9 @@ def measure(quick=False):
     limit = (lambda rows: rows[:48]) if quick else (lambda rows: rows)
 
     # ---- the three sets of text every model is scored on -----------------------------------
-    # The trainer adds a system prompt to one conversation in five at random. Here that choice is
-    # fixed (none is added), so every set of weights is scored on identical tokens.
+    # The trainer adds a system prompt to one conversation in five at random, and keeps an empty
+    # thinking tag in one conversation in five. Here both choices are fixed (no system prompt, the
+    # empty tag always removed), so every set of weights is scored on identical tokens.
     def conversations(path, count=None):
         ds = SFTDataset(str(path), tok, max_length=window)
         rows = []
@@ -406,7 +509,8 @@ def measure(quick=False):
         def held_out(model):
             per_row, pooled = losses(model, held_rows)
             change = [a - b for a, b in zip(per_row, base_scores["held_out_medical"][0])]
-            return {"loss": mean(per_row), "loss_per_token": pooled, "change": mean(change), "change_standard_error": stderr(change)}
+            return {"loss": mean(per_row), "loss_per_token": pooled, "change": mean(change), "change_standard_error": stderr(change),
+                    "held_out_loss_by_conversation": [round(v, 4) for v in per_row]}
 
         kept_directions = [{"directions_kept": keep, **held_out(partly_tuned(keep))} for keep in ENERGY_IN + [256, None]]
         adapted_only = held_out(partly_tuned(None, only_adapted=True))
@@ -479,7 +583,7 @@ def measure(quick=False):
             describe(name, any_model(final_models[name]))
 
     result = {
-        "data": {**json.loads(SPLIT.read_text(encoding="utf-8")), "window": window, "met_in_fine_tuning": held_out_questions_in_fine_tuning(), "met_in_pretraining": held_out_questions_in_pretraining(), "held_out_scored": len(held_rows),
+        "data": {**json.loads(SPLIT.read_text(encoding="utf-8")), "window": window, "held_out_scored": len(held_rows),
                  "general_conversations": len(general_rows), "pretraining_texts": len(pretrain_rows), "identity_conversations": len(identity_rows),
                  "questions_in_the_identity_file": sorted(q for q in QUESTIONS if q in identity_questions)},
         "defaults": {"rank": default(trainer, "lora_rank", int), "epochs": default(trainer, "epochs", int), "batch_size": default(trainer, "batch_size", int),
@@ -498,6 +602,9 @@ def measure(quick=False):
         "writers": writers,
         "missing_runs": missing,
     }
+    if not quick:  # the search of the pretraining file alone takes about twenty minutes
+        for place, name, value in measured_without_the_card(window):
+            (result[place] if place else result)[name] = value
     target = DATA / "lora_quick.json" if quick else OUT
     target.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     print("wrote", target, "missing", missing)
@@ -506,11 +613,11 @@ def measure(quick=False):
 if __name__ == "__main__":
     if sys.argv[1:] == ["prepare"]:
         prepare()
-    elif sys.argv[1:] == ["met"]:  # adds the counts to a result that was written before the counts existed
+    elif sys.argv[1:] == ["files"]:  # measures again what is read from files alone, and puts it into the stored result
         result = json.loads(OUT.read_text(encoding="utf-8"))
-        result["data"]["met_in_fine_tuning"] = held_out_questions_in_fine_tuning()
-        result["data"]["met_in_pretraining"] = held_out_questions_in_pretraining()
+        for place, name, value in measured_without_the_card(result["data"]["window"]):
+            (result[place] if place else result)[name] = value
+            print(name, json.dumps(value), flush=True)
         OUT.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
-        print(result["data"]["met_in_fine_tuning"], result["data"]["met_in_pretraining"])
     else:
         measure(quick=sys.argv[1:] == ["quick"])

@@ -13,7 +13,7 @@ const ENGLISH: Record<string, string> = {
   "前列腺炎的发病病因是什么":
     "What causes prostatitis?",
   "前列腺炎的发病病因主要包括以下几点：\n\n1. **遗传因素**：前列腺炎是由遗传因素引起的，主要由家族中有继发性前列腺炎的个体所致。遗传在前列腺炎的发病中起着重要作用。\n\n2. **免疫系统**：免疫系统对前列腺炎的反应是免":
-    "The causes of prostatitis mainly include the following: 1. **Genetic factors**: prostatitis is caused by genetic factors, mainly in individuals with secondary prostatitis in the family. Heredity plays an important part in the onset of prostatitis. 2. **Immune system**: the immune system’s response to prostatitis is imm",
+    "The causes of prostatitis mainly include the following: 1. **Genetic factors**: prostatitis is caused by genetic factors, mainly brought about by individuals in the family who have secondary prostatitis. Heredity plays an important part in the onset of prostatitis. 2. **Immune system**: the immune system’s response to prostatitis is imm",
   "我是由jingyao giant 创造的高效小参数AI模型，专注于提供精准、快速的信息和帮助。":
     "I am an efficient small-parameter AI model created by jingyao giant, focused on giving accurate and fast information and help.",
   "您好，我是 MiniMind，一个由 Jingyao Gong 开发的人工智能助手。我的主要职责是回答用户的问题并提供有用的帮助。":

@@ -23,6 +23,13 @@
    "file": "dataset/pretrain_t2t_mini.jsonl",
    "held_out_questions": 1000,
    "found_in_a_text_there": 0
+  },
+  "held_out_against_the_window": {
+   "window": 340,
+   "conversations": 1000,
+   "longer_than_the_window": 726,
+   "median_tokens": 375,
+   "share_of_tokens_beyond_the_window": 0.10803698358093956
   }
  },
  "defaults": {
@@ -10887,5 +10894,59 @@
    }
   }
  ],
- "missing_runs": []
+ "missing_runs": [],
+ "adapters_against_full_fine_tuning": {
+  "fixed": 64,
+  "adapters": [
+   {
+    "rank": 1,
+    "output_side": 0.07359775962624246,
+    "input_side": 0.09447704632612987,
+    "output_side_inside_the_top_64": 0.3690947619851143,
+    "input_side_inside_the_top_64": 0.37268726067212055,
+    "by_chance": 0.0013020833333333333,
+    "by_chance_inside_the_top_64": 0.08333333333333333
+   },
+   {
+    "rank": 4,
+    "output_side": 0.14016633385796343,
+    "input_side": 0.10980909633659808,
+    "output_side_inside_the_top_64": 0.4468777443952036,
+    "input_side_inside_the_top_64": 0.270452215514139,
+    "by_chance": 0.005208333333333333,
+    "by_chance_inside_the_top_64": 0.08333333333333333
+   },
+   {
+    "rank": 16,
+    "output_side": 0.25447288932305134,
+    "input_side": 0.11257984612729666,
+    "output_side_inside_the_top_64": 0.48271865161064076,
+    "input_side_inside_the_top_64": 0.2124187257535446,
+    "by_chance": 0.020833333333333332,
+    "by_chance_inside_the_top_64": 0.08333333333333333
+   },
+   {
+    "rank": 64,
+    "output_side": 0.41873844076627775,
+    "input_side": 0.15756170015982052,
+    "output_side_inside_the_top_64": 0.41873844076627775,
+    "input_side_inside_the_top_64": 0.15756170015982052,
+    "by_chance": 0.08333333333333333,
+    "by_chance_inside_the_top_64": 0.08333333333333333
+   }
+  ],
+  "cosine_of_A_between_the_medical_and_the_identity_adapter_of_rank_16": 0.9171367883682251
+ },
+ "identity_adapters_compared": {
+  "10_epochs": {
+   "size_against_the_released_adapter": 0.2811231017112732,
+   "cosine_of_the_two_changes": 0.07375815510749817,
+   "cosine_of_the_two_A": -0.002652368973940611
+  },
+  "50_epochs": {
+   "size_against_the_released_adapter": 0.9951513409614563,
+   "cosine_of_the_two_changes": 0.2915545105934143,
+   "cosine_of_the_two_A": -0.002959206234663725
+  }
+ }
 }
