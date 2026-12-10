@@ -60,6 +60,7 @@ WEIGHTS = {"the chat model the trainers start from": REPO / "out" / "full_sft_76
            "the released PPO weights": REPO / "out" / "ppo_actor_768.pth"}
 SCORED_PROMPTS = 64
 UPDATE_STEPS = 6
+SAMPLER_BATCHES = 12        # batches of the starting model's rollouts whose sampling distributions are rebuilt token by token
 
 
 def trainer_default(text, name, kind=float):
@@ -291,7 +292,7 @@ def before(quick=False, steps_only=False, score=False):
 
     # ---- what a rollout samples from, against the log-probabilities that are stored ---------------
     gap, outside, kept_tokens, kept_mass, stored_against_exact = [], [], [], [], []
-    for b in first[:0 if steps_only else 4 if quick else 12]:
+    for b in first[:0 if steps_only else 4 if quick else SAMPLER_BATCHES]:
         result = b["result"]
         outputs, full_mask, logp_pos, completion_mask = positions(result)
         with torch.no_grad():
@@ -437,8 +438,7 @@ def before(quick=False, steps_only=False, score=False):
         del model
         torch.cuda.empty_cache()
         ppo_steps = steps_of_ppo(torch, F, tok, prompts, ppo_options, longest, temperature, start_state, build, reference, reward_model, quick)
-        result = {"longest_completion": longest, "grpo": updates, "ppo": ppo_steps,
-                  "released": released_against_the_summed_rates(states, start_name, rate, ppo_options, sum(1 for _ in open(SOURCE, "rb")), batch_size)}
+        result = {"longest_completion": longest, "grpo": updates, "ppo": ppo_steps}
         target = DATA / "policy_gradients_steps_quick.json" if quick else STEPS
         target.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
         print("wrote", target)
@@ -674,10 +674,78 @@ def token_a_run_repeats(name, defaults, positions=8):
             completed.append((raw + bytes([last])).decode("utf-8"))
         except UnicodeDecodeError:
             pass
+    # The penalty of the loss pulls towards the starting model. What does that model make of the same token written over and over?
+    reference = MiniMindForCausalLM(MiniMindConfig(hidden_size=768, num_hidden_layers=8, max_seq_len=window))
+    reference.load_state_dict({k: v.float() for k, v in torch.load(next(iter(WEIGHTS.values())), map_location="cpu", weights_only=True).items()})
+    reference.eval()
+    prompt_ids = tok(prompt, return_tensors="pt", add_special_tokens=False)["input_ids"]
+    copies = min(300, window - prompt_ids.size(1))
+    repeated = torch.cat([prompt_ids, torch.full((1, copies), chosen[0])], dim=1)
+    with torch.no_grad():
+        log_p = torch.log_softmax(reference(repeated).logits[0, prompt_ids.size(1) - 1:-1].float(), dim=-1)[:, chosen[0]]  # one number per copy
+    by_the_reference = {"copies": copies, "at": [{"copy": c, "log_probability": float(log_p[c - 1])} for c in (1, 2, 5, 20, 100, 300) if c <= copies],
+                        # the trainer's penalty for a token the policy is certain of: exp(d) - d - 1 with d the reference's log-probability
+                        "mean_penalty_from_copy_50_on_for_a_policy_certain_of_the_token": float((log_p[49:].exp() - log_p[49:] - 1).mean()) if copies > 50 else None}
     return {"token": chosen[0], "bytes": raw.hex(" "), "decodes_by_itself_to_a_character": "�" not in tok.decode([chosen[0]]),
             "characters_that_one_more_byte_completes": len(completed), "three_of_them": completed[9:19:4] if len(completed) > 18 else completed[:3],
             "positions": positions, "positions_where_it_is_the_most_probable_token": sum(t == chosen[0] for t in chosen),
-            "probability_at_the_first_position": probabilities[0], "lowest_probability_at_the_later_positions": min(probabilities[1:])}
+            "probability_at_the_first_position": probabilities[0], "lowest_probability_at_the_later_positions": min(probabilities[1:]),
+            "the_starting_model_on_the_same_token_repeated": by_the_reference}
+
+
+def origin_of_the_released_weights():
+    """Do the released weights of the two trainers come from the chat model this lesson starts from? Needs no GPU.
+
+    Two files that were trained apart from one ancestor differ from it in different places, and the
+    moves each made away from it are unrelated. This lesson's own two runs at 50 times the rates,
+    whose rates sum to about a default run's, show how that looks for runs known to start from this file.
+    """
+    import torch
+
+    files = {"the chat model the trainers start from": WEIGHTS["the chat model the trainers start from"],
+             "the released GRPO weights": WEIGHTS["the released GRPO weights"], "the released PPO weights": WEIGHTS["the released PPO weights"],
+             "this lesson's GRPO run at 50 times the rates": REPO / "out" / "local_grpo_rate_x50_768.pth",
+             "this lesson's PPO run at 50 times the rates": REPO / "out" / "local_ppo_rate_x50_768.pth"}
+    if not all(path.exists() for path in files.values()):
+        return None
+    states = {name: torch.load(path, map_location="cpu", weights_only=True) for name, path in files.items()}
+    start_name, grpo, ppo, own_grpo, own_ppo = list(files)
+    start = states[start_name]
+    groups = {"token embeddings": lambda k: k == "model.embed_tokens.weight", "normalisation gains": lambda k: "norm" in k,
+              "all other weights": lambda k: "norm" not in k and "embed_tokens" not in k and not k.startswith("lm_head")}  # the output layer is the embedding table again
+
+    def equal(a, b):
+        return {group: sum(int((states[a][k] == states[b][k]).sum()) for k in start if pick(k)) / sum(start[k].numel() for k in start if pick(k)) for group, pick in groups.items()}
+
+    def move(name):
+        return torch.cat([(states[name][k].float() - start[k].float()).flatten() for k in start if groups["all other weights"](k)]).double()
+
+    def moves(a, b):
+        first, second = move(a), move(b)
+        return {"first": a, "second": b, "cosine_between_the_two_moves": float(torch.dot(first, second) / (first.norm() * second.norm())),
+                "mean_move_of_the_first": float(first.abs().mean()), "mean_move_of_the_second": float(second.abs().mean()),
+                "mean_difference_between_the_two_files": float((first - second).abs().mean())}
+
+    pairs = [(grpo, ppo), (grpo, start_name), (ppo, start_name), (own_grpo, own_ppo), (own_grpo, start_name), (own_ppo, start_name)]
+    return {"stored_values": {group: sum(start[k].numel() for k in start if pick(k)) for group, pick in groups.items()},
+            "share_of_stored_values_equal": [{"first": a, "second": b, **equal(a, b)} for a, b in pairs],
+            "moves_away_from_the_starting_file": [moves(grpo, ppo), moves(own_grpo, own_ppo)]}
+
+
+def weights_as_the_16_bit_forward_pass_sees_them(name):
+    """How far a run moved its 32-bit weights, and how far they moved for a forward pass that rounds them to bfloat16 as the trainers' pass does. Needs no GPU."""
+    import torch
+
+    resume, start_path = REPO / "checkpoints" / f"{name}_768_resume.pth", next(iter(WEIGHTS.values()))
+    if not resume.exists():
+        return None
+    start = {k: v.float() for k, v in torch.load(start_path, map_location="cpu", weights_only=True).items()}
+    now = {k: v.float() for k, v in torch.load(resume, map_location="cpu", weights_only=True)["model"].items()}
+    total = sum(v.numel() for v in start.values())
+    seen = {k: (now[k].to(torch.bfloat16).float(), start[k].to(torch.bfloat16).float()) for k in start}
+    return {"mean_move_of_a_weight": sum(float((now[k] - start[k]).abs().sum()) for k in start) / total,
+            "mean_move_as_the_forward_pass_sees_it": sum(float((a - b).abs().sum()) for a, b in seen.values()) / total,
+            "share_of_weights_the_forward_pass_sees_changed": sum(int((a != b).sum()) for a, b in seen.values()) / total}
 
 
 def measure(quick=False):
@@ -734,6 +802,8 @@ def measure(quick=False):
             if "scored_from_the_32_bit_weights" in got:
                 record["scored_from_the_32_bit_weights"] = trimmed(got["scored_from_the_32_bit_weights"])
                 record["the_32_bit_weights_against_the_start"] = difference(got["scored_from_the_32_bit_weights"], base)
+                # That scoring ran the trainers' 16-bit forward pass over the 32-bit weights, so what it saw is measured too.
+                record["the_32_bit_weights_as_the_forward_pass_sees_them"] = None if quick else weights_as_the_16_bit_forward_pass_sees_them(name)
             if got["scored"]["share_ended"] == 0 and not quick:
                 cap, lengths = json.loads(SPLIT.read_text(encoding="utf-8"))["longest_completion"], columns["avg_response_len"]
                 record["never_ends"] = token_a_run_repeats(name, first["defaults"]) | {
@@ -756,13 +826,16 @@ def measure(quick=False):
     result = {"defaults": first["defaults"], "prompts_in_the_file": first["prompts_in_the_file"],
               "split": json.loads(SPLIT.read_text(encoding="utf-8")) if SPLIT.exists() else None,
               "prompts_met_in_fine_tuning": prompts_met_in_fine_tuning(),
-              "start": first["scored"][start_name] | {"reward_by_prompt": None}, "examples": first["examples"], "sampling": first["sampling"],
+              "start": first["scored"][start_name] | {"reward_by_prompt": None}, "examples": first["examples"],
+              "sampling": first["sampling"] | {"completions": (4 if quick else SAMPLER_BATCHES) * first["defaults"]["batch_size"] * first["defaults"]["group"]},
+              "origin_of_the_released_weights": None if quick else origin_of_the_released_weights(),
               "released_in_the_first_measurement": {k: v for k, v in first["released"].items()},
               "scored_in_the_first_measurement": {k: trimmed(v) for k, v in first["scored"].items() if k != start_name},
               "advantage_standard_deviation_by_construction": first["advantage_standard_deviation_by_construction"],
               "start_scored_again": {"scored": trimmed(base), "samples": scores[start_name]["samples"], "against_the_first_measurement": {"difference": mean([x - y for x, y in zip(base["reward_by_prompt"], first["scored"][start_name]["reward_by_prompt"])]),
                                                                                               "standard_error": stderr([x - y for x, y in zip(base["reward_by_prompt"], first["scored"][start_name]["reward_by_prompt"])])}} if base else None,
-              "single_updates": json.loads(steps_path.read_text(encoding="utf-8")) if steps_path.exists() else None,
+              # A record of the steps written before the comparison of the released files moved here holds a key that is no longer used.
+              "single_updates": {k: v for k, v in json.loads(steps_path.read_text(encoding="utf-8")).items() if k != "released"} if steps_path.exists() else None,
               "models": models, "pairs": pairs, "missing_runs": missing}
     target = RESULT.with_name("policy_gradients_quick.json") if quick else RESULT
     target.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
@@ -903,36 +976,6 @@ def steps_of_ppo(torch, F, tok, prompts, options, longest, temperature, start_st
         steps.append(entry)
         print("ppo step", json.dumps(entry)[:1800], flush=True)
     return steps
-
-
-def released_against_the_summed_rates(states, start_name, rate, ppo_options, prompts_in_the_file, batch_size):
-    """Could the released weights be the starting file after one default run?
-
-    An Adam step moves a weight by about the learning rate when its gradients agree in sign, and by at most
-    (1 - beta1) / sqrt(1 - beta2) rates in the worst case of section 2.1 of the Adam paper, 3.16 at the
-    defaults both trainers use. AdamW's decay adds the rate times 0.01 times the weight. Over a run no weight
-    can travel further than the sum of the rates times that factor. The stored values are 16-bit, so a move is
-    only counted as too far when it exceeds the bound by more than the spacing of 16-bit values at that size.
-    """
-    import torch
-
-    steps = math.ceil(prompts_in_the_file / batch_size)
-    summed = {"the released GRPO weights": sum(cosine_rates(rate, steps)),
-              "the released PPO weights": sum(cosine_rates(ppo_options["learning_rate"], steps * ppo_options["ppo_update_iters"]))}
-    start, out = states[start_name], {}
-    worst, decay = (1 - 0.9) / math.sqrt(1 - 0.999), 0.01  # torch.optim.AdamW's default betas and weight decay
-    for name, bound in summed.items():
-        if name not in states:
-            continue
-        beyond, largest, count = 0, 0.0, 0
-        for key, value in start.items():
-            move = (states[name][key] - value).abs()
-            spacing = torch.finfo(torch.float16).eps * torch.maximum(states[name][key].abs(), value.abs()).clamp(min=torch.finfo(torch.float16).tiny)
-            beyond += int((move > bound * (worst + decay * torch.maximum(states[name][key].abs(), value.abs())) + spacing).sum())
-            largest, count = max(largest, float(move.max())), count + move.numel()
-        out[name] = {"steps_of_a_default_run": steps, "summed_learning_rates_of_a_default_run": bound, "largest_step_in_learning_rates": worst,
-                     "largest_move_of_a_stored_value": largest, "share_of_stored_values_that_moved_further_than_a_default_run_can": beyond / count}
-    return out
 
 
 if __name__ == "__main__":

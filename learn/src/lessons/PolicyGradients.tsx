@@ -31,11 +31,19 @@ interface Model {
   share_of_weights_unchanged_in_32_bit?: number; share_of_stored_values_equal_to_the_starting_file?: number;
   critic?: { trained: CriticTest; before_training: CriticTest };
   scored_from_the_32_bit_weights?: Summary; the_32_bit_weights_against_the_start?: Against;
+  the_32_bit_weights_as_the_forward_pass_sees_them?: { mean_move_of_a_weight: number; mean_move_as_the_forward_pass_sees_it: number; share_of_weights_the_forward_pass_sees_changed: number } | null;
   never_ends?: {
     token: number; bytes: string; decodes_by_itself_to_a_character: boolean; characters_that_one_more_byte_completes: number; three_of_them: string[];
     positions: number; positions_where_it_is_the_most_probable_token: number; probability_at_the_first_position: number; lowest_probability_at_the_later_positions: number;
     last_logged_step_with_a_completion_under_the_cap: number; logged_steps: number;
+    the_starting_model_on_the_same_token_repeated?: { copies: number; at: { copy: number; log_probability: number }[]; mean_penalty_from_copy_50_on_for_a_policy_certain_of_the_token: number | null };
   };
+}
+type Shares = Record<'token embeddings' | 'normalisation gains' | 'all other weights', number>;
+interface Origin {
+  stored_values: Shares;
+  share_of_stored_values_equal: ({ first: string; second: string } & Shares)[];
+  moves_away_from_the_starting_file: { first: string; second: string; cosine_between_the_two_moves: number; mean_move_of_the_first: number; mean_move_of_the_second: number; mean_difference_between_the_two_files: number }[];
 }
 interface Ratio {
   largest_log_ratio: number; mean_size_of_the_log_ratio: number; lowest_ratio: number; highest_ratio: number;
@@ -62,7 +70,6 @@ interface PpoStep {
   advantage_before_it_is_normalised: { tokens_from_the_end: string; tokens: number; mean_size_of_the_reward_s_part: number; mean_size_of_the_critic_s_part: number; mean_size: number }[];
   passes: PpoPass[]; as_the_trainer_logs_it: { approx_kl: number; clip_fraction: number; kl_ref: number; critic_loss: number };
 }
-interface Bound { steps_of_a_default_run: number; summed_learning_rates_of_a_default_run: number; largest_step_in_learning_rates: number; largest_move_of_a_stored_value: number; share_of_stored_values_that_moved_further_than_a_default_run_can: number }
 interface Pair {
   first: string; second: string; what: string; first_minus_second?: Against;
   weights?: { values: number; that_differ_in_the_saved_16_bit_files: number; that_differ_in_32_bits: number } | null;
@@ -88,13 +95,14 @@ interface PolicyResult {
     temperature: number; top_p: number; top_k: number; repetition_penalty: number; tokens: number; mean_gap_between_the_sampling_and_the_stored_log_probability: number;
     median_gap: number; mean_tokens_left_to_sample_from: number; median_tokens_left_to_sample_from: number; share_of_positions_with_one_token_left: number;
     mean_probability_of_the_kept_tokens_before_filtering: number; share_of_sampled_tokens_outside_the_kept_set_when_recomputed_in_32_bit: number;
-    mean_difference_of_the_stored_log_probability_from_32_bit: number;
+    mean_difference_of_the_stored_log_probability_from_32_bit: number; completions?: number;
   };
+  origin_of_the_released_weights?: Origin | null;
   released_in_the_first_measurement: Record<string, { share_of_stored_values_equal_to_the_starting_file?: number; mean_move_of_a_stored_value?: number; reward_difference_by_prompt?: number; reward_difference_standard_error?: number }>;
   scored_in_the_first_measurement: Record<string, Summary>;
   advantage_standard_deviation_by_construction: number;
   start_scored_again: { scored: Summary; samples: Sample[]; against_the_first_measurement: Diff } | null;
-  single_updates: { longest_completion: number; grpo: GrpoStep[]; ppo: PpoStep[]; released: Record<string, Bound> } | null;
+  single_updates: { longest_completion: number; grpo: GrpoStep[]; ppo: PpoStep[] } | null;
   models: Model[];
   pairs: Pair[];
   missing_runs: string[];
@@ -131,6 +139,7 @@ const short = (m: Model) => (m.name.includes('clip_loss') ? 'the GRPO run with t
 const named = (m: Model) => `the ${isGrpo(m) ? 'GRPO' : 'PPO'} run${m.name.includes('clip_loss') ? ' with the clipped loss' : ''} at ${m.times_the_default_rates === 1 ? 'the default rates' : `${m.times_the_default_rates} times the default rates`}`;
 const listed = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const numberWord = (v: number) => ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][v] ?? String(v);
 const PART_ROWS: [keyof Parts, string, string][] = [
   ['length', 'Length of the whole completion', '+0.5 for 20 to 800 characters, −0.5 otherwise'],
   ['thinking_length', 'Length of the thinking', '+1.0 for 20 to 300 characters before the closing tag, −0.5 otherwise, 0 without a closing tag'],
@@ -169,7 +178,8 @@ function AgainstRow({ name, a, lead, extra }: { name: string; a: Against; lead?:
     </tr>
   );
 }
-const AGAINST_HEAD = <><th>Change of the reward</th><th>Reward model’s score</th><th>Thinking length term</th><th>Length term</th><th>Repetition term</th><th>Tokens</th><th>Ended by itself, points</th></>;
+const againstHead = (first: string) => <><th>{first}</th><th>Reward model’s score</th><th>Thinking length term</th><th>Length term</th><th>Repetition term</th><th>Tokens</th><th>Ended by itself, points</th></>;
+const AGAINST_HEAD = againstHead('Change of the reward');
 
 export default function PolicyGradients() {
   const data = useResult<PolicyResult>('policy_gradients.json');
@@ -220,11 +230,11 @@ export default function PolicyGradients() {
       <p>
         The estimator is correct on average and very noisy. One way to cut the noise costs nothing:
         subtract from the reward a number <Tex>{String.raw`b(x)`}</Tex> that does not depend on the
-        sample. The expectation does not move, because
+        sample<Cite id="williams1992" />. The expectation does not move, because
       </p>
       <Tex block>{String.raw`\mathbb{E}_{y \sim \pi_\theta}\big[b(x)\, \nabla_\theta \log \pi_\theta(y \mid x)\big] \;=\; b(x)\, \nabla_\theta \sum_y \pi_\theta(y \mid x) \;=\; b(x)\, \nabla_\theta 1 \;=\; 0`}</Tex>
       <p>
-        and the variance can fall a great deal<Cite id="williams1992" /><Cite id="sutton1999" />.
+        and the variance can fall a great deal<Cite id="sutton1999" />.
         The number <Tex>{String.raw`b`}</Tex> is called the baseline and the
         difference <Tex>{String.raw`A = R - b`}</Tex> the advantage: how much better this sample did
         than what was expected for its prompt. With a baseline, a sample that did exactly as
@@ -283,7 +293,7 @@ export default function PolicyGradients() {
         ]}
         notes={[
           { at: 'toks = re.findall(r"\\w+|[^\\w\\s]", text.lower())', text: 'The rule’s words: every run of letters and digits is one word, and so is every punctuation mark. Chinese is written without spaces, so a whole clause between two punctuation marks counts as a single word.' },
-          { at: 'return min(cap, (len(grams) - len(set(grams))) * cap * 2 / len(grams)) if grams else 0.0', text: 'The share of three-word sequences that repeat an earlier one, doubled and capped at 0.5. It is subtracted from the reward. With clauses as words, a phrase repeated inside one clause is not seen at all. Lesson 13 measures what that lets through.' },
+          { at: 'return min(cap, (len(grams) - len(set(grams))) * cap * 2 / len(grams)) if grams else 0.0', text: 'The share of three-word sequences that repeat an earlier one, capped at 0.5 (with a cap of 0.5 the factor cap * 2 is 1). It is subtracted from the reward. With clauses as words, a phrase repeated inside one clause is not seen at all. Lesson 13 measures what that lets through.' },
           { at: 'rewards[response_idx] += 0.5 if 20 <= len(response.strip()) <= 800 else -0.5', text: 'A length rule in characters, not tokens. A completion of 20 to 800 characters gains half a point and any other loses half a point.' },
           { at: "if '</think>' in response:", text: 'The next three lines apply only when the completion closes its thinking. A completion that never closes it gets neither the bonus nor the penalty.' },
           { at: 'rewards[response_idx] += 1.0 if 20 <= len(thinking_content.strip()) <= 300 else -0.5', text: 'The largest rule-based term: a full point for thinking of 20 to 300 characters, minus half a point for thinking that is shorter or longer.' },
@@ -386,7 +396,7 @@ export default function PolicyGradients() {
       <Experiment<PolicyResult>
         command={`${RUN} before`}
         result="policy_gradients.json"
-        what={<>The same completions of the starting model, token by token: the distribution each token was sampled from, rebuilt from the model’s logits with the sampler’s temperature and filters, against the plain distribution whose log-probability the engine stores. {data ? n(data.sampling.tokens) : ''} tokens.</>}
+        what={<>{data?.sampling.completions ? <>The first {n(data.sampling.completions)} of the starting model’s {n(data.start.completions)} completions above</> : <>A first part of the same completions of the starting model</>}, token by token: the distribution each token was sampled from, rebuilt from the model’s logits with the sampler’s temperature and filters, against the plain distribution whose log-probability the engine stores. {data ? n(data.sampling.tokens) : ''} tokens.</>}
       >
         {d => {
           const s = d.sampling;
@@ -405,9 +415,9 @@ export default function PolicyGradients() {
               </div>
               <p>
                 At {pct(s.share_of_positions_with_one_token_left)} of the positions the filters leave a
-                single token, so nothing was chosen there, and on average the sampler finds its token
+                single token, so nothing was chosen there, and the sampler finds its token
                 {' '}{f2(Math.exp(s.mean_gap_between_the_sampling_and_the_stored_log_probability))} times
-                as probable as the stored number says. The derivation above assumed samples from
+                as probable as the stored number says, as a geometric mean over the tokens. The derivation above assumed samples from
                 the policy itself. What the trainers estimate is therefore not exactly the gradient
                 of the expected reward. It is the same expression averaged over a sharpened version
                 of the policy that never writes its less likely tokens. This is a common practical
@@ -488,16 +498,19 @@ export default function PolicyGradients() {
         <Experiment<PolicyResult>
           command={`${RUN} steps`}
           result="policy_gradients.json"
-          what={<>The first {updates.grpo.length} updates of the GRPO trainer, repeated with its own lines on completions of up to {n(updates.longest_completion)} tokens. At each update both losses are computed on the same rollout. After the update the same rollout is read once more, as a second pass over it would, which this trainer never makes.</>}
+          what={<>{capital(numberWord(updates.grpo.length))} updates made with the GRPO trainer’s own lines, on completions of up to {n(updates.longest_completion)} tokens. They are not the first steps of the runs further down: the prompts are the first {updates.grpo.length * (data?.defaults.batch_size ?? 2)} held-back prompts, and all the rollouts are sampled from the starting weights before the first update, with the stored log-probabilities computed again from the current weights at each update, as a new rollout’s would be. At each update both losses are computed on the same rollout. After the update the same rollout is read once more, as a second pass over it would, which this trainer never makes.</>}
         >
           {d => {
             const g = d.single_updates!.grpo;
             const largest = Math.max(...g.map(s => s.ratio_at_the_update.largest_log_ratio));
             const cosine = Math.min(...g.map(s => s.cosine_between_the_gradients_of_the_two_losses));
-            const removed16 = mean(g.map(s => s.two_losses_at_a_second_pass.as_the_trainer_computes_it.share_of_tokens_whose_gradient_the_clip_removes));
-            const removed32 = mean(g.map(s => s.two_losses_at_a_second_pass.in_32_bit.share_of_tokens_whose_gradient_the_clip_removes));
-            const cosine16 = mean(g.map(s => s.two_losses_at_a_second_pass.as_the_trainer_computes_it.cosine_between_the_gradients));
-            const cosine32 = mean(g.map(s => s.two_losses_at_a_second_pass.in_32_bit.cosine_between_the_gradients));
+            // One value per update. The six differ too much for their mean to describe them.
+            const removed16 = g.map(s => s.two_losses_at_a_second_pass.as_the_trainer_computes_it.share_of_tokens_whose_gradient_the_clip_removes);
+            const removed32 = g.map(s => s.two_losses_at_a_second_pass.in_32_bit.share_of_tokens_whose_gradient_the_clip_removes);
+            const cosine16 = g.map(s => s.two_losses_at_a_second_pass.as_the_trainer_computes_it.cosine_between_the_gradients);
+            const cosine32 = g.map(s => s.two_losses_at_a_second_pass.in_32_bit.cosine_between_the_gradients);
+            const outside16 = g.map(s => s.second_look_as_the_trainer_computes_it.share_outside_the_clip);
+            const median = (v: number[]) => (s => (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2))([...v].sort((a, b) => a - b));
             return (
               <>
                 <div className="table-wrap">
@@ -527,16 +540,22 @@ export default function PolicyGradients() {
                 <p>
                   The right half of the table shows where they would part. After one update
                   at {sci(d.defaults.learning_rate)}, a second pass over the same rollout computed in
-                  32 bits finds {pct(mean(g.map(s => s.second_look_in_32_bit.share_outside_the_clip)), 1)} of
+                  32 bits finds at most {pct(Math.max(...g.map(s => s.second_look_in_32_bit.share_outside_the_clip)), 1)} of
                   the tokens outside the clip range of 1 ± {d.defaults.epsilon}. The trainer’s own
-                  16-bit forward pass finds {pct(mean(g.map(s => s.second_look_as_the_trainer_computes_it.share_outside_the_clip)), 1)}.
-                  {mean(g.map(s => s.second_look_as_the_trainer_computes_it.share_outside_the_clip)) > 5 * mean(g.map(s => s.second_look_in_32_bit.share_outside_the_clip)) + 0.001
+                  16-bit forward pass finds between {pct(Math.min(...outside16), 1)} and {pct(Math.max(...outside16), 1)},
+                  and the {numberWord(g.length)} updates are far from alike: the median is {pct(median(outside16), 1)}{outside16[0] === Math.max(...outside16) && g.length > 1 ? <>, and the first update, at {pct(outside16[0], 1)}, stands well above the other {g.length - 1}, which reach {pct(Math.max(...outside16.slice(1)), 1)} at most</> : null}.
+                  {median(outside16) > 5 * mean(g.map(s => s.second_look_in_32_bit.share_outside_the_clip)) + 0.001
                     ? <> The difference is the rounding of lesson 11: weights loaded from a 16-bit file that sit halfway between two values of the forward pass’s number type jump by a whole step at the smallest push, and to that forward pass the model has moved much further than its weights have.</>
                     : null}
-                  {' '}At such a second pass the clip would remove the gradient
-                  of {pct(removed16, 1)} of the tokens as the trainer computes it
-                  ({pct(removed32, 1)} in 32 bits), and the gradients of the two losses would have a
-                  cosine of {f3(cosine16)} ({f3(cosine32)} in 32 bits).
+                  {' '}At such a second pass the clip would remove the gradient of
+                  between {pct(Math.min(...removed16), 1)} and {pct(Math.max(...removed16), 1)} of the
+                  tokens as the trainer computes it (at most {pct(Math.max(...removed32), 1)} in 32
+                  bits). The cosine between the gradients of the two losses would then
+                  be {listed(cosine16.map(f3))} at the {numberWord(g.length)} updates, and {listed(cosine32.map(f3))} in
+                  32 bits. {capital(numberWord(g.length))} updates are too few for an average of such values to mean much. What
+                  they show is that the two losses can part widely at a second pass
+                  {Math.min(...cosine16) < 0.5 ? <>(a cosine of {f3(Math.min(...cosine16))} at update {g[cosine16.indexOf(Math.min(...cosine16))].step})</> : null} and
+                  need not{removed16[0] === Math.max(...removed16) && cosine16[0] > 0.99 ? <>: at the first update the clip removes the gradient of {pct(removed16[0], 1)} of the tokens and the cosine is still {f3(cosine16[0])}</> : null}.
                 </p>
               </>
             );
@@ -563,9 +582,9 @@ export default function PolicyGradients() {
         policy gradient objective”<Cite id="minimax2025" />, which is also what it reduces to when
         the ratio is 1. The code differs from the paper’s formula in three places, none of which
         matters at a ratio of 1 and all of which would matter otherwise.
-        {data ? <> It caps the ratio itself at {data.defaults.epsilon_high}, where the paper caps it at 1 plus a small number.</> : <> It caps the ratio itself at a fixed value, where the paper caps it at 1 plus a small number.</>}
+        {data ? <> It caps the ratio itself at {data.defaults.epsilon_high}, where the paper writes the cap as 1 plus a setting that it tuned and gives no value for.</> : <> It caps the ratio itself at a fixed value, where the paper writes the cap as 1 plus a setting that it tuned and gives no value for.</>}
         {' '}It averages over the tokens of each completion first, where the paper divides once by
-        the number of tokens in the batch. And it keeps the penalty towards the reference model,
+        the number of tokens in the group’s completions. And it keeps the penalty towards the reference model,
         which the paper’s objective does not have.
       </p>
       <h3>What the log of this trainer says</h3>
@@ -721,7 +740,7 @@ export default function PolicyGradients() {
         notes={[
           { at: 'for ppo_epoch in range(args.ppo_update_iters):', text: 'Two passes over the same rollout by default. With a batch of 2 and minibatches of 2, a pass is a single update, so a step makes two updates.' },
           { at: 'approx_kl = (0.5 * (log_ratio ** 2) * resp_policy_mask[inds]).sum() / resp_policy_mask[inds].sum().clamp(min=1)', text: 'A cheap estimate of how far the policy has moved from the one that sampled: half the mean squared logarithm of the ratio.' },
-          { at: 'stop_ppo = True', text: 'If the estimate exceeds the limit, the remaining passes over this rollout are skipped.' },
+          { at: 'stop_ppo = True', text: 'If the estimate exceeds the limit, this pass gets a zero gradient (two notes down) and no further pass over this rollout is made. At the first pass the ratio is 1 and the estimate 0, so with the default of two passes only the second can exceed the limit, and there is no further pass left to skip.' },
           { at: '+ args.kl_coef * kl_ref_penalty)', text: 'The same penalty towards the frozen starting model as in GRPO, added to the loss. The method this trainer descends from adds it to the reward at every token instead.' },
           { at: 'value_loss = 0.5 * (torch.max((mb_resp_values - returns[inds]) ** 2,', text: 'The critic’s loss: squared error against the returns, with the prediction not allowed to move far from its old value in one step.' },
           { at: 'loss = (policy_loss + args.vf_coef * value_loss + aux_loss) * 0.0', text: 'On a stop the loss is multiplied by zero, so every gradient of this pass is zero. The comment says why it is not simply skipped: with several GPUs every process must still run its backward pass.' },
@@ -731,15 +750,27 @@ export default function PolicyGradients() {
       <p>
         The last two notes describe something the stop does not do. A stopped pass has a zero
         gradient, and it still changes the weights, because Adam’s step is built from its memory of
-        earlier gradients<Cite id="kingma2015" />. The experiment repeats the trainer’s first steps
-        and records each pass separately, which the trainer’s log does not: its line for a step is
-        the average over the passes that ran.
+        earlier gradients<Cite id="kingma2015" />. With two passes, then, the stop never saves a
+        pass. All it can do is take the new gradient out of the second one. The experiment makes
+        a few steps with the trainer’s lines and records each pass separately, which the trainer’s
+        log does not: its line for a step is the average over the passes that ran. The first
+        pass’s estimate is 0, so the <code>approx_kl</code> the log shows is half of the value
+        the stop tested{data ? <>, and a second pass at the limit of {data.defaults.ppo.early_stop_kl} appears in the log as {data.defaults.ppo.early_stop_kl / data.defaults.ppo.ppo_update_iters}</> : null}.
+        {data ? (() => {
+          const stopped = runs(data).filter(m => m.early_stops && !repeats(data, m));
+          if (!stopped.length) return null;
+          return (
+            <> In the runs further down, the logged value is above that half
+              at {listed(stopped.map(m => `${m.early_stops!.steps - m.early_stops!.steps_whose_logged_value_rules_a_stop_out} of the ${m.early_stops!.steps} steps of ${named(m)}`))}.
+              Compared with the limit itself, the same column would show {listed(stopped.map(m => String(m.early_stops!.steps_whose_logged_value_is_above_the_limit)))}.</>
+          );
+        })() : null}
       </p>
       {updates ? (
         <Experiment<PolicyResult>
           command={`${RUN} steps`}
           result="policy_gradients.json"
-          what={<>The same {updates.ppo.length} steps of the PPO trainer, one row per pass. “Trainer” columns are computed as the trainer computes them, through its 16-bit forward pass. “32-bit” columns come from the same weights with every number in 32 bits.</>}
+          what={<>{capital(numberWord(updates.ppo.length))} steps made with the PPO trainer’s lines, one row per pass. As in the GRPO experiment, the prompts are the first held-back ones and not the runs’ training prompts, and the critic’s value layer starts from a random draw of this script’s own, so these are not the first steps of the runs further down. “Trainer” columns are computed as the trainer computes them, through its 16-bit forward pass. “32-bit” columns come from the same weights with every number in 32 bits.</>}
         >
           {d => {
             const p = d.single_updates!.ppo, o = d.defaults.ppo;
@@ -785,7 +816,7 @@ export default function PolicyGradients() {
                     estimated move is {sci(first[1].approximate_kl_in_32_bit)}, and through the
                     trainer’s forward pass it is {sci(first[1].approximate_kl)}.
                     {first[1].approximate_kl > 20 * first[1].approximate_kl_in_32_bit
-                      ? <> The first pass’s update changed {pct(first[0].share_of_weights_changed_as_the_16_bit_forward_pass_sees_them, 1)} of the weights as the 16-bit forward pass sees them. {first[0].share_of_weights_changed_as_the_16_bit_forward_pass_sees_them > 0.01 ? <>This is the halfway rounding of lesson 11 again. One update pushes every weight by about the learning rate in the direction that suits this rollout, and each weight that sat on a rounding boundary of the 16-bit forward pass jumps a whole step in that direction. To the forward pass the policy has moved a long way on exactly these tokens. {first[1].stopped_early ? 'The stop that follows is triggered by rounding, not by a policy that has changed.' : ''}</> : null}
+                      ? <> The first pass’s update changed {pct(first[0].share_of_weights_changed_as_the_16_bit_forward_pass_sees_them, 1)} of the weights as the 16-bit forward pass sees them. {first[0].share_of_weights_changed_as_the_16_bit_forward_pass_sees_them > 0.01 ? <>This is the halfway rounding of lesson 11 again. One update pushes every weight by about the learning rate in the direction that suits this rollout, and each weight that sat on a rounding boundary of the 16-bit forward pass jumps a whole step in that direction. To the forward pass the policy has moved a long way on exactly these tokens. {first[1].stopped_early ? 'The stop that follows answers to the policy as the 16-bit forward pass computes it. That policy, the one the trainer samples from and updates, has moved, while the 32-bit weights behind it have barely changed.' : ''}</> : null}
                         {(() => {
                           const later = p.slice(1).filter(s => s.passes.length > 1);
                           if (!later.length) return null;
@@ -827,10 +858,11 @@ export default function PolicyGradients() {
             shorter than the real thing, and lesson 11 showed how little such rates move a weight.
             Each trainer is therefore also run at 50 times its default rates. Over {n(data.split.steps)} steps
             that adds up to about the same total of learning rates as the {n(data.split.steps_of_a_default_run)} steps
-            of a default run, which bounds how far a weight can travel. It does not make the two
+            of a default run, which is a scale for how far a weight can travel. It does not make the two
             equivalent: the short run sees {n(data.split.training)} prompts and the long one all of
-            them. What a full default run does is judged in the next section, from the weights the
-            repository’s author released.
+            them. The weights the repository’s author released come from full runs, and the next
+            section looks at them and at how far they can stand in for a full default run from
+            this starting model.
           </p>
           <p>
             Each run at 50 times the rates is made twice. The trainers call <code>setup_seed(42)</code>,
@@ -847,7 +879,7 @@ export default function PolicyGradients() {
         return (
           <Predict
             id="pg-same-command-twice"
-            question={`The ${same[0].first.includes('grpo') ? 'GRPO' : 'PPO'} command at 50 times the rates is run a second time on the same card. Of the ${n(first.values)} weights each run ends on, how many differ between the two runs in 32 bits?`}
+            question={`The ${same[0].first.includes('grpo') ? 'GRPO' : 'PPO'} command at 50 times the rates is run a second time on the same card. Of the ${n(first.values)} values each run’s weights hold at the end (the embedding table is stored twice, as the output layer too), how many differ between the two runs in 32 bits?`}
             answer={{ kind: 'choice', options: ['None', 'A small share, from rounding on the card', 'Most of them'], correct: first.that_differ_in_32_bits === 0 ? 0 : first.that_differ_in_32_bits < first.values / 2 ? 1 : 2 }}
           >
             <p>
@@ -867,14 +899,14 @@ export default function PolicyGradients() {
         return (
           <Predict
             id="pg-default-steps"
-            question={`Each trainer runs its default command for ${data.split ? n(data.split.steps) : 200} steps. On the held-back prompts, does the reward of the saved model differ from the starting model’s by more than two standard errors?`}
+            question={`Each trainer runs at its default rates for ${data.split ? n(data.split.steps) : 200} steps. On the held-back prompts, does the reward of the saved model differ from the starting model’s by more than two standard errors?`}
             answer={{ kind: 'choice', options: ['Yes, for at least one of the two trainers', 'No, for neither'], correct: moved ? 0 : 1 }}
           >
             <p>
               {quiet.map(m => <span key={m.name}>{label(m)}: {pm(m.against_the_start!.reward)}. </span>)}
               {moved
                 ? <>{listed(standing.map(m => (isGrpo(m) ? 'GRPO' : 'PPO')))}’s difference is more than two standard errors{standing.every(m => Math.abs(m.against_the_start!.reward.difference) < 4 * m.against_the_start!.reward.standard_error) ? '. It is not many more, and with one seed and two trainers tried it is a sign more than a measurement' : ''}.</>
-                : 'Neither difference stands out from its standard error. The first two hundred steps of the default command are, for the saved file, close to not having trained.'}
+                : 'Neither difference stands out from its standard error. The first two hundred steps at the default rates are, for the saved file, close to not having trained.'}
               {quiet[0].mean_move_of_a_weight !== undefined && <> In the {isGrpo(quiet[0]) ? 'GRPO' : 'PPO'} run a weight moved by {sci(quiet[0].mean_move_of_a_weight)} on average, and {pct(quiet[0].share_of_stored_values_equal_to_the_starting_file ?? 0, 1)} of the values in the 16-bit file it saved are the starting file’s values.</>}
             </p>
             {precise.length > 0 && (
@@ -883,8 +915,28 @@ export default function PolicyGradients() {
                 from the 32-bit weights each trainer held when it stopped, before the save rounds
                 them to 16 bits: {precise.map(m => `${isGrpo(m) ? 'GRPO' : 'PPO'} ${pm(m.the_32_bit_weights_against_the_start!.reward)}`).join(', ')}.
                 {precise.some(m => apart(m.the_32_bit_weights_against_the_start!.reward) && Math.abs(m.the_32_bit_weights_against_the_start!.reward.difference) > 1.5 * Math.abs(m.against_the_start!.reward.difference))
-                  ? <> A weight that moved by a few millionths mostly rounds back to its starting value in the file, so the file keeps only a part of what the steps changed. This is the rounding on saving that lesson 11 measured, and it means a short run at these rates has to be judged from the weights in memory or from its resume file, not from the file the trainer writes for use.</>
+                  ? <> The two scorings of one run differ by more than their errors, so the file the trainer writes for use and the weights it held are not the same policy. A weight that moved by a few millionths mostly rounds back to its starting value in the file. This is the rounding on saving that lesson 11 measured.</>
                   : <> The two scorings agree within their standard errors.</>}
+              </p>
+            )}
+            {precise.some(m => m.the_32_bit_weights_as_the_forward_pass_sees_them) && (
+              <p>
+                The second scoring needs as much care as the first. It runs the trainers’ own
+                forward pass, which rounds the 32-bit weights to its 16-bit number type as it reads
+                them.
+                {precise.filter(m => m.the_32_bit_weights_as_the_forward_pass_sees_them).map(m => {
+                  const seen = m.the_32_bit_weights_as_the_forward_pass_sees_them!;
+                  return <span key={m.name}> In the {isGrpo(m) ? 'GRPO' : 'PPO'} run a weight moved by {sci(seen.mean_move_of_a_weight)} on average. As that forward pass sees the weights, {pct(seen.share_of_weights_the_forward_pass_sees_changed, 1)} of them changed, by {sci(seen.mean_move_as_the_forward_pass_sees_it)} on average over all of them, {f1(seen.mean_move_as_the_forward_pass_sees_it / seen.mean_move_of_a_weight)} times the real move.</span>;
+                })}
+                {' '}This is the halfway rounding of the PPO passes above: weights loaded from a
+                16-bit file sit on the rounding boundaries of that number type, and a small push
+                moves many of them a whole step. So these differences are what the trainers’ forward
+                pass makes of the 32-bit weights, which is also the policy each trainer sampled from
+                while it ran. Nothing here scores the 32-bit weights through a 32-bit forward pass,
+                so whether a difference would survive one is not known. A short run at these rates
+                leaves three policies: the saved file, the weights in memory as the trainers’ pass
+                reads them, and the weights in memory in full precision. This page can speak for
+                the first two.
               </p>
             )}
           </Predict>
@@ -1006,18 +1058,28 @@ export default function PolicyGradients() {
                             {!e.decodes_by_itself_to_a_character && e.characters_that_one_more_byte_completes > 0
                               ? <> The token is the bytes <code>{e.bytes}</code>, the start of {e.characters_that_one_more_byte_completes} characters that need one more byte, <span lang="zh">{e.three_of_them[0]}</span> among them. By itself it has no printed form, which is lesson 1’s byte-level vocabulary showing through.</>
                               : null}
-                            {' '}The log dates the collapse: step {e.last_logged_step_with_a_completion_under_the_cap} is the last
+                            {' '}The log dates the end of the collapse and not its start: step {e.last_logged_step_with_a_completion_under_the_cap} is the last
                             with a completion shorter than the training cap{d.split ? <> of {n(d.split.longest_completion)} tokens</> : null}.
                             {lastMoving !== null && lastMoving > e.last_logged_step_with_a_completion_under_the_cap && lastMoving < e.logged_steps
                               ? <> Step {lastMoving} is the last at which the logged approx_kl or clip fraction is above zero. For the {e.logged_steps - lastMoving} steps that were left, the second pass over a rollout found the probabilities of its tokens where the first pass had left them.</>
                               : after.length > 0 && m.log?.clipfrac && m.log?.approx_kl
                                 ? <> In the {after.length} steps after it the logged clip fraction is at most {f3(Math.max(...after.map(i => m.log!.clipfrac[i])))} and the logged approx_kl at most {sci(Math.max(...after.map(i => m.log!.approx_kl[i])))}.</>
                                 : null}
-                            {' '}This is a state a policy gradient does not leave by itself. Every term of the
-                            actor’s loss, the penalty towards the reference included, reaches the weights
-                            through the gradient of the log-probability of the sampled tokens, and for a token
-                            with a probability of 99.99% that gradient is nearly zero. The samples no longer
-                            differ either, so there is nothing for a reward to choose between.
+                            {' '}In those steps the run did not leave this state, and two
+                            things held it there. Every term of the actor’s loss, the penalty towards the
+                            reference included, reaches the weights through the gradient of the
+                            log-probability of the sampled tokens, and for a token with a probability of
+                            99.99% that gradient is nearly zero. The samples no longer differ either, so
+                            there is nothing for a reward to choose between.
+                            {e.the_starting_model_on_the_same_token_repeated && e.the_starting_model_on_the_same_token_repeated.at.length > 1 ? (r => {
+                              const firstCopy = r.at[0], lastCopy = r.at[r.at.length - 1];
+                              return lastCopy.log_probability > firstCopy.log_probability / 4
+                                ? <> And the penalty that should pull the policy back has little to pull with, because the reference model goes along with the repetition. In a 32-bit pass over the first scoring prompt followed by copies of the token, the starting model gives copy {firstCopy.copy} a log-probability of {signed(firstCopy.log_probability, 1)} and copy {lastCopy.copy} one of {signed(lastCopy.log_probability, 2)}{r.mean_penalty_from_copy_50_on_for_a_policy_certain_of_the_token !== null ? <>, which makes the penalty about {f2(r.mean_penalty_from_copy_50_on_for_a_policy_certain_of_the_token)} per token from the 50th copy on</> : null}. A model that has read the same token a hundred times expects it again.</>
+                                : null;
+                            })(e.the_starting_model_on_the_same_token_repeated) : null}
+                            {' '}Whether a longer run would have stayed there is not shown. Adam divides by
+                            a memory of past gradients, and once the memory of the large early ones has
+                            faded it enlarges small gradients again.
                           </>
                         );
                       })() : apart(a.tokens) && a.tokens.difference > 0 && apart(a.ended) && a.ended.difference < 0
@@ -1071,7 +1133,7 @@ export default function PolicyGradients() {
                   {(() => {
                     const fallen = find(d, versus.second), released = find(d, RELEASED.ppo)?.against_the_start;
                     return fallen?.never_ends && released && apart(released.reward) && released.reward.difference > 0
-                      ? <> Most of the gap is the collapse of one run at 50 times its rates, which is no verdict on the method. The released PPO weights of the next section, which the repository’s author trained, gained {f2(released.reward.difference)} on the same prompts.</>
+                      ? <> Most of the gap is the collapse of one run at 50 times its rates, which is no verdict on the method. The released PPO weights of the next section, which the repository’s author trained, stand {f2(released.reward.difference)} above the starting model on the same prompts, though that section finds they did not start from it.</>
                       : null;
                   })()}
                 </p>
@@ -1084,10 +1146,12 @@ export default function PolicyGradients() {
         <Experiment<PolicyResult>
           command={RUN}
           result="policy_gradients.json"
-          what={<>The critic of each PPO run, tested on the completions its actor wrote for the held-back prompts. At five points of every completion the critic’s value is compared with the reward the completion went on to get. The score is the share of the reward’s variance that the value explains: 0 is what a constant equal to the mean reward scores, and below 0 is worse than that constant.</>}
+          what={<>The critic of each PPO run, tested on the completions its actor wrote for the held-back prompts. At five points of every completion the critic’s value is compared with the reward the completion went on to get. The score is the share of the reward’s variance that the value explains: 0 is what a constant equal to the mean reward scores, and below 0 is worse than that constant. The second row of each critic gives the same score after its values are shifted, at each point, so that their mean is the mean reward of this test.</>}
         >
           {d => {
             const tested = runs(d).filter(m => m.critic && !repeats(d, m));
+            // The score with the gap between the critic's mean value and this test's mean reward taken out: a wrong level costs the squared gap and says nothing about what the critic can tell apart.
+            const levelled = (t: CriticTest, a: CriticTest['at'][number]) => 1 - (a.mean_squared_error - (a.mean_value - t.mean_reward) ** 2) / t.variance_of_the_reward;
             const best = Math.max(...tested.flatMap(m => m.critic!.trained.at.map(a => a.share_of_the_reward_s_variance_explained)));
             const top = tested.find(m => m.critic!.trained.at.some(a => a.share_of_the_reward_s_variance_explained === best))!;
             const topAt = top.critic!.trained.at.find(a => a.share_of_the_reward_s_variance_explained === best)!;
@@ -1101,6 +1165,7 @@ export default function PolicyGradients() {
                     <tbody>
                       {tested.flatMap(m => [
                         <tr key={m.name}><th scope="row">{label(m)}</th>{m.critic!.trained.at.map(a => <td key={a.where}>{signed(a.share_of_the_reward_s_variance_explained, 2)}</td>)}</tr>,
+                        <tr key={`${m.name} level`}><th scope="row">The same critic, its values shifted to the mean reward of this test</th>{m.critic!.trained.at.map(a => <td key={a.where}>{signed(levelled(m.critic!.trained, a), 2)}</td>)}</tr>,
                         <tr key={`${m.name} before`}><th scope="row">The same completions, a critic with an untrained value layer</th>{m.critic!.before_training.at.map(a => <td key={a.where}>{signed(a.share_of_the_reward_s_variance_explained, 2)}</td>)}</tr>,
                       ])}
                     </tbody>
@@ -1117,6 +1182,23 @@ export default function PolicyGradients() {
                     <span key={m.name}> The row of {named(m)} asks less than the others. Its actor writes the same token at every position for every prompt, so the only thing left for its critic to predict is how the reward model’s score of that one non-answer changes with the prompt.</span>
                   ))}
                 </p>
+                {d.split && d.split.longest_completion < d.defaults.longest_completion && (
+                  <p>
+                    The second row of each critic is there because this test is not quite the
+                    critic’s training. The test lets a completion run
+                    to {n(d.defaults.longest_completion)} tokens, and the runs capped it
+                    at {n(d.split.longest_completion)}. A longer completion can earn a different
+                    reward, and a critic whose values sit at the level of its training rewards is
+                    then wrong by a constant, which the score counts in full.
+                    {tested.map(m => {
+                      const t = m.critic!.trained, gaps = t.at.map(a => a.mean_value - t.mean_reward), shifted = t.at.map(a => levelled(t, a));
+                      return (
+                        <span key={m.name}> For {named(m)} the critic’s mean value is {signed(Math.min(...gaps), 2)} to {signed(Math.max(...gaps), 2)} away from the test’s mean reward of {signed(t.mean_reward, 2)}{m.logged_reward ? <>, where the run’s log averaged {signed(m.logged_reward.last_quarter, 2)} over its last {m.logged_reward.steps_in_a_quarter} steps</> : null}. With that level taken out it explains {pct(Math.min(...shifted))} to {pct(Math.max(...shifted))}.
+                          {m.never_ends && m.scored && m.scored.parts.length <= -0.499 ? <> Here the level is the whole story of the negative row. The collapsed actor writes its one token to the cap, and every completion of the test is then longer than the length rule allows, which at the training cap it was not.</> : null}</span>
+                      );
+                    })}
+                  </p>
+                )}
               </>
             );
           }}
@@ -1127,7 +1209,7 @@ export default function PolicyGradients() {
       <p>
         The repository’s author published the weights of full runs of both trainers,
         as <code>grpo_768.pth</code> and <code>ppo_actor_768.pth</code>. They are the only evidence
-        on this page of what the complete procedure does, and the README makes two claims about
+        on this page of where a complete run arrives, and the README makes two claims about
         them: that under PPO the reward improves slowly, and that under GRPO the “reward shows a
         more stable upward trend, reaching around 4”. The highest reward the function can give
         is 4.75.
@@ -1135,18 +1217,18 @@ export default function PolicyGradients() {
       <Experiment<PolicyResult>
         command={RUN}
         result="policy_gradients.json"
-        what={<>The released weights of both trainers against the chat model they start from, scored on the same {data ? data.start.prompts : ''} prompts with {data ? data.defaults.group : ''} completions each of up to {data ? n(data.defaults.longest_completion) : ''} tokens. Changes are averaged per prompt, with the standard error over prompts.</>}
+        what={<>The released weights of both trainers against this lesson’s starting model, the released chat model <code>full_sft_768.pth</code>, scored on the same {data ? data.start.prompts : ''} prompts with {data ? data.defaults.group : ''} completions each of up to {data ? n(data.defaults.longest_completion) : ''} tokens. Differences are averaged per prompt, with the standard error over prompts.{data?.origin_of_the_released_weights ? <> The second table compares the files themselves, value by value, and says how the first one may be read.</> : null}</>}
       >
         {d => {
           const released = d.models.filter(m => m.kind === 'released' && m.against_the_start);
           if (!released.length) return <NeedsResult command={`${RUN} score`} />;
           const base = d.start_scored_again?.scored ?? d.start;
-          const bounds = d.single_updates?.released;
+          const origin = d.origin_of_the_released_weights;
           return (
             <>
               <div className="table-wrap">
                 <table className="data data--long">
-                  <thead><tr><th>Weights</th><th>Reward</th>{AGAINST_HEAD}</tr></thead>
+                  <thead><tr><th>Weights</th><th>Reward</th>{againstHead('Reward minus the starting model’s')}</tr></thead>
                   <tbody>
                     {released.map(m => <AgainstRow key={m.name} name={label(m)} a={m.against_the_start!} lead={<td>{signed(m.scored!.reward, 2)}</td>} />)}
                   </tbody>
@@ -1173,24 +1255,79 @@ export default function PolicyGradients() {
                 {released.map(m => {
                   const a = m.against_the_start!;
                   const rules = a.length.difference + a.thinking_length.difference + a.one_closing_tag.difference + a.repetition.difference;
-                  return <span key={m.name}>Of the {m.name === RELEASED.grpo ? 'GRPO' : 'PPO'} weights’ change of {signed(a.reward.difference, 2)}, {signed(a.reward_model.difference, 2)} is the reward model’s score and {signed(rules, 2)} the four rules together, with completions that are {Math.abs(Math.round(a.tokens.difference))} tokens {a.tokens.difference < 0 ? 'shorter' : 'longer'} on average. </span>;
+                  return <span key={m.name}>Of the {m.name === RELEASED.grpo ? 'GRPO' : 'PPO'} weights’ difference of {signed(a.reward.difference, 2)} from the starting model, {signed(a.reward_model.difference, 2)} is the reward model’s score and {signed(rules, 2)} the four rules together, with completions that are {Math.abs(Math.round(a.tokens.difference))} tokens {a.tokens.difference < 0 ? 'shorter' : 'longer'} on average. </span>;
                 })}
               </p>
-              {bounds && (
-                <p>
-                  One more check uses only the files. An Adam step moves a weight by about the
-                  learning rate when its gradients keep agreeing in sign, and in the worst case the
-                  paper works out by {f1(Object.values(bounds)[0]?.largest_step_in_learning_rates ?? 3.2)} times
-                  the rate<Cite id="kingma2015" />. A run therefore cannot move any weight further
-                  than that many times the sum of its learning rates.
-                  {Object.entries(bounds).map(([name, b]) => (
-                    <span key={name}> For a default {name === RELEASED.grpo ? 'GRPO' : 'PPO'} run that sum is {sci(b.summed_learning_rates_of_a_default_run)}. The released {name === RELEASED.grpo ? 'GRPO' : 'PPO'} file differs from the starting file by up to {sci(b.largest_move_of_a_stored_value)}, which is {f1(b.largest_move_of_a_stored_value / b.summed_learning_rates_of_a_default_run)} times the sum, and {pct(b.share_of_stored_values_that_moved_further_than_a_default_run_can, 2)} of its values moved further than the worst case allows.</span>
-                  ))}
-                  {Object.values(bounds).some(b => b.share_of_stored_values_that_moved_further_than_a_default_run_can > 0.001 && b.largest_move_of_a_stored_value > 10 * b.summed_learning_rates_of_a_default_run)
-                    ? <> A file with such values was not produced by one default run from the released chat model: it had a higher rate, more steps or another starting point. The command in the README is then not the whole recipe for these weights.</>
-                    : <> By this check alone, neither file is clearly outside what one default run from the released chat model could produce.</>}
-                </p>
-              )}
+              {origin && (() => {
+                const GROUPS = ['token embeddings', 'normalisation gains', 'all other weights'] as const;
+                const START = 'the chat model the trainers start from', OWN = 'this lesson';
+                const title = (name: string) => (name === START ? 'this lesson’s starting model' : name === RELEASED.grpo ? 'the released GRPO weights' : name === RELEASED.ppo ? 'the released PPO weights' : name.replace('this lesson\'s', 'this lesson’s'));
+                const pair = (a: string, b: string) => origin.share_of_stored_values_equal.find(p => (p.first === a && p.second === b) || (p.first === b && p.second === a));
+                const released = pair(RELEASED.grpo, RELEASED.ppo), grpoStart = pair(RELEASED.grpo, START), ppoStart = pair(RELEASED.ppo, START);
+                const own = origin.share_of_stored_values_equal.filter(p => p.first.startsWith(OWN));
+                const ownPair = own.find(p => p.second.startsWith(OWN)), ownStart = own.filter(p => p.second === START);
+                const releasedMove = origin.moves_away_from_the_starting_file.find(m => m.first === RELEASED.grpo), ownMove = origin.moves_away_from_the_starting_file.find(m => m.first.startsWith(OWN));
+                if (!released || !grpoStart || !ppoStart || !ownPair || ownStart.length < 2 || !releasedMove || !ownMove) return null;
+                const sharedTable = released['token embeddings'] > 0.999 && grpoStart['token embeddings'] < 0.5 && ownPair['token embeddings'] < 0.5;
+                const sameDirection = releasedMove.cosine_between_the_two_moves > 0.5 && Math.abs(ownMove.cosine_between_the_two_moves) < 0.1;
+                return (
+                  <>
+                    <div className="table-wrap">
+                      <table className="data data--long">
+                        <thead><tr><th>Share of stored values that are equal in</th>{GROUPS.map(g => <th key={g}>{capital(g)} ({n(origin.stored_values[g])} values)</th>)}</tr></thead>
+                        <tbody>
+                          {origin.share_of_stored_values_equal.map(p => (
+                            <tr key={`${p.first} ${p.second}`}><th scope="row">{title(p.first)} and {title(p.second)}</th>{GROUPS.map(g => <td key={g}>{p[g] === 1 ? 'all' : pct(p[g], 1)}</td>)}</tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <p>
+                      The first table invites a reading that the files do not allow: that the two
+                      rows show what each trainer did to the starting model. Both trainers start by
+                      default from a file named <code>full_sft_768.pth</code>, and the README’s
+                      commands pass nothing else. Whether the released file of that name is what
+                      the released runs started from can be asked of the files, because a run
+                      changes some of the values a 16-bit file stores and leaves others, and two
+                      runs change different ones. This lesson’s own GRPO and PPO runs at 50 times
+                      the rates, whose learning rates sum to about a default run’s, show how that
+                      looks for runs known to start from this file. They
+                      keep {pct(ownStart[0]['token embeddings'], 1)} and {pct(ownStart[1]['token embeddings'], 1)} of
+                      the embedding table’s stored values, and agree with each other
+                      on {pct(ownPair['token embeddings'], 1)}.
+                    </p>
+                    <p>
+                      The two released files agree with each other
+                      on {released['token embeddings'] === 1 ? 'every value' : pct(released['token embeddings'], 1)} of
+                      the embedding table, and with this lesson’s starting model
+                      on {pct(grpoStart['token embeddings'], 1)}.
+                      {sharedTable
+                        ? <> Two separate runs that each changed most of a table do not arrive at the same table. So the released files share an ancestor in which the embedding table already held these values, that ancestor is not this file, and whatever was trained after it left the embedding table untouched, which these trainers as they stand do not.</>
+                        : null}
+                      {' '}Outside the embedding table and the normalisation gains, the difference between
+                      the released GRPO weights and the starting model has a cosine
+                      of {f2(releasedMove.cosine_between_the_two_moves)} with the difference between
+                      the released PPO weights and the starting model. For this lesson’s two runs
+                      the same cosine is {f2(ownMove.cosine_between_the_two_moves)}.
+                      {sameDirection
+                        ? <> Runs that part from a common start move away from it in unrelated directions. The two released files lie in nearly the same direction from this file, and are closer to each other (a mean difference of {sci(releasedMove.mean_difference_between_the_two_files)} per weight) than either is to it ({sci(releasedMove.mean_move_of_the_first)} and {sci(releasedMove.mean_move_of_the_second)}).</>
+                        : null}
+                    </p>
+                    {sharedTable && (
+                      <p>
+                        So the differences of the first table
+                        ({released && listed(d.models.filter(m => m.kind === 'released' && m.against_the_start).map(m => signed(m.against_the_start!.reward.difference, 2)))}) are
+                        differences between two released models and this lesson’s starting model.
+                        They are not a measurement of what GRPO or PPO changed, because the model
+                        those runs changed is not among the released files. What it was, and
+                        whether the README’s command run from the released chat model would arrive
+                        anywhere near these weights, the files cannot say. This lesson’s own
+                        evidence on that is the runs above.
+                      </p>
+                    )}
+                  </>
+                );
+              })()}
             </>
           );
         }}
@@ -1314,7 +1451,7 @@ export default function PolicyGradients() {
             title: 'For language models',
             items: [
               { id: 'ouyang2022', why: 'PPO on a language model with a learned reward and a penalty for leaving the fine-tuned model: the recipe both trainers of this lesson descend from.' },
-              { id: 'shao2024', why: 'Section 4.1 introduces GRPO: the group baseline, the penalty in the loss and its estimator, and the single update per round of sampling. All GRPO quotations are from there and from section 4.2.' },
+              { id: 'shao2024', why: 'Section 4.1 introduces GRPO: the group baseline, the penalty in the loss and its estimator, and the single update per round of sampling. The GRPO quotations are from there, from section 4.2 and from the introduction.' },
               { id: 'minimax2025', why: 'Section 3.1 introduces CISPO and explains what the clip discards when a sample is reused many times. It is a technical report and the only source for the method.' },
               { id: 'cai2024', why: 'The model family of the reward model used here.' },
             ],
@@ -1322,7 +1459,7 @@ export default function PolicyGradients() {
           {
             title: 'The optimizer',
             items: [
-              { id: 'kingma2015', why: 'Section 2 again: an Adam step is about the size of the learning rate and is built from running averages, which explains both the bound on how far a run can move a weight and the step taken on a stopped pass.' },
+              { id: 'kingma2015', why: 'Section 2 again: an Adam step is about the size of the learning rate and is built from running averages, which explains the step that is still taken on a stopped pass.' },
             ],
           },
         ]}

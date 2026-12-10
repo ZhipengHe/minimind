@@ -196,7 +196,77 @@
   "share_of_positions_with_one_token_left": 0.5786879537113927,
   "mean_probability_of_the_kept_tokens_before_filtering": 0.8734690530064921,
   "share_of_sampled_tokens_outside_the_kept_set_when_recomputed_in_32_bit": 0.0019015079936555896,
-  "mean_difference_of_the_stored_log_probability_from_32_bit": 0.015887762785469408
+  "mean_difference_of_the_stored_log_probability_from_32_bit": 0.015887762785469408,
+  "completions": 144
+ },
+ "origin_of_the_released_weights": {
+  "stored_values": {
+   "token embeddings": 4915200,
+   "normalisation gains": 14592,
+   "all other weights": 58982400
+  },
+  "share_of_stored_values_equal": [
+   {
+    "first": "the released GRPO weights",
+    "second": "the released PPO weights",
+    "token embeddings": 1.0,
+    "normalisation gains": 0.9992461622807017,
+    "all other weights": 0.04810758802625868
+   },
+   {
+    "first": "the released GRPO weights",
+    "second": "the chat model the trainers start from",
+    "token embeddings": 0.09134175618489583,
+    "normalisation gains": 0.8182565789473685,
+    "all other weights": 0.0345809088812934
+   },
+   {
+    "first": "the released PPO weights",
+    "second": "the chat model the trainers start from",
+    "token embeddings": 0.09134175618489583,
+    "normalisation gains": 0.8175712719298246,
+    "all other weights": 0.03220535278320313
+   },
+   {
+    "first": "this lesson's GRPO run at 50 times the rates",
+    "second": "this lesson's PPO run at 50 times the rates",
+    "token embeddings": 0.050815226236979164,
+    "normalisation gains": 0.8683525219298246,
+    "all other weights": 0.019796261257595486
+   },
+   {
+    "first": "this lesson's GRPO run at 50 times the rates",
+    "second": "the chat model the trainers start from",
+    "token embeddings": 0.07732096354166666,
+    "normalisation gains": 0.9701891447368421,
+    "all other weights": 0.03460133870442708
+   },
+   {
+    "first": "this lesson's PPO run at 50 times the rates",
+    "second": "the chat model the trainers start from",
+    "token embeddings": 0.060638427734375,
+    "normalisation gains": 0.8884320175438597,
+    "all other weights": 0.024017673068576387
+   }
+  ],
+  "moves_away_from_the_starting_file": [
+   {
+    "first": "the released GRPO weights",
+    "second": "the released PPO weights",
+    "cosine_between_the_two_moves": 0.778950416770309,
+    "mean_move_of_the_first": 0.00011252398125381862,
+    "mean_move_of_the_second": 0.000119687539383651,
+    "mean_difference_between_the_two_files": 7.853362398034531e-05
+   },
+   {
+    "first": "this lesson's GRPO run at 50 times the rates",
+    "second": "this lesson's PPO run at 50 times the rates",
+    "cosine_between_the_two_moves": 0.010282565073280724,
+    "mean_move_of_the_first": 0.00010919943650252309,
+    "mean_move_of_the_second": 0.00015820960651884283,
+    "mean_difference_between_the_two_files": 0.0001914109573843032
+   }
+  ]
  },
  "released_in_the_first_measurement": {
   "the released GRPO weights": {
@@ -1369,23 +1439,7 @@
      "critic_loss": 0.36067335307598114
     }
    }
-  ],
-  "released": {
-   "the released GRPO weights": {
-    "steps_of_a_default_run": 9751,
-    "summed_learning_rates_of_a_default_run": 0.0016090500000000047,
-    "largest_step_in_learning_rates": 3.1622776601683773,
-    "largest_move_of_a_stored_value": 0.0046939849853515625,
-    "share_of_stored_values_that_moved_further_than_a_default_run_can": 0.0
-   },
-   "the released PPO weights": {
-    "steps_of_a_default_run": 9751,
-    "summed_learning_rates_of_a_default_run": 0.003217965000000004,
-    "largest_step_in_learning_rates": 3.1622776601683773,
-    "largest_move_of_a_stored_value": 0.0046939849853515625,
-    "share_of_stored_values_that_moved_further_than_a_default_run_can": 0.0
-   }
-  }
+  ]
  },
  "models": [
   {
@@ -6012,6 +6066,36 @@
     "positions_where_it_is_the_most_probable_token": 8,
     "probability_at_the_first_position": 0.9998571872711182,
     "lowest_probability_at_the_later_positions": 0.9999672174453735,
+    "the_starting_model_on_the_same_token_repeated": {
+     "copies": 300,
+     "at": [
+      {
+       "copy": 1,
+       "log_probability": -18.99000358581543
+      },
+      {
+       "copy": 2,
+       "log_probability": -10.955342292785645
+      },
+      {
+       "copy": 5,
+       "log_probability": -9.359535217285156
+      },
+      {
+       "copy": 20,
+       "log_probability": -3.544987440109253
+      },
+      {
+       "copy": 100,
+       "log_probability": -0.9097292423248291
+      },
+      {
+       "copy": 300,
+       "log_probability": -0.5635165572166443
+      }
+     ],
+     "mean_penalty_from_copy_50_on_for_a_policy_certain_of_the_token": 0.2694573998451233
+    },
     "last_logged_step_with_a_completion_under_the_cap": 127,
     "logged_steps": 200
    }
@@ -7826,6 +7910,11 @@
      "difference": 0.054689062499999996,
      "standard_error": 0.01391579287198147
     }
+   },
+   "the_32_bit_weights_as_the_forward_pass_sees_them": {
+    "mean_move_of_a_weight": 2.4085322033927467e-06,
+    "mean_move_as_the_forward_pass_sees_it": 7.797640960939306e-06,
+    "share_of_weights_the_forward_pass_sees_changed": 0.1055931772047966
    }
   },
   {
@@ -10549,6 +10638,11 @@
      "difference": -0.03906406250000001,
      "standard_error": 0.01563579759730556
     }
+   },
+   "the_32_bit_weights_as_the_forward_pass_sees_them": {
+    "mean_move_of_a_weight": 4.5511733601439775e-06,
+    "mean_move_as_the_forward_pass_sees_it": 8.70024143955374e-06,
+    "share_of_weights_the_forward_pass_sees_changed": 0.1404408581978524
    }
   },
   {
@@ -14961,6 +15055,36 @@
     "positions_where_it_is_the_most_probable_token": 8,
     "probability_at_the_first_position": 0.9998571872711182,
     "lowest_probability_at_the_later_positions": 0.9999672174453735,
+    "the_starting_model_on_the_same_token_repeated": {
+     "copies": 300,
+     "at": [
+      {
+       "copy": 1,
+       "log_probability": -18.99000358581543
+      },
+      {
+       "copy": 2,
+       "log_probability": -10.955342292785645
+      },
+      {
+       "copy": 5,
+       "log_probability": -9.359535217285156
+      },
+      {
+       "copy": 20,
+       "log_probability": -3.544987440109253
+      },
+      {
+       "copy": 100,
+       "log_probability": -0.9097292423248291
+      },
+      {
+       "copy": 300,
+       "log_probability": -0.5635165572166443
+      }
+     ],
+     "mean_penalty_from_copy_50_on_for_a_policy_certain_of_the_token": 0.2694573998451233
+    },
     "last_logged_step_with_a_completion_under_the_cap": 127,
     "logged_steps": 200
    }
