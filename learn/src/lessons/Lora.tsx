@@ -387,7 +387,7 @@ export default function Lora() {
           {data.data.met_in_fine_tuning && data.data.met_in_pretraining ? (data.data.met_in_fine_tuning.asked_there_too + data.data.met_in_pretraining.found_in_a_text_there === 0
             ? <> None of the held-back questions is asked in the fine-tuning file of lesson 8, and none appears word for word in the pretraining file of lesson 7.</>
             : <> {n(data.data.met_in_fine_tuning.asked_there_too)} of the held-back questions are also asked in the fine-tuning file of lesson 8 and {n(data.data.met_in_pretraining.found_in_a_text_there)} appear word for word in the pretraining file of lesson 7.</>) : null}
-          {data.data.met_in_fine_tuning && data.data.met_in_pretraining ? <> Those are the two small data files of this repository. The README does not say which files made the released chat model, and its larger files were not searched, so this is a statement about where one could look and not about what the starting model has seen.</> : null}
+          {data.data.met_in_fine_tuning && data.data.met_in_pretraining ? <> Those are the two small data files of this repository. The README names two larger files as the ones for reproducing the released chat model and does not say whether the small ones are contained in them; the larger files were not searched. So this is a statement about where one could look and not about what the starting model has seen.</> : null}
           {data.data.held_out_against_the_window ? <> {n(data.data.held_out_against_the_window.longer_than_the_window)} of the {n(data.data.held_out_against_the_window.conversations)} held-back conversations are longer than the trainer’s window of {data.data.held_out_against_the_window.window} tokens (their median is {data.data.held_out_against_the_window.median_tokens}). Training and scoring both stop at the window, so {pct(data.data.held_out_against_the_window.share_of_tokens_beyond_the_window)} of the tokens are never read and those answers are graded without their ending.</> : null}
           {' '}The answers in that file, and everything
           a model writes about medicine on this page, are material for studying a training method.
@@ -402,10 +402,11 @@ export default function Lora() {
         scored at every hundredth step on three sets of text none of them trained on: the held-back
         medical questions, general conversations from lesson 8’s data, and pretraining text. The last
         two show what the new skill costs elsewhere, with one caution. Both are drawn from the two
-        small data files of lessons 7 and 8. The README does not say which files made the released
-        chat model. If these were among them, its loss there is a loss on its own training text,
-        and a rise can be the loosening of a fit to those particular texts as much as a loss of
-        general skill. The commands are printed
+        small data files of lessons 7 and 8. The README names two larger files as the ones for
+        reproducing the released chat model, and does not say whether the small ones are part of
+        them. If they are, its loss there is a loss on its own training text, and a rise can be the
+        loosening of a fit to those particular texts as much as a loss of general skill. The
+        commands are printed
         by <code>{RUN} prepare</code>.
       </p>
       {data && ranked(data).length > 1 ? (
