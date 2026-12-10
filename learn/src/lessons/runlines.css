@@ -1,5 +1,6 @@
 /* Several training runs on one chart (lessons 9 and 10). */
 .runlines { --ramp-1: color-mix(in oklab, var(--blue) 30%, var(--paper)); --ramp-2: color-mix(in oklab, var(--blue) 55%, var(--paper)); --ramp-3: color-mix(in oklab, var(--blue) 80%, var(--paper)); --ramp-4: var(--blue); }
+.runlines .lab__choice { flex-wrap: wrap; max-inline-size: 100%; border-radius: 18px; }
 .runlines__chart { block-size: 240px; }
 .runlines__line { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; transition: opacity 0.2s; }
 .runlines__line--dim { opacity: 0.18; }

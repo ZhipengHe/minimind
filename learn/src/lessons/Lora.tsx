@@ -25,6 +25,8 @@ interface LoraResult {
   data: {
     conversations_in_the_file: number; dropped_as_repeated_questions: number; training: number; held_out: number; window: number;
     held_out_scored: number; general_conversations: number; pretraining_texts: number; identity_conversations: number; questions_in_the_identity_file: string[];
+    met_in_fine_tuning?: { file: string; held_out_questions: number; asked_there_too: number } | null;
+    met_in_pretraining?: { file: string; held_out_questions: number; found_in_a_text_there: number } | null;
   };
   defaults: { rank: number; epochs: number; batch_size: number; learning_rate: number; window: number; base: string; full_fine_tuning_learning_rate: number; full_fine_tuning_epochs: number; full_fine_tuning_window: number; full_fine_tuning_batch_size: number };
   adapted: {
@@ -67,6 +69,10 @@ const f2 = (v: number) => v.toFixed(2);
 const f3 = (v: number) => v.toFixed(3);
 const signed = (v: number, digits = 3) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(digits)}`;
 const sci = (v: number) => (v === 0 ? '0' : v.toExponential(1));
+const sciSigned = (v: number) => (v === 0 ? '0' : `${v < 0 ? '−' : '+'}${Math.abs(v).toExponential(1)}`);
+const f1 = (v: number) => v.toFixed(1);
+const climbs = (v: number[]) => v.every((x, i) => i === 0 || x > v[i - 1]);
+const ranksNamed = (r: (number | undefined)[]) => `${r.length > 1 ? 'ranks' : 'rank'} ${listing(r.map(String))}`;
 const megabytes = (bytes: number) => `${(bytes / 1e6).toFixed(bytes < 1e7 ? 2 : 0)} MB`;
 const listing = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
 const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
@@ -357,7 +363,11 @@ export default function Lora() {
           of one question and one answer. {n(data.data.dropped_as_repeated_questions)} of them repeat a
           question that is already there and were dropped, so that no question is both trained on and
           tested. Of the rest, {n(data.data.held_out)} chosen at random were held back, and every run
-          below trained on the other {n(data.data.training)}. The answers in that file, and everything
+          below trained on the other {n(data.data.training)}.
+          {data.data.met_in_fine_tuning && data.data.met_in_pretraining ? (data.data.met_in_fine_tuning.asked_there_too + data.data.met_in_pretraining.found_in_a_text_there === 0
+            ? <> None of the held-back questions is asked in lesson 8’s fine-tuning file, and none appears word for word in the pretraining file, so as far as those two files show they are new to the starting model too.</>
+            : <> {n(data.data.met_in_fine_tuning.asked_there_too)} of the held-back questions are also asked in lesson 8’s fine-tuning file and {n(data.data.met_in_pretraining.found_in_a_text_there)} appear word for word in the pretraining file, so the starting model may have met those before.</>) : null}
+          {' '}The answers in that file, and everything
           a model writes about medicine on this page, are material for studying a training method.
           They are not medical information to act on.
         </p>
@@ -369,9 +379,35 @@ export default function Lora() {
         trainer’s own learning rate, with the batch size and window of the adapter runs. All six are
         scored at every hundredth step on three sets of text none of them trained on: the held-back
         medical questions, general conversations from lesson 8’s data, and pretraining text. The last
-        two show what the new skill costs elsewhere. The commands are printed
+        two show what the new skill costs elsewhere, with one caution. Both are drawn from the files
+        the starting model was itself trained on, if it was made by the README’s recipe. Its loss
+        there is then a loss on its own training text, and a rise can be the loosening of a fit to
+        those particular texts as much as a loss of general skill. The commands are printed
         by <code>{RUN} prepare</code>.
       </p>
+      {data && ranked(data).length > 1 ? (
+        <Predict
+          id="lora-rank"
+          question={<>Rank {ranked(data)[ranked(data).length - 1].rank} trains {Math.round(ranked(data)[ranked(data).length - 1].trained_weights / ranked(data)[0].trained_weights)} times as many numbers as rank {ranked(data)[0].rank}. Rank {ranked(data)[0].rank} lowered the loss on the held-back questions by some amount. How many times that amount did rank {ranked(data)[ranked(data).length - 1].rank} lower it by?</>}
+          answer={{
+            kind: 'choice',
+            options: ['The same amount: the two cannot be told apart', 'Less than one and a half times that amount', 'Between one and a half and three times that amount', 'More than three times that amount'],
+            correct: ((low, high) => {
+              const more = paired(high.held_out_loss_by_conversation, low.held_out_loss_by_conversation);
+              const ratio = end(high).held_out_medical.change / end(low).held_out_medical.change;
+              return !apart(more) ? 0 : ratio < 1.5 ? 1 : ratio <= 3 ? 2 : 3;
+            })(ranked(data)[0], ranked(data)[ranked(data).length - 1]),
+          }}
+        >
+          <p>
+            Rank {ranked(data)[0].rank} changed the loss by {signed(end(ranked(data)[0]).held_out_medical.change)} and
+            rank {ranked(data)[ranked(data).length - 1].rank} by {signed(end(ranked(data)[ranked(data).length - 1]).held_out_medical.change)},
+            which is {f2(end(ranked(data)[ranked(data).length - 1]).held_out_medical.change / end(ranked(data)[0]).held_out_medical.change)} times
+            as much. The table below has every rank, with the differences measured conversation by
+            conversation.
+          </p>
+        </Predict>
+      ) : null}
       {data && data.runs.length ? (
         <RunLines
           title="Every run, on text it did not train on"
@@ -393,29 +429,6 @@ export default function Lora() {
           }))}
         />
       ) : <NeedsResult command={RUN} />}
-      {data && ranked(data).length > 1 ? (
-        <Predict
-          id="lora-rank"
-          question={<>Rank {ranked(data)[ranked(data).length - 1].rank} trains {Math.round(ranked(data)[ranked(data).length - 1].trained_weights / ranked(data)[0].trained_weights)} times as many numbers as rank {ranked(data)[0].rank}. Rank {ranked(data)[0].rank} lowered the loss on the held-back questions by some amount. How much more did rank {ranked(data)[ranked(data).length - 1].rank} lower it?</>}
-          answer={{
-            kind: 'choice',
-            options: ['No more: the two cannot be told apart', 'Less than half as much again', 'Between half as much again and twice as much', 'More than twice as much'],
-            correct: ((low, high) => {
-              const more = paired(high.held_out_loss_by_conversation, low.held_out_loss_by_conversation);
-              const ratio = end(high).held_out_medical.change / end(low).held_out_medical.change;
-              return !apart(more) ? 0 : ratio < 1.5 ? 1 : ratio <= 2 ? 2 : 3;
-            })(ranked(data)[0], ranked(data)[ranked(data).length - 1]),
-          }}
-        >
-          <p>
-            Rank {ranked(data)[0].rank} changed the loss by {signed(end(ranked(data)[0]).held_out_medical.change)} and
-            rank {ranked(data)[ranked(data).length - 1].rank} by {signed(end(ranked(data)[ranked(data).length - 1]).held_out_medical.change)},
-            which is {f2(end(ranked(data)[ranked(data).length - 1]).held_out_medical.change / end(ranked(data)[0]).held_out_medical.change)} times
-            as much. The table below has every rank, with the differences measured conversation by
-            conversation.
-          </p>
-        </Predict>
-      ) : null}
       <Experiment<LoraResult>
         command={RUN}
         result="lora.json"
@@ -427,6 +440,15 @@ export default function Lora() {
           const steps = ranks.slice(1).map((r, i) => ({ from: ranks[i], to: r, gap: paired(r.held_out_loss_by_conversation, ranks[i].held_out_loss_by_conversation) }));
           const top = ranks[ranks.length - 1];
           const againstFull = full ? paired(top.held_out_loss_by_conversation, full.held_out_loss_by_conversation) : null;
+          const sized = full ? [...ranks, full] : ranks;
+          const costs = sized.every(r => end(r).held_out_medical.change < 0)
+            ? sized.map(r => ({
+              name: r.kind === 'every weight' ? 'every weight' : `rank ${r.rank}`,
+              general: end(r).general_conversations.change / -end(r).held_out_medical.change,
+              pretraining: end(r).pretraining_texts.change / -end(r).held_out_medical.change,
+            }))
+            : [];
+          const untouched = sized.filter(r => Math.abs(end(r).pretraining_texts.change) <= 2 * end(r).pretraining_texts.change_standard_error);
           return (
             <>
               <div className="table-wrap">
@@ -447,8 +469,8 @@ export default function Lora() {
                 Each ± above is the spread over texts, which is wide because texts differ. Two runs
                 scored on the same {n(d.data.held_out_scored)} questions can be compared question by
                 question, and that difference is known far more
-                closely. {listing(steps.map(s => `Rank ${s.to.rank} against rank ${s.from.rank}: ${signed(s.gap.mean)} ± ${f3(s.gap.se)}`))}.
-                {againstFull && full ? <> Rank {top.rank} against every weight: {signed(againstFull.mean)} ± {f3(againstFull.se)}, where a positive number means the adapter is worse.</> : null}
+                closely. {listing(steps.map((s, i) => `${i ? 'rank' : 'Rank'} ${s.to.rank} against rank ${s.from.rank}: ${signed(s.gap.mean, 4)} ± ${s.gap.se.toFixed(4)}`))}.
+                {againstFull && full ? <> Rank {top.rank} against every weight: {signed(againstFull.mean, 4)} ± {againstFull.se.toFixed(4)}, where a positive number means the adapter is worse.</> : null}
               </p>
               {noise && second && (
                 <p>
@@ -459,11 +481,51 @@ export default function Lora() {
                   exactly. The two runs’ logged losses differ by at
                   most {sci(noise.largest_difference_in_a_logged_loss)} over {n(noise.logged_lines_compared)} log
                   lines, and their loss on the held-back questions
-                  by {signed(noise.held_out_difference, 4)} ± {noise.held_out_difference_standard_error.toFixed(4)}.
+                  by {sciSigned(noise.held_out_difference)} ± {sci(noise.held_out_difference_standard_error)}.
                   This is not what a different random start would give. That was not measured, so a
                   difference between ranks that is small against the differences above should not be
                   leaned on.
                 </p>
+              )}
+              {full && againstFull && (
+                <>
+                  <p>
+                    {steps.every(s => apart(s.gap) && s.gap.mean < 0)
+                      ? <>Every step up in rank lowered the loss further, by more than twice the standard error of the difference.</>
+                      : <>Not every step up in rank lowered the loss by more than twice the standard error of the difference.</>}
+                    {' '}{apart(againstFull) && againstFull.mean > 0 ? <>No rank matched training every weight.</> : null}
+                    {' '}Rank {top.rank} trained {Math.round(top.trained_weights / ranks[0].trained_weights)} times
+                    as many numbers as rank {ranks[0].rank} for {f2(end(top).held_out_medical.change / end(ranks[0]).held_out_medical.change)} times
+                    its gain, and reached {pct(end(top).held_out_medical.change / end(full).held_out_medical.change)} of
+                    what the full run gained.
+                  </p>
+                  <p>
+                    That is a result about these runs and not yet about the method. Each run made one
+                    pass at its own trainer’s default rate, {d.defaults.learning_rate} for the adapters
+                    and {d.defaults.full_fine_tuning_learning_rate} for every weight, and the adapter
+                    trainer’s default is {d.defaults.epochs} passes, not one. Both trainers also lower
+                    the rate along a cosine to a tenth of where it began, so the last steps of every
+                    run are small ones, and a curve that flattens at its end shows the schedule ending
+                    as much as a run reaching its limit. More passes, or another rate, could move any
+                    row of the table.
+                  </p>
+                  {costs.length > 0 && (
+                    <p>
+                      What did the gain cost? Divide each run’s change on the other two sets by its
+                      gain on the medical questions. On general conversations the price
+                      is {listing(costs.map(c => `${f2(c.general)} for ${c.name}`))}. On pretraining
+                      text it is {listing(costs.map(c => f2(c.pretraining)))}, in the same order.
+                      {' '}{climbs(costs.map(c => c.general))
+                        ? <>On general conversations the price rises with every step in the number of weights trained.</>
+                        : <>On general conversations the price stays between {f2(Math.min(...costs.map(c => c.general)))} and {f2(Math.max(...costs.map(c => c.general)))} without rising at every step.</>}
+                      {' '}{climbs(costs.map(c => c.pretraining))
+                        ? <>On pretraining text it rises at every step, from {f2(costs[0].pretraining)} to {f2(costs[costs.length - 1].pretraining)}.</>
+                        : <>On pretraining text it does not rise at every step.</>}
+                      {untouched.length > 0 && <> The change that {listing(untouched.map(r => (r.kind === 'every weight' ? 'the full run' : `rank ${r.rank}`)))} made to pretraining text is within twice its standard error of none.</>}
+                      {' '}Both prices are for text the starting model was probably trained on, as said above.
+                    </p>
+                  )}
+                </>
               )}
             </>
           );
@@ -500,6 +562,9 @@ export default function Lora() {
           const at = (k: number) => s.directions.indexOf(k);
           const shown = [16, 64].filter(k => at(k) >= 0);
           const adaptedRows = s.layers.filter(l => l.gets_an_adapter);
+          const biggest = [...s.layers].sort((a, b) => b.share_of_all_change - a.share_of_all_change)[0];
+          const others = s.layers.filter(l => l !== biggest);
+          const againstRandom = s.layers.map(l => l.energy_in_top_directions[at(16)] / l.random_matrix_of_the_same_shape[at(16)]);
           return (
             <>
               <div className="table-wrap">
@@ -530,6 +595,17 @@ export default function Lora() {
                 where a random matrix of that shape would
                 have {pct(adaptedRows[0].random_matrix_of_the_same_shape[at(16)], 1)} there.
               </p>
+              <p>
+                The largest share of the change, {pct(biggest.share_of_all_change, 1)}, is
+                in <code>{biggest.layer}</code>{biggest.gets_an_adapter ? '' : ', which gets no adapter'},
+                and {pct(biggest.energy_in_top_directions[at(16)], 1)} of the change there lies in 16
+                directions. Why that matrix moved the most, and along so few directions, was not
+                measured here. In every kind of matrix the top 16 directions hold more of the change
+                than they would of random numbers, by a factor
+                of {f1(Math.min(...againstRandom))} to {f1(Math.max(...againstRandom))}. {others.every(l => l.energy_in_top_directions[at(16)] < 0.5)
+                  ? <>Outside <code>{biggest.layer}</code>, no kind of matrix has half of its change in its top 16 directions.</>
+                  : <>Outside <code>{biggest.layer}</code>, some kinds of matrix also have half of their change in their top 16 directions.</>}
+              </p>
             </>
           );
         }}
@@ -552,6 +628,23 @@ export default function Lora() {
           if (!s) return <NeedsResult command={RUN} />;
           const ranks = ranked(d), whole = s.full_update_cut_to_its_top_directions.find(row => row.directions_kept === null);
           const trained = (k: number | null) => ranks.find(r => r.rank === k);
+          const cuts = s.full_update_cut_to_its_top_directions.filter(row => row.directions_kept !== null);
+          const firstKeeping = (share: number) => (whole ? cuts.find(row => row.change / whole.change >= share)?.directions_kept : undefined);
+          const versus = cuts.flatMap(row => {
+            const adapter = trained(row.directions_kept);
+            if (!adapter) return [];
+            const e = end(adapter).held_out_medical, difference = e.change - row.change;
+            const error = Math.hypot(e.change_standard_error, row.change_standard_error);
+            return [{ rank: adapter.rank, side: Math.abs(difference) <= 2 * error ? 'level' : difference < 0 ? 'ahead' : 'behind' }];
+          });
+          const side = (name: string) => versus.filter(v => v.side === name).map(v => v.rank);
+          const inAdapted = s.full_update_in_the_adapted_layers_only;
+          const beyond = ranks.filter(r => end(r).held_out_medical.change < inAdapted.change - 2 * Math.hypot(end(r).held_out_medical.change_standard_error, inAdapted.change_standard_error));
+          const matrices = s.layers.reduce((sum, l) => sum + l.matrices, 0);
+          const adaptedMatrices = s.layers.filter(l => l.gets_an_adapter).reduce((sum, l) => sum + l.matrices, 0);
+          const adapters = s.adapters.filter(a => !a.name.endsWith('_again')).sort((a, b) => a.rank - b.rank);
+          const overChance = adapters.map(a => a.overlap_with_the_full_run / a.overlap_by_chance);
+          const mostOverlap = Math.max(...adapters.map(a => a.overlap_with_the_full_run));
           return (
             <>
               <div className="table-wrap">
@@ -576,18 +669,38 @@ export default function Lora() {
                 </table>
               </div>
               {whole && (
-                <p>
-                  With every direction kept the change is {signed(whole.change)}, the full run’s own
-                  result. {listing(s.full_update_cut_to_its_top_directions.filter(row => row.directions_kept !== null).map(row => `With ${row.directions_kept} kept, ${pct(row.change / whole.change)} of that gain remains`))}.
-                  Keeping the whole change in the query and output projections alone, and none of it
-                  anywhere else, leaves {pct(s.full_update_in_the_adapted_layers_only.change / whole.change)}.
-                </p>
+                <>
+                  <p>
+                    With every direction kept the change is {signed(whole.change)}, the full run’s own
+                    result. Cut to its top directions, this much of that gain
+                    remains: {listing(cuts.map(row => `${pct(row.change / whole.change)} with ${n(row.directions_kept ?? 0)} kept`))}.
+                    Keeping the whole change in the query and output projections alone, and none of it
+                    anywhere else, leaves {pct(inAdapted.change / whole.change)}.
+                  </p>
+                  <p>
+                    {firstKeeping(0.5) && firstKeeping(0.9) ? <>The solution full fine-tuning arrived at is spread over many directions: the first cut that keeps half of its gain is the one with {n(firstKeeping(0.5) ?? 0)} directions in every matrix, and the first that keeps nine tenths is the one with {n(firstKeeping(0.9) ?? 0)}. </> : null}
+                    That describes one solution. It does not show that the task needs so many
+                    directions, because nothing in full fine-tuning asks for a change of low rank.
+                    The paper’s claim is about what is enough, and the test of that is the third
+                    column. The two columns are not like for like: a cut to r directions keeps r in
+                    each of the model’s {matrices} matrices, and an adapter of rank r has r in {adaptedMatrices} of
+                    them.
+                    {side('ahead').length > 0 && <> At {ranksNamed(side('ahead'))} the trained adapter lowered the loss more than the cut of the same size.</>}
+                    {side('behind').length > 0 && <> At {ranksNamed(side('behind'))} it lowered it less.</>}
+                    {side('level').length > 0 && <> At {ranksNamed(side('level'))} the two are within twice their standard errors of each other.</>}
+                    {beyond.length > 0 && <> {beyond.length === ranks.length ? 'Every adapter' : `The adapters of ${ranksNamed(beyond.map(r => r.rank))}`} also
+                      did more than the last row, which is all of full fine-tuning’s change to the same two kinds of
+                      matrix. That row is therefore no ceiling for an adapter. Full fine-tuning spread
+                      its work over every matrix, and an adapter, trained with the rest frozen, has to
+                      do all of its work in those two kinds.</>}
+                  </p>
+                </>
               )}
               <div className="table-wrap">
                 <table className="data">
                   <thead><tr><th>Adapter</th><th>Share of its change in its single largest direction</th><th>Its change, against the size of the matrix</th><th>Against the size of full fine-tuning’s change there</th><th>Overlap with full fine-tuning’s top directions</th><th>Overlap of random directions</th></tr></thead>
                   <tbody>
-                    {s.adapters.filter(a => !a.name.endsWith('_again')).sort((a, b) => a.rank - b.rank).map(a => (
+                    {adapters.map(a => (
                       <tr key={a.name}>
                         <td>rank {a.rank}</td><td>{pct(a.energy_in_the_top_direction, 1)}</td><td>{pct(a.relative_change, 2)}</td>
                         <td>{f2(a.size_against_the_full_run)} times</td><td>{pct(a.overlap_with_the_full_run, 1)}</td><td>{pct(a.overlap_by_chance, 1)}</td>
@@ -601,6 +714,20 @@ export default function Lora() {
                 found. For an adapter of rank r, the overlap is the share of its r output directions
                 that lies inside the top r output directions of full fine-tuning’s change to the same
                 matrix. Directions chosen at random would share r parts in {d.adapted.kinds_of_linear_layer.find(k => k.gets_an_adapter)?.shape[0]}.
+                {' '}{overChance.every(x => x > 1)
+                  ? <>At every rank the overlap is above that, by {Math.round(Math.min(...overChance))} to {Math.round(Math.max(...overChance))} times.</>
+                  : <>The overlap is not above that at every rank.</>}
+                {mostOverlap < 0.5 && <> It is also far from complete: at most {pct(mostOverlap, 1)} of an adapter’s r output directions lies inside full fine-tuning’s top r. The measure counts every direction alike, whatever its size.</>}
+              </p>
+              <p>
+                The first column shows whether an adapter uses the rank it is given. {climbs(adapters.map(a => -a.energy_in_the_top_direction))
+                  ? <>The share of its change in one direction falls at every step in rank, to {pct(adapters[adapters.length - 1].energy_in_the_top_direction, 1)} at rank {adapters[adapters.length - 1].rank}. A higher rank is used, though not evenly: an even spread over {adapters[adapters.length - 1].rank} directions would put {pct(1 / adapters[adapters.length - 1].rank, 1)} in each.</>
+                  : <>The share of its change in one direction does not fall at every step in rank.</>}
+                {' '}The adapters also differ in size as well as in rank. {climbs(adapters.map(a => a.relative_change))
+                  ? <>Their change grows at every step, from {pct(adapters[0].relative_change, 2)} of the matrix at rank {adapters[0].rank} to {pct(adapters[adapters.length - 1].relative_change, 2)} at rank {adapters[adapters.length - 1].rank}</>
+                  : <>Their change does not grow at every step in rank</>}{adapters.every(a => a.size_against_the_full_run > 1) ? ', and each is larger than full fine-tuning’s change to the same matrices' : ''}.
+                So the runs of this lesson cannot say whether a higher rank gained from having more
+                directions or from making a larger change.
               </p>
             </>
           );
@@ -620,24 +747,6 @@ export default function Lora() {
         store W = W0 + BA and perform inference as usual”<Cite id="hu2022" />. Three functions of the
         file do the saving, the loading and that addition.
       </p>
-      <Code
-        source={loraSource}
-        file="model/model_lora.py"
-        show={[
-          { from: 'def load_lora(model, path):', lines: 8 },
-          { from: 'def save_lora(model, path):', lines: 10 },
-          { from: 'def merge_lora(model, lora_path, save_path):', lines: 12 },
-        ]}
-        notes={[
-          { at: 'def load_lora(model, path):', text: 'load_lora fills adapters that are already on the model. It does not create them. Its loop looks for layers that have a “lora” attribute, and on a model that apply_lora was never called on there are none, so the function returns having done nothing.' },
-          { at: 'module.lora.load_state_dict(lora_state, strict=False)', text: 'strict=False again: a file with missing or misnamed keys loads without complaint, and the adapter keeps its starting values, which make it do nothing.' },
-          { at: "lora_state = {f'{clean_name}.lora.{k}': v.cpu().half() if k.endswith('.weight') else v.cpu().float()", text: 'A and B are written as 16-bit floats, like every weight file of this repository. The scale is written beside them.' },
-          { at: 'load_lora(model, lora_path)', text: 'merge_lora too expects a model that already has adapters on it.' },
-          { at: 'delta = (module.lora.B.weight.data.float() @ module.lora.A.weight.data.float()) * module.lora.scaling.float()', text: 'Here, and only here, the matrix BA is formed. It has the shape of the layer’s own matrix.' },
-          { at: "state_dict[f'{name}.weight'] += delta.cpu()", text: 'W0 + BA. The file that is saved has no adapters in it and loads into the plain model.' },
-          { at: "state_dict[f'{name}.weight'] = state_dict[f'{name}.weight'].half()", text: 'The sum is rounded to 16 bits. A change smaller than half the spacing of the 16-bit values at that weight is lost, as lesson 8 measured for a whole run.' },
-        ]}
-      />
       {data && data.checks.run ? (
         <Predict
           id="lora-forgotten-apply"
@@ -656,6 +765,24 @@ export default function Lora() {
           </p>
         </Predict>
       ) : null}
+      <Code
+        source={loraSource}
+        file="model/model_lora.py"
+        show={[
+          { from: 'def load_lora(model, path):', lines: 8 },
+          { from: 'def save_lora(model, path):', lines: 10 },
+          { from: 'def merge_lora(model, lora_path, save_path):', lines: 12 },
+        ]}
+        notes={[
+          { at: 'def load_lora(model, path):', text: 'load_lora fills adapters that are already on the model. It does not create them. Its loop looks for layers that have a “lora” attribute, and on a model that apply_lora was never called on there are none, so the function returns having done nothing.' },
+          { at: 'module.lora.load_state_dict(lora_state, strict=False)', text: 'strict=False again: a file with missing or misnamed keys loads without complaint, and the adapter keeps its starting values, which make it do nothing.' },
+          { at: "lora_state = {f'{clean_name}.lora.{k}': v.cpu().half() if k.endswith('.weight') else v.cpu().float()", text: 'A and B are written as 16-bit floats, like every weight file of this repository. The scale is written beside them.' },
+          { at: 'load_lora(model, lora_path)', text: 'merge_lora too expects a model that already has adapters on it.' },
+          { at: 'delta = (module.lora.B.weight.data.float() @ module.lora.A.weight.data.float()) * module.lora.scaling.float()', text: 'Here, and only here, the matrix BA is formed. It has the shape of the layer’s own matrix.' },
+          { at: "state_dict[f'{name}.weight'] += delta.cpu()", text: 'W0 + BA. The file that is saved has no adapters in it and loads into the plain model.' },
+          { at: "state_dict[f'{name}.weight'] = state_dict[f'{name}.weight'].half()", text: 'The sum is rounded to 16 bits. A change smaller than half the spacing of the 16-bit values at that weight is lost, as lesson 8 measured for a whole run.' },
+        ]}
+      />
       <Experiment<LoraResult>
         command={RUN}
         result="lora.json"
@@ -725,6 +852,12 @@ export default function Lora() {
           const writers = order.map(name => d.writers.find(w => w.name === name)).filter((w): w is Writer => Boolean(w));
           const questions = writers[0].replies.map(r => r.question);
           const seenIdentity = (w: Writer) => w.name.includes('identity');
+          const named = (w: Writer) => w.replies.filter(r => inFile.has(r.question) && /minimind/i.test(r.text)).length;
+          const asked = questions.filter(q => inFile.has(q)).length;
+          const writer = (name: string) => writers.find(w => w.name === name);
+          const start = writers[0], short = writer('local_lora_identity_10_epochs'), long = writer('local_lora_identity_50_epochs');
+          const released = writer('released identity adapter'), medical = writer('released medical adapter'), ranked16 = writer('local_lora_medical_rank16');
+          const last = questions.length - 1;
           return (
             <>
               <div className="table-wrap">
@@ -759,6 +892,39 @@ export default function Lora() {
                   </div>
                 ))}
               </div>
+              {short && long && released && (
+                <>
+                  <p>
+                    {asked} of the questions above are in the identity file. The starting model
+                    answers {named(start)} of them with the name MiniMind, the adapter trained
+                    for {short.epochs} epochs {named(short)}, the adapter trained
+                    for {long.epochs} epochs {named(long)} and the released adapter {named(released)}.
+                    The default {short.epochs} epochs brought the loss on the file
+                    from {f2(start.identity_file_loss)} to {f2(short.identity_file_loss)}, and {long.epochs} epochs
+                    to {f2(long.identity_file_loss)}. With {n(d.data.identity_conversations)} conversations
+                    and {d.defaults.batch_size} to a batch, an epoch is {Math.ceil(d.data.identity_conversations / d.defaults.batch_size)} steps.
+                  </p>
+                  <p>
+                    The adapter trained here for {long.epochs} epochs and the released one are much
+                    alike: a loss on the file of {f3(long.identity_file_loss)} and {f3(released.identity_file_loss)}, {long.replies.filter((r, i) => r.text === released.replies[i].text).length} of
+                    the {questions.length} replies above the same word for word
+                    {long.general_conversations && released.general_conversations && long.pretraining_texts && released.pretraining_texts
+                      ? <>, and changes of {signed(long.general_conversations.change)} and {signed(released.general_conversations.change)} on general conversations and {signed(long.pretraining_texts.change)} and {signed(released.pretraining_texts.change)} on pretraining text</> : null}.
+                    The README does not say how many epochs the released file was trained for, so
+                    this is a likeness and nothing more.
+                  </p>
+                  <p>
+                    {long.general_conversations && released.general_conversations && ranked16?.general_conversations
+                      ? <>{[long, released].every(w => w.general_conversations && w.general_conversations.change > 2 * w.general_conversations.change_standard_error) ? 'Learning one name was not free. ' : ''}The two adapters that say MiniMind changed the loss on general conversations by {signed(long.general_conversations.change)} and {signed(released.general_conversations.change)}; the rank {d.defaults.rank} adapter trained on the medical conversations changed it by {signed(ranked16.general_conversations.change)}.</> : null}
+                    {long.replies[last].text !== start.replies[last].text && <> The identity adapter also changed the answer to the medical question, which its file never mentions.</>}
+                    {medical?.held_out_medical && medical.general_conversations
+                      ? <> The released medical adapter is the far end of the same trade: {signed(medical.held_out_medical.change)} on the held-back questions, which it probably trained on, for {signed(medical.general_conversations.change)} on general conversations. Its replies to the questions about identity are printed above.</> : null}
+                    {' '}Each reply is one completion of one question, taking the most probable token
+                    every time. The replies illustrate the losses in the table and measure nothing by
+                    themselves.
+                  </p>
+                </>
+              )}
             </>
           );
         }}
@@ -827,8 +993,10 @@ export default function Lora() {
         <p>
           Because the hypothesis is about what the task needs, and a spectrum shows what the
           optimizer did. The size of an Adam step does not follow the size of the gradient, so the
-          optimizer can spread a change over directions the loss hardly depends on. The test is to remove directions and score
-          the model, which is the second table of that section.
+          optimizer can spread a change over directions the loss hardly depends on. A closer test is
+          to remove directions and score the model, which is the second table of that section. Even
+          that describes one solution, found by a method that was never asked for a low rank. The
+          direct test is to train under the limit, which is what an adapter does.
         </p>
       </Check>
 

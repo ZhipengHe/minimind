@@ -81,6 +81,34 @@ def prepare():
         print(f"{LAUNCH} {name} --only_kept_steps -- train_lora.py --lora_name {name} --data_path ../dataset/lora_identity.jsonl --epochs {epochs} --log_interval 1")
 
 
+def held_out_questions_in_fine_tuning():
+    """How many of the held-back medical questions the file of lesson 8 asks too: the model every run starts from was fine-tuned on that file. Needs no GPU."""
+    fine_tuning = REPO / "dataset" / "sft_t2t_mini.jsonl"
+    if not fine_tuning.exists() or not HELD_OUT.exists():
+        return None
+    question = lambda line: next(m["content"].strip() for m in json.loads(line)["conversations"] if m["role"] == "user")  # noqa: E731
+    held = [question(line) for line in open(HELD_OUT, encoding="utf-8")]
+    wanted, there = set(held), set()
+    with open(fine_tuning, encoding="utf-8") as f:
+        for line in f:
+            there.update(m["content"].strip() for m in json.loads(line)["conversations"] if m["role"] == "user" and m["content"].strip() in wanted)
+    return {"file": "dataset/sft_t2t_mini.jsonl", "held_out_questions": len(held), "asked_there_too": sum(q in there for q in held)}
+
+
+def held_out_questions_in_pretraining():
+    """How many of the held-back medical questions appear, word for word, somewhere in the pretraining file. Needs no GPU, and takes minutes."""
+    import mmap
+
+    pretraining = REPO / "dataset" / "pretrain_t2t_mini.jsonl"
+    if not pretraining.exists() or not HELD_OUT.exists():
+        return None
+    held = [next(m["content"].strip() for m in json.loads(line)["conversations"] if m["role"] == "user") for line in open(HELD_OUT, encoding="utf-8")]
+    with open(pretraining, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as text:
+        # the file is written without \u escapes, so a question is looked for as it is written inside a JSON string
+        found = sum(text.find(json.dumps(q, ensure_ascii=False)[1:-1].encode("utf-8")) >= 0 for q in held)
+    return {"file": "dataset/pretrain_t2t_mini.jsonl", "held_out_questions": len(held), "found_in_a_text_there": found}
+
+
 def measure(quick=False):
     import datasets  # noqa: F401  (imported before torch, as the trainers do on Windows)
     import torch
@@ -451,7 +479,7 @@ def measure(quick=False):
             describe(name, any_model(final_models[name]))
 
     result = {
-        "data": {**json.loads(SPLIT.read_text(encoding="utf-8")), "window": window, "held_out_scored": len(held_rows),
+        "data": {**json.loads(SPLIT.read_text(encoding="utf-8")), "window": window, "met_in_fine_tuning": held_out_questions_in_fine_tuning(), "met_in_pretraining": held_out_questions_in_pretraining(), "held_out_scored": len(held_rows),
                  "general_conversations": len(general_rows), "pretraining_texts": len(pretrain_rows), "identity_conversations": len(identity_rows),
                  "questions_in_the_identity_file": sorted(q for q in QUESTIONS if q in identity_questions)},
         "defaults": {"rank": default(trainer, "lora_rank", int), "epochs": default(trainer, "epochs", int), "batch_size": default(trainer, "batch_size", int),
@@ -478,5 +506,11 @@ def measure(quick=False):
 if __name__ == "__main__":
     if sys.argv[1:] == ["prepare"]:
         prepare()
+    elif sys.argv[1:] == ["met"]:  # adds the counts to a result that was written before the counts existed
+        result = json.loads(OUT.read_text(encoding="utf-8"))
+        result["data"]["met_in_fine_tuning"] = held_out_questions_in_fine_tuning()
+        result["data"]["met_in_pretraining"] = held_out_questions_in_pretraining()
+        OUT.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+        print(result["data"]["met_in_fine_tuning"], result["data"]["met_in_pretraining"])
     else:
         measure(quick=sys.argv[1:] == ["quick"])
