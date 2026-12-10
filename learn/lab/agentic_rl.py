@@ -912,6 +912,35 @@ def paired(a, b, key=lambda p: mean([r["reward"] for r in p["rollouts"]])):
     return {"prompts": len(differences), "difference": mean(differences), "standard_error": stderr(differences)}
 
 
+def one_character_only(prompts):
+    """The rollouts whose whole text is one character written over and over, and which characters those are."""
+    texts = ["".join(t["text"] for t in r["turns"]) for p in prompts for r in p["rollouts"]]
+    single = [text[0] for text in texts if len(text) > 1 and len(set(text)) == 1]
+    counts = {c: single.count(c) for c in sorted(set(single), key=single.count, reverse=True)[:3]}
+    return {"rollouts": len(texts), "writing_one_character_only": len(single), "characters": [[c, k] for c, k in counts.items()]}
+
+
+def origin_of_the_released_weights():
+    """Does the released agent file come from the chat model file this trainer starts from? Needs no GPU.
+
+    The files store 16-bit values. Three trainings that each started from one file would not move
+    most of its embedding table to the same values, so a table shared by the released files of
+    this trainer and of lesson 12's GRPO trainer, and different from the starting file's, points to
+    an ancestor that is not the starting file.
+    """
+    import torch
+
+    files = {"start": MODELS["start"][1], "released": MODELS["released"][1], "released_grpo": REPO / "out" / "grpo_768.pth"}
+    if not all(path.exists() for path in files.values()):
+        return None
+    tables = {name: torch.load(path, map_location="cpu", weights_only=True)["model.embed_tokens.weight"].half() for name, path in files.items()}
+    equal = lambda a, b: int((tables[a] == tables[b]).sum())  # noqa: E731
+    return {"token_embedding_values": tables["start"].numel(),
+            "equal_in_the_released_agent_weights_and_the_starting_file": equal("released", "start"),
+            "equal_in_the_released_agent_weights_and_the_released_grpo_weights": equal("released", "released_grpo"),
+            "equal_in_the_released_grpo_weights_and_the_starting_file": equal("released_grpo", "start")}
+
+
 def parse_log(path):
     names = {"Reward": "reward", "KL": "gap_to_the_reference", "GrpStd": "spread_within_a_group", "AdvStd": "advantage_spread", "Loss": "loss", "AvgLen": "tokens_in_the_loss"}
     out = {v: [] for v in names.values()}
@@ -941,7 +970,9 @@ def measure():
         if part is None:
             continue
         out["models"][key] = {"name": part["model"], "weights": part["weights"], "longest_turn": part["longest_turn"],
+                              "one_character_only": one_character_only(part["prompts"]),
                               **{g: summary([p for p in part["prompts"] if keep(p)], out["data"], opts["max_total_len"]) for g, keep in groups.items()}}
+    out["origin_of_the_released_weights"] = origin_of_the_released_weights()
     out["pairs"] = []
     for a, b in [("start", "released")] + [("start", name) for name in LESSON_RUNS] + list(zip(LESSON_RUNS, LESSON_RUNS[1:])):
         if scored.get(a) and scored.get(b):

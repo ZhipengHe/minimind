@@ -76,7 +76,7 @@ interface Summary {
   };
 }
 type Group = 'with_tools' | 'without_tools' | 'with_tools_and_no_earlier_turns' | 'with_tools_after_earlier_turns';
-type Scored = { name: string; weights: string; longest_turn: number } & Record<Group, Summary | null>;
+type Scored = { name: string; weights: string; longest_turn: number; one_character_only?: { rollouts: number; writing_one_character_only: number; characters: [string, number][] } } & Record<Group, Summary | null>;
 interface Diff { prompts: number; difference: number | null; standard_error: number | null }
 type Pair = { from: string; to: string } & Record<Group, { reward: Diff; share_of_values_found?: Diff; more_weather_calls_than_temperatures?: Diff; final_answer_loops_on_weather_prompts?: Diff }>;
 interface UpdateStep {
@@ -102,6 +102,10 @@ interface AgenticResult {
   missing: string[]; data: FileCounts | null; probes: { cases: ProbeCase[] } | null; update: Update | null;
   split: { prompts_in_the_file: number; kept_for_scoring_with_tools: number; kept_for_scoring_without: number; training: number; batch_size: number; batch_size_by_default: number; steps: number; steps_of_a_default_run: number; rate_factor: number; learning_rate: number; learning_rate_by_default: number; other_rows_asking_a_scoring_question_left_out_of_training?: number } | null;
   examples_opening_with_thinking?: number;
+  origin_of_the_released_weights?: {
+    token_embedding_values: number; equal_in_the_released_agent_weights_and_the_starting_file: number;
+    equal_in_the_released_agent_weights_and_the_released_grpo_weights: number; equal_in_the_released_grpo_weights_and_the_starting_file: number;
+  } | null;
   run_commands: string[]; models: Record<string, Scored>; pairs: Pair[]; examples: Example[]; runs: Run[];
 }
 
@@ -611,7 +615,26 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         name, <code>agent_768.pth</code>. The page cannot say with which options or for how long
         they were trained. It can put them, and the fine-tuned model every run of this trainer
         starts from, in front of the same prompts and score both with the trainer’s own
-        rollout and reward. The prompts are rows of the trainer’s own file, kept out of this
+        rollout and reward.
+        {(() => {
+          const g = data?.origin_of_the_released_weights;
+          if (!g) return null;
+          const all = g.token_embedding_values, withGrpo = g.equal_in_the_released_agent_weights_and_the_released_grpo_weights / all;
+          const withStart = g.equal_in_the_released_agent_weights_and_the_starting_file / all;
+          if (withGrpo < 0.99 || withStart > 0.5) return null;
+          return (
+            <> One thing about their origin can be read from the files. The table of token
+              embeddings holds {n(all)} values, stored in 16 bits. {withGrpo === 1 ? 'Every one of them is' : `${pct(withGrpo, 1)} of them are`} the
+              same in <code>agent_768.pth</code> and in the weights released under lesson 12’s
+              GRPO trainer, and {pct(withStart, 1)} are the same in <code>agent_768.pth</code> and
+              in the fine-tuned model’s file. Two trainings that each started from that file
+              would not have moved {pct(1 - withStart, 0)} of a table to the same values, so the
+              two released files share an ancestor that is not this file, as lesson 12 finds
+              from more of the weights. This section therefore compares two files. What
+              separates them is not only what this trainer did.</>
+          );
+        })()}
+        {' '}The prompts are rows of the trainer’s own file, kept out of this
         machine’s runs. That does not make them new to either model.
         {data?.data?.met_in_the_fine_tuning_file && (() => {
           const m = data.data.met_in_the_fine_tuning_file!, c = data.data;
@@ -639,7 +662,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         what={<>{data?.split ? <>{data.split.kept_for_scoring_with_tools} prompts with tools and {data.split.kept_for_scoring_without} without, drawn at random from the training file and kept out of this machine’s runs</> : 'Prompts drawn at random from the training file and kept out of this machine’s runs'}, {group} rollouts per prompt. Rewards are averaged within a prompt first, and each ± is one standard error over prompts.</>}
       >
         {d => {
-          const keys = Object.keys(d.models);
+          const keys = Object.keys(d.models).filter(k => !k.startsWith('local_'));  // this machine's run is met in its own section
           const start = d.models.start, released = d.models.released;
           if (!start?.with_tools) return <p className="empty">The rollouts have not been scored yet.</p>;
           const pair = d.pairs.find(p => p.from === 'start' && p.to === 'released');
@@ -733,13 +756,13 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                     {' '}{a.prompts} ask their question at once, and {b.prompts} ask it after earlier
                     exchanges on other subjects. The starting model’s reward
                     is {sa ? signed(sa.reward) : '?'} on the first kind and {sb ? signed(sb.reward) : '?'} on
-                    the second, and the released weights change it by {pm(a)} and {pm(b)}.
+                    the second, and the released weights stand {pm(a)} and {pm(b)} from it.
                     {between
-                      ? <> The two changes differ by more than their standard errors allow for.</>
-                      : <> The two changes are not distinguishable in a sample of this size.</>}
+                      ? <> The two differences are further apart than their standard errors allow for.</>
+                      : <> The two differences are not distinguishable in a sample of this size.</>}
                     {qa && qb && sa && sb && Math.abs(qa.reward - qb.reward) < Math.abs(sa.reward - sb.reward) / 2 && (
                       <> Under the released weights the two kinds stand close together, at {signed(qa.reward)} and {signed(qb.reward)}, so
-                        the larger change belongs to the kind that started lower.</>
+                        the larger difference belongs to the kind on which the starting model stands lower.</>
                     )}
                   </p>
                 );
@@ -756,7 +779,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                   {known(weather) && (
                     apart(weather)
                       ? weather.difference > 0
-                        ? <> Prompt by prompt the change is {points(weather)}. The surplus call that the count of calls pays for is something the released weights make and the starting model {s.share_of_those_with_more_weather_calls_than_temperatures < 0.05 ? 'almost never makes' : 'makes less often'}. {q.surplus_weather_calls && s.surplus_weather_calls && (
+                        ? <> Prompt by prompt the difference is {points(weather)}. The surplus call that the count of calls pays for is something the released weights make and the starting model {s.share_of_those_with_more_weather_calls_than_temperatures < 0.05 ? 'almost never makes' : 'makes less often'}. {q.surplus_weather_calls && s.surplus_weather_calls && (
                           <> In {q.surplus_weather_calls.with_the_same_call_twice_in_the_first_turn} of the released weights’ {q.surplus_weather_calls.rollouts} surplus
                             rollouts the same weather call, with the same arguments, stands twice in the first turn, before any result has come back.
                             On the prompts whose only values are one city’s weather, {q.surplus_weather_calls.of_those_with_exactly_two_calls} of
@@ -768,8 +791,8 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                             has read the first result, and {s.surplus_weather_calls.unfinished} of the {s.surplus_weather_calls.rollouts} never reach
                             an answer. Of the released weights’ surplus rollouts, {q.surplus_weather_calls.unfinished === 0 ? 'none ends' : `${q.surplus_weather_calls.unfinished} end`} without one.</>
                         )}</>
-                        : <> Prompt by prompt the change is {points(weather)}: the released weights make the surplus call less often than the starting model.</>
-                      : <> Prompt by prompt the change is {points(weather)}, which this sample cannot tell from zero. On these prompts the released weights have not taken the extra half point the count of calls offers.</>
+                        : <> Prompt by prompt the difference is {points(weather)}: the released weights make the surplus call less often than the starting model.</>
+                      : <> Prompt by prompt the difference is {points(weather)}, which this sample cannot tell from zero. On these prompts the released weights have not taken the extra half point the count of calls offers.</>
                   )}
                   {' '}Across all prompts with tools, {pct(s.share_repeating_a_call_word_for_word ?? 0)} of
                   the starting model’s rollouts and {pct(q.share_repeating_a_call_word_for_word ?? 0)} of
@@ -784,7 +807,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                   row, with or without punctuation between. On the weather
                   prompts {s.share_of_those_whose_final_answer_loops === 0 ? 'none' : pct(s.share_of_those_whose_final_answer_loops)} of the starting model’s final answers loop by this rule
                   and {pct(q.share_of_those_whose_final_answer_loops)} of the released weights’
-                  {known(loops) && <>, a change of {points(loops)} prompt by prompt</>}.
+                  {known(loops) && <>, a difference of {points(loops)} prompt by prompt</>}.
                   {q.rollouts_whose_final_answer_loops > 0 && q.mean_repetition_term_of_those != null && <> Across all prompts with tools the released weights
                     write {n(q.rollouts_whose_final_answer_loops)} looping answers{q.of_those_on_prompts_with_a_temperature === q.rollouts_whose_final_answer_loops ? ', every one of them on a weather prompt' : q.of_those_on_prompts_with_a_temperature !== undefined ? `, ${n(q.of_those_on_prompts_with_a_temperature)} of them on weather prompts` : ''}.
                     {q.what_they_repeat && q.what_they_repeat.length > 1 && <> What they repeat most often is <span lang="zh">{q.what_they_repeat[0][0]}</span> ({WEATHER_WORDS[q.what_they_repeat[0][0]] ?? 'a word'}, {q.what_they_repeat[0][1]} answers)
@@ -1077,12 +1100,84 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                     {' '}On the held-out prompts with tools, the {d.runs.length > 1 ? 'first ' : ''}run’s reward
                     is {pm(first.with_tools.reward)} against the starting
                     model{apart(first.with_tools.reward) ? '' : ', which this sample cannot tell from zero'}.
+                    {(() => {
+                      const m = d.models[d.runs[0].name]?.with_tools, s = d.models.start?.with_tools;
+                      return m && s ? <> Its rollouts there hold a parsed call in {pct(m.share_with_a_call)} of cases, against {pct(s.share_with_a_call)} for the starting model, and the reward finds {pct(m.share_of_values_found ?? 0)} of a prompt’s values in them, against {pct(s.share_of_values_found ?? 0)}.</> : null;
+                    })()}
                     {repeat && known(repeat.with_tools.reward) && (
                       <> The second run of the same command differs from the first by {pm(repeat.with_tools.reward)}{apart(repeat.with_tools.reward) ? ', so two runs of one command already differ by more than the sampling of the rollouts explains' : ', which is no more than the sampling of the rollouts explains'}.</>
                     )}
                   </>
                 )}
               </p>
+              {(() => {
+                const r = d.runs[0], spread = r.log.spread_within_a_group, tokens = r.log.tokens_in_the_loss, cap = d.options.max_gen_len;
+                const flat = spread.filter(v => v === 0).length;
+                if (flat === 0) return null;
+                // The steps at the end of the run whose rollouts all ran to the limit: steps from + 1 to the last.
+                let from = tokens.length;
+                while (from > 0 && tokens[from - 1] === cap) from--;
+                const tail = tokens.length - from;
+                const atCap = tokens.filter(t => t === cap).length, earlier = atCap - tail;
+                const settled = spread.map((v, i) => i).filter(i => i >= from && spread[i] === 0);
+                const penalty = settled.map(i => r.log.loss[i] / d.options.beta), gap = settled.map(i => r.log.gap_to_the_reference[i]);
+                const one = d.models[r.name]?.one_character_only;
+                const character = one?.characters[0]?.[0];
+                const lasting = tail >= 10 && settled.length >= 10;
+                return (
+                  <>
+                    <p>
+                      In {n(flat)} of the {n(spread.length)} logged steps the spread within the group is
+                      zero: the {d.options.num_generations} rollouts of the step’s prompt got one
+                      reward. Their advantages are then zero and the policy term of the loss
+                      with them, so such a step learns nothing from its reward.
+                      In {n(atCap)} steps the mean number of graded tokens is
+                      exactly {n(cap)}, the most one turn may hold. A rollout that wrote a call
+                      the trainer could read would have gone on to a second turn, so a mean of
+                      exactly that number points to rollouts of one turn that never reached an
+                      end token.
+                      {lasting && (
+                        <>
+                          {' '}From step {n(from + 1)} to the last, {n(tail)} steps, every step is of
+                          the second kind, and {settled.length === tail ? 'every one of them' : `${n(settled.length)} of them are`} of
+                          the first: the run sampled, scored and graded {n(settled.length * d.options.num_generations)} rollouts
+                          in groups whose members did not differ in reward.
+                          {earlier > 0 && <> {earlier === 1 ? 'One earlier step had' : `${n(earlier)} earlier steps had`} run to the limit as well, and the run moved on from {earlier === 1 ? 'it' : 'them'}. After step {n(from)} it did not.</>}
+                        </>
+                      )}
+                    </p>
+                    {lasting && (
+                      <p>
+                        What is left of the loss in a step with one reward is the penalty that
+                        holds the model near its starting weights. Divided by its weight
+                        of {d.options.beta}, the logged loss of those steps puts it
+                        between {Math.min(...penalty).toFixed(3)} and {Math.max(...penalty).toFixed(3)} per
+                        graded token. The log’s KL column, which is the starting model’s
+                        log-probability of a drawn token minus the trained model’s, averaged over
+                        the graded tokens, lies between {signed(Math.min(...gap))} and {signed(Math.max(...gap))}.
+                        {Math.max(...gap) < 0 && <> The starting model, reading the same sequences, finds the drawn tokens a little less likely than the model that drew them does. The penalty grows with that distance, so the one term that could pull the run back is small where the run has settled.</>}
+                        {one && one.writing_one_character_only > 0.9 * one.rollouts && (
+                          <>
+                            {' '}The weights of the last step show what the rollouts
+                            were. On the held-out prompts, {one.writing_one_character_only === one.rollouts ? `all ${n(one.rollouts)}` : `${n(one.writing_one_character_only)} of ${n(one.rollouts)}`} of
+                            their rollouts are one character written to the
+                            limit{character === '\n' ? ', a line break' : character ? <>, <code>{character}</code></> : ''}.
+                            {character && character.trim() === '' && (
+                              <> The trainer strips blank space before it scores, so each of them is an empty answer: {signed(-0.5, 1)} from the length rule and the reward model’s score of no answer at all, which depends on the prompt and not on the rollout. That is the one reward {d.options.num_generations} times.</>
+                            )}
+                          </>
+                        )}
+                        {' '}One of lesson 12’s two trainers ended its run at 50 times its rate
+                        in a state of this kind, with one token written to the cap. Like that
+                        run, this one takes steps {d.split ? d.split.rate_factor : 50} times as
+                        large as a default run’s. It shows that this state exists and that the
+                        penalty did not lead out of it at this rate in the steps that were
+                        left. It does not show that a default run arrives there.
+                      </p>
+                    )}
+                  </>
+                );
+              })()}
             </>
           );
         }}
