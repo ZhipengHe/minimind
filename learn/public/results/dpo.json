@@ -12,7 +12,27 @@
   "training_pairs_scored": 500,
   "held_out_left_out_for_a_question_the_training_file_asks": 13,
   "conversations_scored": 500,
-  "conversation_window": 768
+  "conversation_window": 768,
+  "scored_sets": {
+   "held_out": {
+    "pairs": 987,
+    "share_with_a_chinese_question": 0.513677811550152,
+    "chosen_tokens_mean": 348.8885511651469,
+    "rejected_tokens_mean": 318.87031408308
+   },
+   "training_sample": {
+    "pairs": 500,
+    "share_with_a_chinese_question": 0.542,
+    "chosen_tokens_mean": 343.728,
+    "rejected_tokens_mean": 319.148
+   },
+   "first_lines_of_the_training_file": {
+    "pairs": 80,
+    "share_with_a_chinese_question": 0.0,
+    "chosen_tokens_mean": 515.5,
+    "rejected_tokens_mean": 601.975
+   }
+  }
  },
  "defaults": {
   "beta": 0.15,
@@ -38,7 +58,14 @@
   "share_where_the_shorter_reply_has_the_higher_sum": 0.9245667686034659,
   "chosen_per_token": -2.0650474776669223,
   "rejected_per_token": -2.0845994070057063,
-  "share_where_the_chosen_reply_is_higher_per_token": 0.5217831813576495
+  "share_where_the_chosen_reply_is_higher_per_token": 0.5217831813576495,
+  "weight_a_loss_on_the_raw_gap_would_give": {
+   "pairs_where_the_chosen_reply_is_longer": 517,
+   "pairs_where_it_is_shorter": 464,
+   "mean_where_the_chosen_reply_is_longer": 0.9264336153050201,
+   "mean_where_it_is_shorter": 0.08280483048617945,
+   "share_of_all_weight_on_pairs_with_the_longer_chosen_reply": 0.9257395426053004
+  }
  },
  "examples": [
   {
@@ -70,17 +97,35 @@
   }
  ],
  "at_the_start": {
+  "the_same_gradient_computed_again": {
+   "size": 600.50732421875,
+   "share_of_entries_that_differ": 0.529009222984314,
+   "length_of_the_difference_over_the_length_of_the_gradient": 0.010813605971634388,
+   "size_in_the_previous_run_of_this_script": 600.4655151367188,
+   "the_loss_is_the_same_both_times": true,
+   "in_32_bit": {
+    "share_of_entries_that_differ": 0.0,
+    "length_of_the_difference_over_the_length_of_the_gradient": 0.0,
+    "the_loss_is_the_same_both_times": true
+   }
+  },
   "loss_as_the_trainer_computes_it": 0.6931471824645996,
   "loss_in_32_bit": 0.6931471824645996,
   "log_2": 0.6931471805599453,
   "type_of_the_scores_in_the_trainer": "bfloat16",
   "type_of_the_log_probabilities": "float32",
-  "gradient_as_the_trainer_computes_it": 600.3287963867188,
+  "gradient_as_the_trainer_computes_it": 600.4263305664062,
   "gradient_in_32_bit": 599.1593627929688,
-  "cosine_between_the_two_gradients": 0.9990389347076416,
+  "cosine_between_the_two_gradients": 0.9990342259407043,
   "clip": 1.0,
   "sum_of_absolute_values_of_the_gradient_in_32_bit": 2782345.25,
-  "first_order_change_of_the_loss_at_the_first_update": -0.11119148488663357
+  "first_order_change_of_the_loss_at_the_first_update": -0.11119111488668386,
+  "share_of_gradient_entries_under_adam_s_epsilon": {
+   "before_clipping": 0.0024243261755128036,
+   "after_clipping": 0.04600289722499269,
+   "epsilon": 1e-08
+  },
+  "share_of_weights_the_first_update_moves_by_less_than_half_the_rate": 0.046084477903683856
  },
  "first_steps": [
   {
@@ -96,392 +141,392 @@
     0.5,
     0.5
    ],
-   "share_of_weights_changed_so_far": 0.9787754736999162,
-   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06436612282050974,
-   "held_out_batch_as_the_trainer_computes_it": 0.6987132430076599,
-   "held_out_batch_in_32_bit": 0.6932786703109741,
-   "same_batch_after_the_update_as_the_trainer_computes_it": 2.0813622541027144e-05,
-   "same_batch_after_the_update_in_32_bit": 0.5913820266723633
+   "share_of_weights_changed_so_far": 0.9787760839121274,
+   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06436246154724282,
+   "held_out_batch_as_the_trainer_computes_it": 0.7055172920227051,
+   "held_out_batch_in_32_bit": 0.6932852268218994,
+   "same_batch_after_the_update_as_the_trainer_computes_it": 1.96483943000203e-05,
+   "same_batch_after_the_update_in_32_bit": 0.5913756489753723
   },
   {
    "step": 2,
    "learning_rate": 3.999997825248995e-08,
-   "loss_the_trainer_would_log": 0.7807289361953735,
-   "the_same_loss_in_32_bit": 0.6936919689178467,
-   "largest_beta_times_u_as_the_trainer_computes_it": 1.0975891113281249,
+   "loss_the_trainer_would_log": 0.7968239784240723,
+   "the_same_loss_in_32_bit": 0.6936793327331543,
+   "largest_beta_times_u_as_the_trainer_computes_it": 1.2327209472656249,
    "largest_beta_times_u_in_32_bit": 0.00604248046875,
    "pair_weights_as_the_trainer_computes_them": [
-    0.34546815410572784,
-    0.4396736653752549,
-    0.5201672754163218,
-    0.7498081051798859
+    0.26959473504293496,
+    0.42980402786872585,
+    0.5608179742404319,
+    0.7742944488375073
    ],
-   "share_of_weights_changed_so_far": 0.9858305125882711,
-   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06522168727994809,
-   "held_out_batch_as_the_trainer_computes_it": 0.6741086840629578,
-   "held_out_batch_in_32_bit": 0.6929821372032166,
-   "same_batch_after_the_update_as_the_trainer_computes_it": 0.7333179116249084,
-   "same_batch_after_the_update_in_32_bit": 0.6270493865013123
+   "share_of_weights_changed_so_far": 0.9856574157243738,
+   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06520408500462635,
+   "held_out_batch_as_the_trainer_computes_it": 0.6779369115829468,
+   "held_out_batch_in_32_bit": 0.6929507255554199,
+   "same_batch_after_the_update_as_the_trainer_computes_it": 0.7677333950996399,
+   "same_batch_after_the_update_in_32_bit": 0.6285026669502258
   },
   {
    "step": 3,
    "learning_rate": 3.9999951068114686e-08,
-   "loss_the_trainer_would_log": 0.6693224906921387,
-   "the_same_loss_in_32_bit": 0.6920884847640991,
-   "largest_beta_times_u_as_the_trainer_computes_it": 1.89049072265625,
-   "largest_beta_times_u_in_32_bit": 0.014501953125,
+   "loss_the_trainer_would_log": 0.6543542742729187,
+   "the_same_loss_in_32_bit": 0.6921668648719788,
+   "largest_beta_times_u_as_the_trainer_computes_it": 1.7591491699218749,
+   "largest_beta_times_u_in_32_bit": 0.014337158203124999,
    "pair_weights_as_the_trainer_computes_them": [
-    0.13118852768012604,
-    0.4282145308266349,
-    0.5650257503100058,
-    0.6818399946355055
+    0.14689693228524733,
+    0.42865002484565085,
+    0.5697898141961764,
+    0.6519146228117565
    ],
-   "share_of_weights_changed_so_far": 0.9819410043079104,
-   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06498215551736983,
-   "held_out_batch_as_the_trainer_computes_it": 0.6595174074172974,
-   "held_out_batch_in_32_bit": 0.6924582123756409,
-   "same_batch_after_the_update_as_the_trainer_computes_it": 0.07046075165271759,
-   "same_batch_after_the_update_in_32_bit": 0.652694046497345
+   "share_of_weights_changed_so_far": 0.9818960676548224,
+   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06498343852765995,
+   "held_out_batch_as_the_trainer_computes_it": 0.6846312284469604,
+   "held_out_batch_in_32_bit": 0.6923660039901733,
+   "same_batch_after_the_update_as_the_trainer_computes_it": 0.0670604333281517,
+   "same_batch_after_the_update_in_32_bit": 0.6522406935691833
   },
   {
    "step": 4,
    "learning_rate": 3.999991301001232e-08,
-   "loss_the_trainer_would_log": 0.8892782926559448,
-   "the_same_loss_in_32_bit": 0.6936383247375488,
-   "largest_beta_times_u_as_the_trainer_computes_it": 1.2709899902343749,
-   "largest_beta_times_u_in_32_bit": 0.007525634765625,
+   "loss_the_trainer_would_log": 0.7585553526878357,
+   "the_same_loss_in_32_bit": 0.6935194134712219,
+   "largest_beta_times_u_as_the_trainer_computes_it": 0.695159912109375,
+   "largest_beta_times_u_in_32_bit": 0.007763671874999999,
    "pair_weights_as_the_trainer_computes_them": [
-    0.4436259366065346,
-    0.4692359920059275,
-    0.5591621670779019,
-    0.780912170812833
+    0.39970912217748034,
+    0.4434474258090228,
+    0.56739585716887,
+    0.6671137902034315
    ],
-   "share_of_weights_changed_so_far": 0.9837204613479694,
-   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06542624918888715,
-   "held_out_batch_as_the_trainer_computes_it": 0.6627959609031677,
-   "held_out_batch_in_32_bit": 0.6917866468429565,
-   "same_batch_after_the_update_as_the_trainer_computes_it": 0.15855738520622253,
-   "same_batch_after_the_update_in_32_bit": 0.6565136909484863
+   "share_of_weights_changed_so_far": 0.9836696572697742,
+   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06541964637983314,
+   "held_out_batch_as_the_trainer_computes_it": 0.6910845637321472,
+   "held_out_batch_in_32_bit": 0.6916813850402832,
+   "same_batch_after_the_update_as_the_trainer_computes_it": 0.15441077947616577,
+   "same_batch_after_the_update_in_32_bit": 0.6562708616256714
   },
   {
    "step": 5,
    "learning_rate": 3.999986407820584e-08,
-   "loss_the_trainer_would_log": 1.045805811882019,
-   "the_same_loss_in_32_bit": 0.6941148638725281,
-   "largest_beta_times_u_as_the_trainer_computes_it": 1.5779663085937499,
-   "largest_beta_times_u_in_32_bit": 0.030377197265625,
+   "loss_the_trainer_would_log": 1.0961785316467285,
+   "the_same_loss_in_32_bit": 0.6943283081054688,
+   "largest_beta_times_u_as_the_trainer_computes_it": 1.6494140625,
+   "largest_beta_times_u_in_32_bit": 0.031732177734375,
    "pair_weights_as_the_trainer_computes_them": [
-    0.26099233368870967,
-    0.5700142224938755,
-    0.7194969670574907,
-    0.8289163048227507
+    0.27042301922143724,
+    0.6018977997689735,
+    0.7337166618110728,
+    0.8388118435711284
    ],
-   "share_of_weights_changed_so_far": 0.9846313204216185,
-   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06561931094461601,
-   "held_out_batch_as_the_trainer_computes_it": 0.6441752910614014,
-   "held_out_batch_in_32_bit": 0.6915362477302551,
-   "same_batch_after_the_update_as_the_trainer_computes_it": 0.12703554332256317,
-   "same_batch_after_the_update_in_32_bit": 0.6599059104919434
+   "share_of_weights_changed_so_far": 0.9846033914781079,
+   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06561123736766844,
+   "held_out_batch_as_the_trainer_computes_it": 0.5932474136352539,
+   "held_out_batch_in_32_bit": 0.691399335861206,
+   "same_batch_after_the_update_as_the_trainer_computes_it": 0.13739413022994995,
+   "same_batch_after_the_update_in_32_bit": 0.6600939035415649
   },
   {
    "step": 6,
    "learning_rate": 3.9999804272724794e-08,
-   "loss_the_trainer_would_log": 0.7572232484817505,
-   "the_same_loss_in_32_bit": 0.6961297988891602,
-   "largest_beta_times_u_as_the_trainer_computes_it": 1.789288330078125,
-   "largest_beta_times_u_in_32_bit": 0.024938964843749998,
+   "loss_the_trainer_would_log": 0.7876935601234436,
+   "the_same_loss_in_32_bit": 0.6958167552947998,
+   "largest_beta_times_u_as_the_trainer_computes_it": 1.447210693359375,
+   "largest_beta_times_u_in_32_bit": 0.02435302734375,
    "pair_weights_as_the_trainer_computes_them": [
-    0.14315999845548122,
-    0.279530312747478,
-    0.6886248365914562,
-    0.7483660903724588
+    0.19043121424548323,
+    0.28534332852882016,
+    0.7003814585310061,
+    0.7529890317145929
    ],
-   "share_of_weights_changed_so_far": 0.9854015334038301,
-   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06579764937494242,
-   "held_out_batch_as_the_trainer_computes_it": 0.6014338731765747,
-   "held_out_batch_in_32_bit": 0.6914646029472351,
-   "same_batch_after_the_update_as_the_trainer_computes_it": 0.16431578993797302,
-   "same_batch_after_the_update_in_32_bit": 0.6685202121734619
+   "share_of_weights_changed_so_far": 0.9853656247621737,
+   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06579256427318281,
+   "held_out_batch_as_the_trainer_computes_it": 0.6483265161514282,
+   "held_out_batch_in_32_bit": 0.6913467645645142,
+   "same_batch_after_the_update_as_the_trainer_computes_it": 0.13053840398788452,
+   "same_batch_after_the_update_in_32_bit": 0.667314887046814
   },
   {
    "step": 7,
    "learning_rate": 3.9999733593605313e-08,
-   "loss_the_trainer_would_log": 0.6237267255783081,
-   "the_same_loss_in_32_bit": 0.6923704743385315,
-   "largest_beta_times_u_as_the_trainer_computes_it": 1.367340087890625,
-   "largest_beta_times_u_in_32_bit": 0.021185302734374998,
+   "loss_the_trainer_would_log": 0.6070244908332825,
+   "the_same_loss_in_32_bit": 0.6924574375152588,
+   "largest_beta_times_u_as_the_trainer_computes_it": 1.5750732421875,
+   "largest_beta_times_u_in_32_bit": 0.020947265625,
    "pair_weights_as_the_trainer_computes_them": [
-    0.20304993519763587,
-    0.27526181453029247,
-    0.5285767639687666,
-    0.6969931181450509
+    0.17149436317863295,
+    0.281144641139821,
+    0.5199593283134788,
+    0.6914856357854
    ],
-   "share_of_weights_changed_so_far": 0.9860119177261203,
-   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06597035507716587,
-   "held_out_batch_as_the_trainer_computes_it": 0.6025686264038086,
-   "held_out_batch_in_32_bit": 0.6916889548301697,
-   "same_batch_after_the_update_as_the_trainer_computes_it": 0.1540399193763733,
-   "same_batch_after_the_update_in_32_bit": 0.6683838367462158
+   "share_of_weights_changed_so_far": 0.9859583285768074,
+   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06596634958162599,
+   "held_out_batch_as_the_trainer_computes_it": 0.6412060260772705,
+   "held_out_batch_in_32_bit": 0.6915578246116638,
+   "same_batch_after_the_update_as_the_trainer_computes_it": 0.154185488820076,
+   "same_batch_after_the_update_in_32_bit": 0.6689175963401794
   },
   {
    "step": 8,
    "learning_rate": 3.99996520408901e-08,
-   "loss_the_trainer_would_log": 0.7076593637466431,
-   "the_same_loss_in_32_bit": 0.6941766142845154,
-   "largest_beta_times_u_as_the_trainer_computes_it": 0.89666748046875,
-   "largest_beta_times_u_in_32_bit": 0.017523193359374998,
+   "loss_the_trainer_would_log": 0.7336177229881287,
+   "the_same_loss_in_32_bit": 0.694462776184082,
+   "largest_beta_times_u_as_the_trainer_computes_it": 0.8252838134765624,
+   "largest_beta_times_u_in_32_bit": 0.01787109375,
    "pair_weights_as_the_trainer_computes_them": [
-    0.28973581230047785,
-    0.4085606368794355,
-    0.5557675266376222,
-    0.6839692333053179
+    0.3236966914639573,
+    0.4194524931907325,
+    0.5555686073242864,
+    0.6953567945137537
    ],
-   "share_of_weights_changed_so_far": 0.9869100718686037,
-   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06617257001606204,
-   "held_out_batch_as_the_trainer_computes_it": 0.6006088852882385,
-   "held_out_batch_in_32_bit": 0.6918812990188599,
-   "same_batch_after_the_update_as_the_trainer_computes_it": 0.2395109087228775,
-   "same_batch_after_the_update_in_32_bit": 0.6717393398284912
+   "share_of_weights_changed_so_far": 0.9868429172324429,
+   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06616332295409301,
+   "held_out_batch_as_the_trainer_computes_it": 0.6754276752471924,
+   "held_out_batch_in_32_bit": 0.6917082071304321,
+   "same_batch_after_the_update_as_the_trainer_computes_it": 0.23025235533714294,
+   "same_batch_after_the_update_in_32_bit": 0.6719607710838318
   },
   {
    "step": 9,
    "learning_rate": 3.9999559614628424e-08,
-   "loss_the_trainer_would_log": 0.645842969417572,
-   "the_same_loss_in_32_bit": 0.685581624507904,
-   "largest_beta_times_u_as_the_trainer_computes_it": 3.4464752197265622,
-   "largest_beta_times_u_in_32_bit": 0.058795166015625,
+   "loss_the_trainer_would_log": 0.7583855390548706,
+   "the_same_loss_in_32_bit": 0.6857239603996277,
+   "largest_beta_times_u_as_the_trainer_computes_it": 3.2868896484375,
+   "largest_beta_times_u_in_32_bit": 0.060644531249999994,
    "pair_weights_as_the_trainer_computes_them": [
-    0.03087414987095743,
-    0.051399043796869354,
-    0.29768172274803995,
-    0.8830344094536157
+    0.036023700195350096,
+    0.04286345293904617,
+    0.3502282895775294,
+    0.9196939359455041
    ],
-   "share_of_weights_changed_so_far": 0.9874194895396484,
-   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.0663268285337483,
-   "held_out_batch_as_the_trainer_computes_it": 0.6163397431373596,
-   "held_out_batch_in_32_bit": 0.6919779777526855,
-   "same_batch_after_the_update_as_the_trainer_computes_it": 0.1788593828678131,
-   "same_batch_after_the_update_in_32_bit": 0.6666518449783325
+   "share_of_weights_changed_so_far": 0.9873640854001691,
+   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06631991279535522,
+   "held_out_batch_as_the_trainer_computes_it": 0.6270240545272827,
+   "held_out_batch_in_32_bit": 0.6918228268623352,
+   "same_batch_after_the_update_as_the_trainer_computes_it": 0.12989243865013123,
+   "same_batch_after_the_update_in_32_bit": 0.6665973663330078
   },
   {
    "step": 10,
    "learning_rate": 3.99994563148761e-08,
-   "loss_the_trainer_would_log": 0.9800823926925659,
-   "the_same_loss_in_32_bit": 0.6985324621200562,
-   "largest_beta_times_u_as_the_trainer_computes_it": 1.2237396240234375,
-   "largest_beta_times_u_in_32_bit": 0.0319244384765625,
+   "loss_the_trainer_would_log": 0.9675259590148926,
+   "the_same_loss_in_32_bit": 0.6987172365188599,
+   "largest_beta_times_u_as_the_trainer_computes_it": 1.242205810546875,
+   "largest_beta_times_u_in_32_bit": 0.0343505859375,
    "pair_weights_as_the_trainer_computes_them": [
-    0.3131417217593163,
-    0.5059781086711163,
-    0.7428125307675663,
-    0.7727209841412996
+    0.3102024556207454,
+    0.4270980013339551,
+    0.7644495352668994,
+    0.7759477341251131
    ],
-   "share_of_weights_changed_so_far": 0.98798180791546,
-   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06646938349415397,
-   "held_out_batch_as_the_trainer_computes_it": 0.5906111598014832,
-   "held_out_batch_in_32_bit": 0.6922553777694702,
-   "same_batch_after_the_update_as_the_trainer_computes_it": 0.4289913773536682,
-   "same_batch_after_the_update_in_32_bit": 0.6795383095741272
+   "share_of_weights_changed_so_far": 0.987921678542961,
+   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06646939914062093,
+   "held_out_batch_as_the_trainer_computes_it": 0.6004673838615417,
+   "held_out_batch_in_32_bit": 0.6921281814575195,
+   "same_batch_after_the_update_as_the_trainer_computes_it": 0.39844590425491333,
+   "same_batch_after_the_update_in_32_bit": 0.6799933910369873
   },
   {
    "step": 11,
    "learning_rate": 3.999934214169555e-08,
-   "loss_the_trainer_would_log": 0.5343979597091675,
-   "the_same_loss_in_32_bit": 0.6891429424285889,
-   "largest_beta_times_u_as_the_trainer_computes_it": 1.625738525390625,
-   "largest_beta_times_u_in_32_bit": 0.032391357421874996,
+   "loss_the_trainer_would_log": 0.6003298163414001,
+   "the_same_loss_in_32_bit": 0.6886130571365356,
+   "largest_beta_times_u_as_the_trainer_computes_it": 1.7370849609374999,
+   "largest_beta_times_u_in_32_bit": 0.032849121093749996,
    "pair_weights_as_the_trainer_computes_them": [
-    0.1644149771425487,
-    0.16792361542609033,
-    0.5789169279954953,
-    0.5971586801223048
+    0.14968357729258233,
+    0.2363773936475972,
+    0.6075220131450831,
+    0.6444950522305516
    ],
-   "share_of_weights_changed_so_far": 0.988295441345526,
-   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.0665812557328655,
-   "held_out_batch_as_the_trainer_computes_it": 0.6178992986679077,
-   "held_out_batch_in_32_bit": 0.692303478717804,
-   "same_batch_after_the_update_as_the_trainer_computes_it": 0.14202317595481873,
-   "same_batch_after_the_update_in_32_bit": 0.6671810150146484
+   "share_of_weights_changed_so_far": 0.9882257989211197,
+   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06658009789431099,
+   "held_out_batch_as_the_trainer_computes_it": 0.6067429780960083,
+   "held_out_batch_in_32_bit": 0.692160964012146,
+   "same_batch_after_the_update_as_the_trainer_computes_it": 0.17987409234046936,
+   "same_batch_after_the_update_in_32_bit": 0.6664876341819763
   },
   {
    "step": 12,
    "learning_rate": 3.999921709515575e-08,
-   "loss_the_trainer_would_log": 0.9815984964370728,
-   "the_same_loss_in_32_bit": 0.6966351270675659,
-   "largest_beta_times_u_as_the_trainer_computes_it": 0.8118072509765625,
-   "largest_beta_times_u_in_32_bit": 0.017523193359374998,
+   "loss_the_trainer_would_log": 1.098185658454895,
+   "the_same_loss_in_32_bit": 0.696897566318512,
+   "largest_beta_times_u_as_the_trainer_computes_it": 1.52783203125,
+   "largest_beta_times_u_in_32_bit": 0.0204254150390625,
    "pair_weights_as_the_trainer_computes_them": [
-    0.47720016587396136,
-    0.6013031414044315,
-    0.6924203958503768,
-    0.6924944847637984
+    0.46523368068342774,
+    0.5411375722815618,
+    0.717361609782038,
+    0.82168889304667
    ],
-   "share_of_weights_changed_so_far": 0.9885690824060611,
-   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06668098631322174,
-   "held_out_batch_as_the_trainer_computes_it": 0.591947078704834,
-   "held_out_batch_in_32_bit": 0.6926828026771545,
-   "same_batch_after_the_update_as_the_trainer_computes_it": 0.551314115524292,
-   "same_batch_after_the_update_in_32_bit": 0.6795384883880615
+   "share_of_weights_changed_so_far": 0.9884941358293579,
+   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06667438350416771,
+   "held_out_batch_as_the_trainer_computes_it": 0.6055571436882019,
+   "held_out_batch_in_32_bit": 0.6925417184829712,
+   "same_batch_after_the_update_as_the_trainer_computes_it": 0.5553370714187622,
+   "same_batch_after_the_update_in_32_bit": 0.6800540685653687
   },
   {
    "step": 13,
    "learning_rate": 3.9999081175332216e-08,
-   "loss_the_trainer_would_log": 0.6208103895187378,
-   "the_same_loss_in_32_bit": 0.6917777061462402,
-   "largest_beta_times_u_as_the_trainer_computes_it": 1.217266845703125,
-   "largest_beta_times_u_in_32_bit": 0.010913085937499999,
+   "loss_the_trainer_would_log": 0.6276987791061401,
+   "the_same_loss_in_32_bit": 0.6918655633926392,
+   "largest_beta_times_u_as_the_trainer_computes_it": 1.344122314453125,
+   "largest_beta_times_u_in_32_bit": 0.00809326171875,
    "pair_weights_as_the_trainer_computes_them": [
-    0.22841779258358896,
-    0.5019431970036338,
-    0.5188286396080616,
-    0.5485797847093349
+    0.20683296281318017,
+    0.4735008806985888,
+    0.5109751235858396,
+    0.6023671700558637
    ],
-   "share_of_weights_changed_so_far": 0.9887603761110243,
-   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06676880993222702,
-   "held_out_batch_as_the_trainer_computes_it": 0.6182113885879517,
-   "held_out_batch_in_32_bit": 0.693147599697113,
-   "same_batch_after_the_update_as_the_trainer_computes_it": 0.4126010239124298,
-   "same_batch_after_the_update_in_32_bit": 0.6780166625976562
+   "share_of_weights_changed_so_far": 0.9887193667211414,
+   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06677442701386302,
+   "held_out_batch_as_the_trainer_computes_it": 0.5824573636054993,
+   "held_out_batch_in_32_bit": 0.6930102109909058,
+   "same_batch_after_the_update_as_the_trainer_computes_it": 0.39509180188179016,
+   "same_batch_after_the_update_in_32_bit": 0.6784741878509521
   },
   {
    "step": 14,
    "learning_rate": 3.999893438230708e-08,
-   "loss_the_trainer_would_log": 0.4852215647697449,
-   "the_same_loss_in_32_bit": 0.6871064305305481,
-   "largest_beta_times_u_as_the_trainer_computes_it": 0.90142822265625,
-   "largest_beta_times_u_in_32_bit": 0.022979736328125,
+   "loss_the_trainer_would_log": 0.4466257095336914,
+   "the_same_loss_in_32_bit": 0.6866853833198547,
+   "largest_beta_times_u_as_the_trainer_computes_it": 1.1179138183593749,
+   "largest_beta_times_u_in_32_bit": 0.021917724609374998,
    "pair_weights_as_the_trainer_computes_them": [
-    0.2887570856299885,
-    0.29307432908214814,
-    0.46445064727046786,
-    0.46679698221348065
+    0.24639845383248166,
+    0.33694030883399984,
+    0.3473046340360948,
+    0.48627969041478714
    ],
-   "share_of_weights_changed_so_far": 0.9889791450119564,
-   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06685658661183143,
-   "held_out_batch_as_the_trainer_computes_it": 0.6756489276885986,
-   "held_out_batch_in_32_bit": 0.6934363842010498,
-   "same_batch_after_the_update_as_the_trainer_computes_it": 0.22620466351509094,
-   "same_batch_after_the_update_in_32_bit": 0.6668916344642639
+   "share_of_weights_changed_so_far": 0.9889391995818263,
+   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06686333023908803,
+   "held_out_batch_as_the_trainer_computes_it": 0.6226780414581299,
+   "held_out_batch_in_32_bit": 0.6932990550994873,
+   "same_batch_after_the_update_as_the_trainer_computes_it": 0.25735798478126526,
+   "same_batch_after_the_update_in_32_bit": 0.6667520403862
   },
   {
    "step": 15,
    "learning_rate": 3.999877671616901e-08,
-   "loss_the_trainer_would_log": 0.3823270797729492,
-   "the_same_loss_in_32_bit": 0.6776559352874756,
-   "largest_beta_times_u_as_the_trainer_computes_it": 1.9509521484374999,
-   "largest_beta_times_u_in_32_bit": 0.058099365234375,
+   "loss_the_trainer_would_log": 0.3814878463745117,
+   "the_same_loss_in_32_bit": 0.6770673990249634,
+   "largest_beta_times_u_as_the_trainer_computes_it": 2.1531005859375,
+   "largest_beta_times_u_in_32_bit": 0.0618896484375,
    "pair_weights_as_the_trainer_computes_them": [
-    0.12444957320297986,
-    0.2729029256533395,
-    0.34242309099435636,
-    0.4823816077777502
+    0.10404184033454772,
+    0.26847846433476735,
+    0.3598673471827896,
+    0.4817934935670471
    ],
-   "share_of_weights_changed_so_far": 0.9891779646675238,
-   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06693923125027537,
-   "held_out_batch_as_the_trainer_computes_it": 0.6460008025169373,
-   "held_out_batch_in_32_bit": 0.6935495734214783,
-   "same_batch_after_the_update_as_the_trainer_computes_it": 0.23577958345413208,
-   "same_batch_after_the_update_in_32_bit": 0.6605366468429565
+   "share_of_weights_changed_so_far": 0.9891337164589817,
+   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06695160760563493,
+   "held_out_batch_as_the_trainer_computes_it": 0.6707807183265686,
+   "held_out_batch_in_32_bit": 0.6934442520141602,
+   "same_batch_after_the_update_as_the_trainer_computes_it": 0.21923917531967163,
+   "same_batch_after_the_update_in_32_bit": 0.6603914499282837
   },
   {
    "step": 16,
    "learning_rate": 3.999860817701325e-08,
-   "loss_the_trainer_would_log": 0.6838163137435913,
-   "the_same_loss_in_32_bit": 0.6943368911743164,
-   "largest_beta_times_u_as_the_trainer_computes_it": 1.1055816650390624,
-   "largest_beta_times_u_in_32_bit": 0.025140380859375,
+   "loss_the_trainer_would_log": 0.6705334782600403,
+   "the_same_loss_in_32_bit": 0.6943017840385437,
+   "largest_beta_times_u_as_the_trainer_computes_it": 1.0461090087890625,
+   "largest_beta_times_u_in_32_bit": 0.027264404296875,
    "pair_weights_as_the_trainer_computes_them": [
-    0.30541758341659025,
-    0.3346900060868889,
-    0.4354873434704102,
-    0.7513044799365239
+    0.3335737657406475,
+    0.3337691771998741,
+    0.40726709570023223,
+    0.7400270223629289
    ],
-   "share_of_weights_changed_so_far": 0.9894444396461946,
-   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06702969912219565,
-   "held_out_batch_as_the_trainer_computes_it": 0.6570289134979248,
-   "held_out_batch_in_32_bit": 0.6933912038803101,
-   "same_batch_after_the_update_as_the_trainer_computes_it": 0.3702206015586853,
-   "same_batch_after_the_update_in_32_bit": 0.6748971939086914
+   "share_of_weights_changed_so_far": 0.9893834340715462,
+   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06703007463740251,
+   "held_out_batch_as_the_trainer_computes_it": 0.6908742189407349,
+   "held_out_batch_in_32_bit": 0.693295955657959,
+   "same_batch_after_the_update_as_the_trainer_computes_it": 0.42148301005363464,
+   "same_batch_after_the_update_in_32_bit": 0.6747843623161316
   },
   {
    "step": 17,
    "learning_rate": 3.9998428764941614e-08,
-   "loss_the_trainer_would_log": 0.5166652798652649,
-   "the_same_loss_in_32_bit": 0.6883705258369446,
-   "largest_beta_times_u_as_the_trainer_computes_it": 1.299517822265625,
-   "largest_beta_times_u_in_32_bit": 0.0309539794921875,
+   "loss_the_trainer_would_log": 0.5677646398544312,
+   "the_same_loss_in_32_bit": 0.68868088722229,
+   "largest_beta_times_u_as_the_trainer_computes_it": 1.09757080078125,
+   "largest_beta_times_u_in_32_bit": 0.0307159423828125,
    "pair_weights_as_the_trainer_computes_them": [
-    0.21424617786484448,
-    0.2743677761723432,
-    0.32620904919837196,
-    0.6704417530184769
+    0.2501953298195403,
+    0.31634352571997215,
+    0.32109665770138646,
+    0.7034501618261965
    ],
-   "share_of_weights_changed_so_far": 0.9896132337316799,
-   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06711789825640779,
-   "held_out_batch_as_the_trainer_computes_it": 0.6501433253288269,
-   "held_out_batch_in_32_bit": 0.6929826140403748,
-   "same_batch_after_the_update_as_the_trainer_computes_it": 0.2599709928035736,
-   "same_batch_after_the_update_in_32_bit": 0.6721597909927368
+   "share_of_weights_changed_so_far": 0.9895644636941884,
+   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06711376758913229,
+   "held_out_batch_as_the_trainer_computes_it": 0.6201983690261841,
+   "held_out_batch_in_32_bit": 0.692914605140686,
+   "same_batch_after_the_update_as_the_trainer_computes_it": 0.3154986500740051,
+   "same_batch_after_the_update_in_32_bit": 0.6723378896713257
   },
   {
    "step": 18,
    "learning_rate": 3.999823848006249e-08,
-   "loss_the_trainer_would_log": 0.5314072370529175,
-   "the_same_loss_in_32_bit": 0.6887791156768799,
-   "largest_beta_times_u_as_the_trainer_computes_it": 1.5558105468749999,
-   "largest_beta_times_u_in_32_bit": 0.03643798828125,
+   "loss_the_trainer_would_log": 0.6462630033493042,
+   "the_same_loss_in_32_bit": 0.6886898279190063,
+   "largest_beta_times_u_as_the_trainer_computes_it": 1.375653076171875,
+   "largest_beta_times_u_in_32_bit": 0.039276123046875,
    "pair_weights_as_the_trainer_computes_them": [
-    0.17424862843875658,
-    0.3586007970508632,
-    0.5085135813890921,
-    0.5414762786306054
+    0.20170804220305857,
+    0.4286937485076214,
+    0.5521803427821668,
+    0.6308590542137388
    ],
-   "share_of_weights_changed_so_far": 0.9898317209962068,
-   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06719822721774274,
-   "held_out_batch_as_the_trainer_computes_it": 0.6621688008308411,
-   "held_out_batch_in_32_bit": 0.6929643750190735,
-   "same_batch_after_the_update_as_the_trainer_computes_it": 0.3286343812942505,
-   "same_batch_after_the_update_in_32_bit": 0.6742406487464905
+   "share_of_weights_changed_so_far": 0.9897791645137128,
+   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06718741550907846,
+   "held_out_batch_as_the_trainer_computes_it": 0.6648375988006592,
+   "held_out_batch_in_32_bit": 0.6929073333740234,
+   "same_batch_after_the_update_as_the_trainer_computes_it": 0.34285271167755127,
+   "same_batch_after_the_update_in_32_bit": 0.6741403341293335
   },
   {
    "step": 19,
    "learning_rate": 3.999803732249082e-08,
-   "loss_the_trainer_would_log": 0.9214779138565063,
-   "the_same_loss_in_32_bit": 0.6968955993652344,
-   "largest_beta_times_u_as_the_trainer_computes_it": 2.3326080322265623,
-   "largest_beta_times_u_in_32_bit": 0.08466796875,
+   "loss_the_trainer_would_log": 0.8919965028762817,
+   "the_same_loss_in_32_bit": 0.6969056129455566,
+   "largest_beta_times_u_as_the_trainer_computes_it": 2.2342437744140624,
+   "largest_beta_times_u_in_32_bit": 0.08558349609375,
    "pair_weights_as_the_trainer_computes_them": [
-    0.13222505112458502,
-    0.3951575191697488,
-    0.45994017442562635,
-    0.9115418568253233
+    0.15235276879319798,
+    0.29166509735360857,
+    0.5141685690305849,
+    0.9032827430458723
    ],
-   "share_of_weights_changed_so_far": 0.9899781093410158,
-   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06728337529089912,
-   "held_out_batch_as_the_trainer_computes_it": 0.6425201892852783,
-   "held_out_batch_in_32_bit": 0.6928814649581909,
-   "same_batch_after_the_update_as_the_trainer_computes_it": 0.5888234376907349,
-   "same_batch_after_the_update_in_32_bit": 0.6811858415603638
+   "share_of_weights_changed_so_far": 0.9899241603229632,
+   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06726761929867779,
+   "held_out_batch_as_the_trainer_computes_it": 0.660068154335022,
+   "held_out_batch_in_32_bit": 0.6928082704544067,
+   "same_batch_after_the_update_as_the_trainer_computes_it": 0.6243938207626343,
+   "same_batch_after_the_update_in_32_bit": 0.6814103126525879
   },
   {
    "step": 20,
    "learning_rate": 3.999782529234814e-08,
-   "loss_the_trainer_would_log": 0.5982654094696045,
-   "the_same_loss_in_32_bit": 0.691379189491272,
-   "largest_beta_times_u_as_the_trainer_computes_it": 0.40958404541015625,
-   "largest_beta_times_u_in_32_bit": 0.00987396240234375,
+   "loss_the_trainer_would_log": 0.5818287134170532,
+   "the_same_loss_in_32_bit": 0.6915004253387451,
+   "largest_beta_times_u_as_the_trainer_computes_it": 0.57879638671875,
+   "largest_beta_times_u_in_32_bit": 0.009102630615234374,
    "pair_weights_as_the_trainer_computes_them": [
-    0.39901186345180145,
-    0.4223601867128857,
-    0.4828963281835241,
-    0.491131186940434
+    0.35920959206368014,
+    0.42057820987256916,
+    0.48273044203233045,
+    0.49203672992795555
    ],
-   "share_of_weights_changed_so_far": 0.9900730677489515,
-   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06735901031214826,
-   "held_out_batch_as_the_trainer_computes_it": 0.6681374311447144,
-   "held_out_batch_in_32_bit": 0.692450761795044,
-   "same_batch_after_the_update_as_the_trainer_computes_it": 0.48145782947540283,
-   "same_batch_after_the_update_in_32_bit": 0.6832492351531982
+   "share_of_weights_changed_so_far": 0.9900027838194002,
+   "share_changed_as_the_16_bit_forward_pass_sees_them": 0.06734602374457756,
+   "held_out_batch_as_the_trainer_computes_it": 0.7348281145095825,
+   "held_out_batch_in_32_bit": 0.6924037933349609,
+   "same_batch_after_the_update_as_the_trainer_computes_it": 0.49089300632476807,
+   "same_batch_after_the_update_in_32_bit": 0.6834031343460083
   }
  ],
  "identical_pair": {
@@ -739,15 +784,15 @@
      "rejected_change_standard_error": 0.0916887767300328
     },
     "training_pairs": {
-     "logit": 2.3711296880400523,
-     "logit_standard_error": 0.12488361906813551,
-     "share_of_pairs_with_a_positive_logit": 0.824,
-     "share_of_pairs_with_a_negative_logit": 0.176,
-     "loss": 0.5516033557003824,
-     "chosen_change": 0.3328274027064781,
-     "chosen_change_standard_error": 0.08812431611171448,
-     "rejected_change": -2.0383022853335735,
-     "rejected_change_standard_error": 0.11269922761404025
+     "logit": 2.8053023379174125,
+     "logit_standard_error": 0.16215328148485572,
+     "share_of_pairs_with_a_positive_logit": 0.798,
+     "share_of_pairs_with_a_negative_logit": 0.202,
+     "loss": 0.537371509557767,
+     "chosen_change": 1.1578041173833191,
+     "chosen_change_standard_error": 0.15425453136947864,
+     "rejected_change": -1.6474982205340938,
+     "rejected_change_standard_error": 0.14909028279116568
     },
     "conversations": {
      "loss": 1.2119568524956703,
@@ -1762,10 +1807,27 @@
      "standard_deviation": 0.1033825593775908,
      "lowest": 0.3116236165976556,
      "highest": 0.8870199941483287
+    },
+    "batch_losses_together": {
+     "correlation": 0.9379488384726463,
+     "slope": 2.2414589016208013
+    },
+    "moves_of_the_gap_by_pair": {
+     "pairs": 984,
+     "correlation": 0.978482316585867,
+     "slope": 2.563390330724485,
+     "mean_as_the_trainer_computes_it": 4.217533156154602,
+     "mean_in_32_bit": 1.6787112980354122,
+     "standard_deviation_as_the_trainer_computes_it": 8.361772256851719,
+     "standard_deviation_in_32_bit": 3.191806643951601
     }
    },
    "mean_move_of_a_weight": 1.5527767702266728e-06,
-   "share_of_weights_unchanged_in_32_bit": 0.0012231156146232632
+   "share_of_weights_unchanged_in_32_bit": 0.0012231156146232632,
+   "share_the_16_bit_forward_pass_sees_changed": {
+    "in_the_trainer_s_own_weights": 0.0923398621658916,
+    "in_the_saved_file": 0.04126215855653957
+   }
   },
   {
    "name": "local_dpo_default_again",
@@ -2000,15 +2062,15 @@
      "rejected_change_standard_error": 0.09143501077726005
     },
     "training_pairs": {
-     "logit": 2.36434159765834,
-     "logit_standard_error": 0.1239585540986352,
-     "share_of_pairs_with_a_positive_logit": 0.82,
-     "share_of_pairs_with_a_negative_logit": 0.18,
-     "loss": 0.5517269310082212,
-     "chosen_change": 0.3244079224827393,
-     "chosen_change_standard_error": 0.08772876583252566,
-     "rejected_change": -2.0399336751756003,
-     "rejected_change_standard_error": 0.1124552402016098
+     "logit": 2.7955027450022976,
+     "logit_standard_error": 0.1613390661246113,
+     "share_of_pairs_with_a_positive_logit": 0.794,
+     "share_of_pairs_with_a_negative_logit": 0.206,
+     "loss": 0.537660478438576,
+     "chosen_change": 1.1454039047761868,
+     "chosen_change_standard_error": 0.1534874929129461,
+     "rejected_change": -1.650098840226111,
+     "rejected_change_standard_error": 0.1486600285086083
     },
     "conversations": {
      "loss": 1.2119579333662986,
@@ -3023,10 +3085,27 @@
      "standard_deviation": 0.10328384178107035,
      "lowest": 0.31203708149466325,
      "highest": 0.8885071713822281
+    },
+    "batch_losses_together": {
+     "correlation": 0.9411194166822109,
+     "slope": 2.1835383449515136
+    },
+    "moves_of_the_gap_by_pair": {
+     "pairs": 984,
+     "correlation": 0.978507964422559,
+     "slope": 2.531694222959041,
+     "mean_as_the_trainer_computes_it": 4.199417364306566,
+     "mean_in_32_bit": 1.673306120120413,
+     "standard_deviation_as_the_trainer_computes_it": 8.23164991393551,
+     "standard_deviation_in_32_bit": 3.1815591820207274
     }
    },
    "mean_move_of_a_weight": 1.552248706201034e-06,
-   "share_of_weights_unchanged_in_32_bit": 0.0012283415345854512
+   "share_of_weights_unchanged_in_32_bit": 0.0012283415345854512,
+   "share_the_16_bit_forward_pass_sees_changed": {
+    "in_the_trainer_s_own_weights": 0.09232446604241018,
+    "in_the_saved_file": 0.04123513710811233
+   }
   },
   {
    "name": "local_dpo_rate_x10",
@@ -3261,15 +3340,15 @@
      "rejected_change_standard_error": 0.35976754739678857
     },
     "training_pairs": {
-     "logit": 15.673647718222895,
-     "logit_standard_error": 0.5634647104128546,
-     "share_of_pairs_with_a_positive_logit": 0.918,
-     "share_of_pairs_with_a_negative_logit": 0.082,
-     "loss": 0.24616486030033458,
-     "chosen_change": -1.3850280550552654,
-     "chosen_change_standard_error": 0.38093320855217394,
-     "rejected_change": -17.058675773278146,
-     "rejected_change_standard_error": 0.5094624702485895
+     "logit": 14.737786272410702,
+     "logit_standard_error": 0.6294058127974945,
+     "share_of_pairs_with_a_positive_logit": 0.896,
+     "share_of_pairs_with_a_negative_logit": 0.104,
+     "loss": 0.2809158326190586,
+     "chosen_change": 1.769436640131372,
+     "chosen_change_standard_error": 0.5146384549370748,
+     "rejected_change": -12.968349632279336,
+     "rejected_change_standard_error": 0.5961766656093861
     },
     "conversations": {
      "loss": 1.2287119020819663,
@@ -4284,10 +4363,27 @@
      "standard_deviation": 0.3300863457028619,
      "lowest": 0.015879089228540415,
      "highest": 1.9195477739100264
+    },
+    "batch_losses_together": {
+     "correlation": 0.9928741877911144,
+     "slope": 1.026587024301082
+    },
+    "moves_of_the_gap_by_pair": {
+     "pairs": 984,
+     "correlation": 0.9951841215772248,
+     "slope": 1.031664342379666,
+     "mean_as_the_trainer_computes_it": 7.054447435751194,
+     "mean_in_32_bit": 6.802776326008929,
+     "standard_deviation_as_the_trainer_computes_it": 12.85437422219453,
+     "standard_deviation_in_32_bit": 12.399836451875533
     }
    },
    "mean_move_of_a_weight": 1.304727650590417e-05,
-   "share_of_weights_unchanged_in_32_bit": 0.000195815533912528
+   "share_of_weights_unchanged_in_32_bit": 0.000195815533912528,
+   "share_the_16_bit_forward_pass_sees_changed": {
+    "in_the_trainer_s_own_weights": 0.2660627255594676,
+    "in_the_saved_file": 0.25386805697416853
+   }
   },
   {
    "name": "local_dpo_rate_x100",
@@ -4522,15 +4618,15 @@
      "rejected_change_standard_error": 0.9607466056449175
     },
     "training_pairs": {
-     "logit": 64.02190268587324,
-     "logit_standard_error": 2.5084340356976202,
-     "share_of_pairs_with_a_positive_logit": 0.964,
-     "share_of_pairs_with_a_negative_logit": 0.036,
-     "loss": 0.107932476939222,
-     "chosen_change": -35.008686586844675,
-     "chosen_change_standard_error": 1.489114594353309,
-     "rejected_change": -99.03058927271779,
-     "rejected_change_standard_error": 1.9467465294500417
+     "logit": 53.3758994566257,
+     "logit_standard_error": 2.025239042408425,
+     "share_of_pairs_with_a_positive_logit": 0.972,
+     "share_of_pairs_with_a_negative_logit": 0.028,
+     "loss": 0.10115961349691655,
+     "chosen_change": -13.488897654327078,
+     "chosen_change_standard_error": 1.3995918568716672,
+     "rejected_change": -66.86479711095267,
+     "rejected_change_standard_error": 1.7383298505436433
     },
     "conversations": {
      "loss": 1.3803836703896522,
@@ -5545,10 +5641,27 @@
      "standard_deviation": 0.8502122548951777,
      "lowest": 0.001644004438081859,
      "highest": 4.106930405873467
+    },
+    "batch_losses_together": {
+     "correlation": 0.9981176250478697,
+     "slope": 0.9898063122113087
+    },
+    "moves_of_the_gap_by_pair": {
+     "pairs": 984,
+     "correlation": 0.9989728806955486,
+     "slope": 0.9979619778716322,
+     "mean_as_the_trainer_computes_it": 13.474114578913866,
+     "mean_in_32_bit": 13.456304818634095,
+     "standard_deviation_as_the_trainer_computes_it": 29.405450661032305,
+     "standard_deviation_in_32_bit": 29.435237420218428
     }
    },
    "mean_move_of_a_weight": 0.00010997455796649805,
-   "share_of_weights_unchanged_in_32_bit": 4.5061824823658055e-06
+   "share_of_weights_unchanged_in_32_bit": 4.5061824823658055e-06,
+   "share_the_16_bit_forward_pass_sees_changed": {
+    "in_the_trainer_s_own_weights": 0.7382187580109911,
+    "in_the_saved_file": 0.7350271916819877
+   }
   },
   {
    "name": "local_dpo_rate_x1000",
@@ -5783,15 +5896,15 @@
      "rejected_change_standard_error": 5.1331828084978675
     },
     "training_pairs": {
-     "logit": 128.43157108489171,
-     "logit_standard_error": 5.391012521733106,
-     "share_of_pairs_with_a_positive_logit": 0.908,
-     "share_of_pairs_with_a_negative_logit": 0.092,
-     "loss": 0.622865921968056,
-     "chosen_change": -434.55605017930344,
-     "chosen_change_standard_error": 6.480137167177702,
-     "rejected_change": -562.9876212641949,
-     "rejected_change_standard_error": 8.280685339797431
+     "logit": 127.08986394772134,
+     "logit_standard_error": 5.894648139116869,
+     "share_of_pairs_with_a_positive_logit": 0.906,
+     "share_of_pairs_with_a_negative_logit": 0.094,
+     "loss": 0.6674463990943994,
+     "chosen_change": -275.86482431734674,
+     "chosen_change_standard_error": 6.213751124315925,
+     "rejected_change": -402.9546882650687,
+     "rejected_change_standard_error": 8.221667745889812
     },
     "conversations": {
      "loss": 2.912845240354538,
@@ -6806,10 +6919,27 @@
      "standard_deviation": 5.197535319165739,
      "lowest": 6.03868623467188e-06,
      "highest": 25.71092617844205
+    },
+    "batch_losses_together": {
+     "correlation": 0.9999389371911257,
+     "slope": 0.9994531314814429
+    },
+    "moves_of_the_gap_by_pair": {
+     "pairs": 984,
+     "correlation": 0.9999383589129827,
+     "slope": 0.999966345998271,
+     "mean_as_the_trainer_computes_it": 20.052112501811205,
+     "mean_in_32_bit": 20.06824627252129,
+     "standard_deviation_as_the_trainer_computes_it": 113.4950681741841,
+     "standard_deviation_in_32_bit": 113.49189167112927
     }
    },
    "mean_move_of_a_weight": 0.0010692147947750554,
-   "share_of_weights_unchanged_in_32_bit": 4.224546077217943e-07
+   "share_of_weights_unchanged_in_32_bit": 4.224546077217943e-07,
+   "share_the_16_bit_forward_pass_sees_changed": {
+    "in_the_trainer_s_own_weights": 0.9686761486759834,
+    "in_the_saved_file": 0.9681740222585388
+   }
   }
  ],
  "rerun": {
@@ -6817,6 +6947,10 @@
   "largest_difference_in_a_logged_loss": 0.09619999999999995,
   "mean_difference_in_a_logged_loss": 0.023592682926829263,
   "share_of_weights_that_differ": 0.9943967498407815,
+  "mean_difference_of_a_weight": 1.0859843788460372e-07,
+  "mean_move_of_a_weight_in_the_first_run": 1.5527767702266728e-06,
+  "share_of_saved_values_that_differ": 0.026934015969910716,
+  "share_that_look_different_to_the_16_bit_forward_pass": 0.00686931532562676,
   "held_out_logit_difference": 0.005426038500506591,
   "held_out_logit_difference_standard_error": 0.0015157619453586425
  },

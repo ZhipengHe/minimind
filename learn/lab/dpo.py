@@ -106,10 +106,13 @@ def measure(quick=False):
         """What a pair asks: everything before its two replies."""
         return json.dumps([(m["role"], m["content"]) for m in sample["chosen"][:-1]], ensure_ascii=False)
 
-    def pairs(path, count, leave_out=()):
+    def pairs(path, count, leave_out=(), sampled_with_seed=None):
+        """The first pairs of a file, or a random sample of it. The source file is sorted by language, so its first lines are all English."""
         ds = DPODataset(str(path), tok, max_length=window)
+        count = min(count, len(ds))
+        order = range(count) if sampled_with_seed is None else sorted(random.Random(sampled_with_seed).sample(range(len(ds)), count))
         rows = []
-        for index in range(min(count, len(ds))):
+        for index in order:
             sample, row = ds.samples[index], {}
             if leave_out and asked(sample) in leave_out:
                 continue
@@ -130,9 +133,13 @@ def measure(quick=False):
     with open(HELD_OUT, encoding="utf-8") as f:
         held_back_and_asked_in_training = sum(asked(json.loads(line)) in asked_in_training for line in f)
     held = pairs(HELD_OUT, 48 if quick else HELD_OUT_SIZE, leave_out=asked_in_training)
-    seen = pairs(TRAIN, 48 if quick else 500)
-    first_batches = seen  # training pairs for the steps repeated below
-    print("pairs", len(held), len(seen), flush=True)
+    seen = pairs(TRAIN, 48 if quick else 500, sampled_with_seed=1)  # a random sample, so it is alike the held-back pairs in language and length
+    first_batches = pairs(TRAIN, 48 if quick else FIRST_STEPS * batch_size)  # the file's first lines, for the steps made below
+    chinese = lambda rows: mean([any("一" <= c <= "鿿" for c in r["question"]) for r in rows])  # noqa: E731
+    scored_sets = {label: {"pairs": len(rows), "share_with_a_chinese_question": chinese(rows),
+                           "chosen_tokens_mean": mean([r["chosen_tokens"] for r in rows]), "rejected_tokens_mean": mean([r["rejected_tokens"] for r in rows])}
+                   for label, rows in (("held_out", held), ("training_sample", seen), ("first_lines_of_the_training_file", first_batches))}
+    print("pairs", scored_sets, flush=True)
 
     def conversations(path, count):
         ds = SFTDataset(str(path), tok, max_length=conversation_window)
@@ -253,7 +260,15 @@ def measure(quick=False):
         "chosen_per_token": mean(chosen_per_token), "rejected_per_token": mean(rejected_per_token),
         "share_where_the_chosen_reply_is_higher_per_token": mean([c > j for c, j in zip(chosen_per_token, rejected_per_token)]),
     }
-    print("before", {k: round(v, 4) for k, v in before.items()}, flush=True)
+    # What a loss on the raw gap would do: the weight sigma(-beta * gap) it gives each pair, by which reply is longer.
+    raw_weight = [(r["chosen_tokens"] > r["rejected_tokens"], 1 / (1 + math.exp(min(beta0 * (c - j), 700)))) for r, c, j in decided]
+    longer, shorter = [w for is_longer, w in raw_weight if is_longer], [w for is_longer, w in raw_weight if not is_longer]
+    before["weight_a_loss_on_the_raw_gap_would_give"] = {
+        "pairs_where_the_chosen_reply_is_longer": len(longer), "pairs_where_it_is_shorter": len(shorter),
+        "mean_where_the_chosen_reply_is_longer": mean(longer), "mean_where_it_is_shorter": mean(shorter),
+        "share_of_all_weight_on_pairs_with_the_longer_chosen_reply": sum(longer) / (sum(longer) + sum(shorter)),
+    }
+    print("before", {k: round(v, 4) if isinstance(v, float) else v for k, v in before.items()}, flush=True)
 
     short = [r for r in held if len(tok(r["question"]).input_ids) < 40 and 8 < r["chosen_tokens"] < 70 and 8 < r["rejected_tokens"] < 70 and r["chosen_text"] != r["rejected_text"]]
     shown = [r for r in short if r["question"].isascii()][:2] + [r for r in short if not r["question"].isascii()][:1]
@@ -284,17 +299,26 @@ def measure(quick=False):
 
     def batches_of_the_trainer_s_size(policy, rows, autocast):
         """The loss of each batch of held-back pairs, as one line of the training log would show it."""
-        losses = []
+        losses, moves = [], []
         for i in range(0, len(rows) - batch_size + 1, batch_size):
-            losses.append(mean([softplus(-beta0 * u) for u in trainer_gaps(policy, rows[i:i + batch_size], autocast)]))
-        spread = (sum((v - mean(losses)) ** 2 for v in losses) / max(len(losses) - 1, 1)) ** 0.5
-        return {"batches": len(losses), "mean": mean(losses), "standard_deviation": spread, "lowest": min(losses), "highest": max(losses)}
+            gaps = trainer_gaps(policy, rows[i:i + batch_size], autocast)
+            moves += gaps
+            losses.append(mean([softplus(-beta0 * u) for u in gaps]))
+        return {"batches": len(losses), "mean": mean(losses), "standard_deviation": deviation(losses), "lowest": min(losses), "highest": max(losses)}, losses, moves
+
+    deviation = lambda v: (sum((a - mean(v)) ** 2 for a in v) / max(len(v) - 1, 1)) ** 0.5  # noqa: E731
+
+    def together(a, b):
+        """How two lists of the same things go together: their correlation, and the slope of the first on the second."""
+        covariance = sum((x - mean(a)) * (y - mean(b)) for x, y in zip(a, b)) / max(len(a) - 1, 1)
+        return {"correlation": covariance / (deviation(a) * deviation(b)), "slope": covariance / deviation(b) ** 2}
 
     def flat_gradient(model, loss):
         return torch.cat([g.reshape(-1) for g in torch.autograd.grad(loss, list(model.parameters()), allow_unused=True) if g is not None])
 
-    # The first steps of the default run, repeated here with the trainer's own step: the same
-    # optimizer, rate schedule, clipping and 16-bit forward pass, from the same starting weights.
+    # The first steps of a default run, made here with the trainer's own step: the same optimizer,
+    # rate schedule, clipping and 16-bit forward pass, from the same starting weights. The batches
+    # are the training file's first lines in order, not the shuffled batches a real run draws.
     policy = build(dense_state).train()
     names = [n for n, _ in policy.named_parameters()]
     start_weights = [p.detach().clone() for p in policy.parameters()]
@@ -304,7 +328,26 @@ def measure(quick=False):
     loss16, type_of_scores, type_of_log_probs = trainer_loss(policy, first_batches[:batch_size])
     loss32, _, _ = trainer_loss(policy, first_batches[:batch_size], autocast=False)
     g16, g32 = flat_gradient(policy, loss16), flat_gradient(policy, loss32)
+    # Does this card repeat a backward pass? The same gradient once more in this process, from the same
+    # weights and the same batch, and the size this script found for it the last time it ran.
+    loss16_again = trainer_loss(policy, first_batches[:batch_size])[0]
+    g16_again = flat_gradient(policy, loss16_again)
+    loss32_again = trainer_loss(policy, first_batches[:batch_size], autocast=False)[0]
+    g32_again = flat_gradient(policy, loss32_again)
+    last_result = DATA / "dpo_quick.json" if quick else OUT
+    the_same_gradient_again = {
+        "size": g16_again.norm().item(), "share_of_entries_that_differ": (g16_again != g16).float().mean().item(),
+        "length_of_the_difference_over_the_length_of_the_gradient": ((g16_again - g16).norm() / g16.norm()).item(),
+        "size_in_the_previous_run_of_this_script": json.loads(last_result.read_text(encoding="utf-8")).get("at_the_start", {}).get("gradient_as_the_trainer_computes_it") if last_result.exists() else None,
+        # Two controls: the loss itself, which needs only the forward pass, and the same test with every number in 32 bits.
+        "the_loss_is_the_same_both_times": loss16_again.item() == loss16.item(),
+        "in_32_bit": {"share_of_entries_that_differ": (g32_again != g32).float().mean().item(),
+                      "length_of_the_difference_over_the_length_of_the_gradient": ((g32_again - g32).norm() / g32.norm()).item(),
+                      "the_loss_is_the_same_both_times": loss32_again.item() == loss32.item()},
+    }
+    del g16_again, g32_again
     at_the_start = {
+        "the_same_gradient_computed_again": the_same_gradient_again,
         "loss_as_the_trainer_computes_it": loss16.item(), "loss_in_32_bit": loss32.item(), "log_2": math.log(2),
         "type_of_the_scores_in_the_trainer": type_of_scores, "type_of_the_log_probabilities": type_of_log_probs,
         "gradient_as_the_trainer_computes_it": g16.norm().item(), "gradient_in_32_bit": g32.norm().item(),
@@ -328,11 +371,18 @@ def measure(quick=False):
         seen16, seen32 = trainer_gaps(policy, rows), trainer_gaps(policy, rows, autocast=False)
         loss, _, _ = trainer_loss(policy, rows)
         loss.backward()
+        # Adam divides a gradient entry by its own size plus epsilon. An entry under epsilon gets less than half a full step.
+        under_epsilon = lambda: sum(int((p.grad.abs() < optimizer.defaults["eps"]).sum()) for p in policy.parameters() if p.grad is not None) / total_weights  # noqa: E731
+        under_before = under_epsilon()
         torch.nn.utils.clip_grad_norm_(policy.parameters(), clip)
+        under_after = under_epsilon()
         optimizer.step()
         optimizer.zero_grad(set_to_none=True)
         with torch.no_grad():
             moved = sum(int((p != s).sum()) for p, s in zip(policy.parameters(), start_weights))
+            if step == 1:
+                at_the_start["share_of_gradient_entries_under_adam_s_epsilon"] = {"before_clipping": under_before, "after_clipping": under_after, "epsilon": optimizer.defaults["eps"]}
+                at_the_start["share_of_weights_the_first_update_moves_by_less_than_half_the_rate"] = sum(int(((p - s).abs() < lr / 2).sum()) for p, s in zip(policy.parameters(), start_weights)) / total_weights
             moved16 = sum(int((p.to(torch.bfloat16) != s.to(torch.bfloat16)).sum()) for p, s in zip(policy.parameters(), start_weights))
             watch16, _, _ = trainer_loss(policy, watch)
             watch32, _, _ = trainer_loss(policy, watch, autocast=False)
@@ -401,8 +451,14 @@ def measure(quick=False):
     def snapshots_of(name):
         return sorted((int(p.stem.split("_")[1]), p) for p in (RUNS / name).glob("step_*.pth"))
 
-    missing, runs, finals = [], [], {}
+    missing, runs, finals, saved_finals = [], [], {}, {}
     first, second = "local_dpo_default", "local_dpo_default_again"
+    count = sum(dense_state[k].numel() for k in own(dense_state))
+    seen_by_the_forward_pass = lambda t: t.to(torch.bfloat16)  # noqa: E731
+
+    def share_that_look_different(a, b):
+        """The share of weights whose bfloat16 values differ, which is what the 16-bit forward pass can tell apart."""
+        return sum(int((seen_by_the_forward_pass(a[k]) != seen_by_the_forward_pass(b[k])).sum()) for k in own(dense_state)) / count
     for name, factor in LESSON_RUNS:
         folder, resume = RUNS / name, REPO / "checkpoints" / f"{name}_768_resume.pth"
         if not (folder / "train.log").exists() or not snapshots_of(name):
@@ -427,7 +483,8 @@ def measure(quick=False):
             if talk:
                 entry["conversations"] = cost_summary(cost(model, reference, talk))
             if (step, path) == kept[-1]:
-                record["share_of_stored_values_unchanged"] = sum(int((state[k] == dense_state[k]).sum()) for k in own(dense_state)) / sum(dense_state[k].numel() for k in own(dense_state))
+                record["share_of_stored_values_unchanged"] = sum(int((state[k] == dense_state[k]).sum()) for k in own(dense_state)) / count
+                last_saved = state
             record["snapshots"].append(entry)
             print(name, step, {k: round(v, 4) for k, v in summary.items()}, entry.get("conversations", {}).get("loss_change"), flush=True)
             del model, state
@@ -441,13 +498,22 @@ def measure(quick=False):
             if talk:
                 record["from_the_trainer_s_own_weights"]["conversations"] = cost_summary(cost(model, reference, talk))
             record["logit_by_held_out_pair"] = [round(v, 4) for v in logit]
-            record["held_out_batches"] = {"as_the_trainer_computes_it": batches_of_the_trainer_s_size(model, held, True),
-                                          "in_32_bit": batches_of_the_trainer_s_size(model, held, False)}
-            count = sum(dense_state[k].numel() for k in own(dense_state))
+            batches16, losses16, moves16 = batches_of_the_trainer_s_size(model, held, True)
+            batches32, losses32, moves32 = batches_of_the_trainer_s_size(model, held, False)
+            # The same pairs through both forward passes: does the 16-bit one add its own scatter, or show the same moves at another size?
+            record["held_out_batches"] = {
+                "as_the_trainer_computes_it": batches16, "in_32_bit": batches32,
+                "batch_losses_together": together(losses16, losses32),
+                "moves_of_the_gap_by_pair": {"pairs": len(moves16), **together(moves16, moves32),
+                                             "mean_as_the_trainer_computes_it": mean(moves16), "mean_in_32_bit": mean(moves32),
+                                             "standard_deviation_as_the_trainer_computes_it": deviation(moves16), "standard_deviation_in_32_bit": deviation(moves32)}}
             record["mean_move_of_a_weight"] = sum(float((exact[k] - dense_state[k]).abs().sum()) for k in own(dense_state)) / count
             record["share_of_weights_unchanged_in_32_bit"] = sum(int((exact[k] == dense_state[k]).sum()) for k in own(dense_state)) / count
+            # A file saved in 16 bits and read by the 16-bit forward pass: how many weights does that pass see changed from the start?
+            record["share_the_16_bit_forward_pass_sees_changed"] = {"in_the_trainer_s_own_weights": share_that_look_different(exact, dense_state),
+                                                                    "in_the_saved_file": share_that_look_different(last_saved, dense_state)}
             if name in (first, second):
-                finals[name] = exact
+                finals[name], saved_finals[name] = exact, last_saved
             writers.append({"name": name, "replies": replies(model)})
             print(name, "exact", {k: round(v, 4) for k, v in summary.items()}, record["mean_move_of_a_weight"], record["share_of_weights_unchanged_in_32_bit"], flush=True)
             del model
@@ -460,16 +526,19 @@ def measure(quick=False):
     if first in finals and second in finals:
         both = [abs(a - b) for a, b in zip(by_name[first]["log"]["loss"], by_name[second]["log"]["loss"])]
         gap = [a - b for a, b in zip(by_name[first]["logit_by_held_out_pair"], by_name[second]["logit_by_held_out_pair"])]
-        count = sum(dense_state[k].numel() for k in own(dense_state))
         rerun = {"logged_lines_compared": len(both), "largest_difference_in_a_logged_loss": max(both), "mean_difference_in_a_logged_loss": mean(both),
                  "share_of_weights_that_differ": sum(int((finals[first][k] != finals[second][k]).sum()) for k in own(dense_state)) / count,
+                 "mean_difference_of_a_weight": sum(float((finals[first][k] - finals[second][k]).abs().sum()) for k in own(dense_state)) / count,
+                 "mean_move_of_a_weight_in_the_first_run": by_name[first]["mean_move_of_a_weight"],
+                 "share_of_saved_values_that_differ": sum(int((saved_finals[first][k] != saved_finals[second][k]).sum()) for k in own(dense_state)) / count,
+                 "share_that_look_different_to_the_16_bit_forward_pass": share_that_look_different(finals[first], finals[second]),
                  "held_out_logit_difference": mean(gap), "held_out_logit_difference_standard_error": stderr(gap)}
         print("rerun", rerun, flush=True)
 
     result = {
         "data": {**split, "window": window, "held_out_pairs_scored": len(held), "training_pairs_scored": len(seen),
                  "held_out_left_out_for_a_question_the_training_file_asks": held_back_and_asked_in_training,
-                 "conversations_scored": len(talk), "conversation_window": conversation_window},
+                 "conversations_scored": len(talk), "conversation_window": conversation_window, "scored_sets": scored_sets},
         "defaults": {"beta": beta0, "beta_of_the_function": beta_of_the_function, "learning_rate": rate0, "epochs": trainer_default(trainer, "epochs", int),
                      "batch_size": batch_size, "window": window, "grad_clip": clip,
                      "starts_from": re.search(r"--from_weight', default='(\w+)'", trainer).group(1)},

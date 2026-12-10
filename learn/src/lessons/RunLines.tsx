@@ -18,16 +18,21 @@ interface RunLinesProps<M extends string> {
   format: (value: number) => string;
   /** Names the vertical axis for a measure. */
   axis: (measure: string) => string;
+  /** How a standard error is written, when three decimals would print it as zero. */
+  formatError?: (error: number) => string;
+  /** For runs whose values differ by orders of magnitude: choosing a run scales the chart to that run, so a line that lies flat beside the others can be read. */
+  scaleToTheChosenRun?: boolean;
 }
 
 /** Several training runs on one chart, at the steps where their weights were kept. */
-export function RunLines<M extends string>({ title, measures, runs, start, format, axis }: RunLinesProps<M>) {
+export function RunLines<M extends string>({ title, measures, runs, start, format, axis, formatError = e => e.toFixed(3), scaleToTheChosenRun = false }: RunLinesProps<M>) {
   const [measure, setMeasure] = useState<M>(measures[0].value);
   const [on, setOn] = useState<number | null>(null);
   const W = 640, H = 220;
   const last = Math.max(...runs.flatMap(r => r.points.map(p => p.step)));
   const origin = start?.[measure];
-  const values = [...runs.flatMap(r => r.points.map(p => p.values[measure].value)), ...(origin === undefined ? [] : [origin])];
+  const scaled = scaleToTheChosenRun && on !== null ? [runs[on]] : runs;
+  const values = [...scaled.flatMap(r => r.points.map(p => p.values[measure].value)), ...(origin === undefined ? [] : [origin])];
   const low = Math.min(...values), high = Math.max(...values);
   const pad = (high - low) * 0.08 || 0.01;
   const x = (step: number) => (step / last) * W;
@@ -55,7 +60,7 @@ export function RunLines<M extends string>({ title, measures, runs, start, forma
         </div>
         <p className="lab__hint run__key">
           <span>across: the step of the run</span>
-          <span>up and down: {axis(name)}, from {format(low)} to {format(high)}{origin === undefined ? '' : '; the dashed line is where every run starts'}</span>
+          <span>up and down: {axis(name)}, from {format(low)} to {format(high)}{origin === undefined ? '' : '; the dashed line is where every run starts'}{!scaleToTheChosenRun ? '' : on === null ? '; choose a run below to scale the chart to it' : `; scaled to ${runs[on].label}, and the other lines may leave the chart`}</span>
         </p>
         <ul className="runlines__runs">
           {runs.map((r, i) => {
@@ -65,7 +70,7 @@ export function RunLines<M extends string>({ title, measures, runs, start, forma
                 <button type="button" aria-pressed={on === i} onClick={() => setOn(on === i ? null : i)}>
                   <i className={`runlines__swatch runlines__swatch--${r.tone}`} />
                   <span>{r.label}</span>
-                  <b>{format(end.value)}{end.error === undefined ? '' : ` ± ${end.error.toFixed(3)}`}</b>
+                  <b>{format(end.value)}{end.error === undefined ? '' : ` ± ${formatError(end.error)}`}</b>
                 </button>
               </li>
             );
