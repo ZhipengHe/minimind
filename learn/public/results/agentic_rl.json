@@ -20,9 +20,7 @@
  },
  "missing": [
   "score_local_agent_rate_x50",
-  "score_local_agent_rate_x50_again",
-  "local_agent_rate_x50",
-  "local_agent_rate_x50_again"
+  "local_agent_rate_x50"
  ],
  "data": {
   "rows": 39988,
@@ -1601,8 +1599,7 @@
   "learning_rate_by_default": 3e-07
  },
  "run_commands": [
-  "uv run --python .venv python learn/lab/run_trainer.py local_agent_rate_x50 --keep 100,200,300,400 -- train_agent.py --save_weight local_agent_rate_x50 --data_path ../out/data/agent_rl_train.jsonl --reward_model_path ../out/reward/internlm2-1_8b-reward --batch_size 1 --num_workers 0 --learning_rate 1.5e-05 --save_interval 100",
-  "uv run --python .venv python learn/lab/run_trainer.py local_agent_rate_x50_again --keep 100,200,300,400 -- train_agent.py --save_weight local_agent_rate_x50_again --data_path ../out/data/agent_rl_train.jsonl --reward_model_path ../out/reward/internlm2-1_8b-reward --batch_size 1 --num_workers 0 --learning_rate 1.5e-05 --save_interval 100"
+  "uv run --python .venv python learn/lab/run_trainer.py local_agent_rate_x50 --keep 100,200,300,400 -- train_agent.py --save_weight local_agent_rate_x50 --data_path ../out/data/agent_rl_train.jsonl --reward_model_path ../out/reward/internlm2-1_8b-reward --batch_size 1 --num_workers 0 --learning_rate 1.5e-05 --save_interval 100"
  ],
  "models": {
   "start": {

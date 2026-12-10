@@ -164,7 +164,7 @@ export default function AgenticRl() {
         <div className="head__meta">
           <span>Lesson <b>13 of 14</b></span>
           <span>Reads <b>trainer/train_agent.py</b></span>
-          <span>Needs <b>the released chat model and agent weights and a reward model; the measurements run on the processor, two short training runs on one GPU</b></span>
+          <span>Needs <b>the released chat model and agent weights and a reward model; the measurements run on the processor, one short training run on one GPU</b></span>
         </div>
       </header>
       <p className="lede">
@@ -177,7 +177,7 @@ export default function AgenticRl() {
         touches.
       </p>
       <p>
-        Every measurement below is one mode of the lab script, and all but the two training runs
+        Every measurement below is one mode of the lab script, and all but the training run
         take their forward passes on the processor in 32-bit arithmetic. The trainer itself runs
         the model and the reward model in 16-bit arithmetic on a graphics card, so its own numbers
         can differ a little from the ones here. Running the script with no mode gathers whatever
@@ -1010,24 +1010,26 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
       <p>
         A default run is {data?.split ? n(data.split.steps_of_a_default_run) : '19,994'} steps
         of {o?.batch_size ?? 2} prompts, each with {group} rollouts of up to {turns} turns. The
-        lesson’s runs are shorter and keep one thing equal. They take {data?.split ? n(data.split.steps) : 400} steps
+        lesson’s run is shorter and keeps one thing equal. It takes {data?.split ? n(data.split.steps) : 400} steps
         of one prompt at {data?.split ? data.split.rate_factor : 50} times the default learning
-        rate, so that the learning rates of all their steps add up to the same total as a default
-        run’s. The run is made twice with the same command, as lesson 12 makes its runs twice,
-        and the difference between the two is the yardstick for every other difference.
+        rate, so that the learning rates of all its steps add up to the same total as a default
+        run’s. It is made once. Lesson 12 made its runs twice and found each second run to be
+        the first over again, weight for weight, because the trainers fix their seed. This
+        trainer makes the same call with the same number, so a second run would be spent on
+        learning that again. What a run with another seed would give is not measured here.
       </p>
       <Experiment<AgenticResult>
         command={data?.run_commands?.[0] ?? 'uv run --python .venv python learn/lab/run_trainer.py local_agent_rate_x50 ...'}
         result="agentic_rl.json"
-        what={<>Two runs of <code>trainer/train_agent.py</code> on {data?.split ? n(data.split.training) : 400} prompts written by <code>{RUN} prepare</code>, none of which asks a question of the scoring prompts, then <code>{RUN} score</code> for the weights of each run’s last step on the held-out prompts.</>}
+        what={<>One run of <code>trainer/train_agent.py</code> on {data?.split ? n(data.split.training) : 400} prompts written by <code>{RUN} prepare</code>, none of which asks a question of the scoring prompts, then <code>{RUN} score</code> for the weights of its last step on the held-out prompts.</>}
       >
         {d => {
           if (d.runs.length === 0) {
             return (
               <>
                 <p className="empty">
-                  The two runs have not been made on this machine yet. Each needs the graphics card
-                  to itself. Their commands, from the repository root:
+                  The run has not been made on this machine yet. It needs the graphics card
+                  to itself. Its command, from the repository root:
                 </p>
                 {d.run_commands.map(c => <p key={c} className="empty"><code>{c}</code></p>)}
               </>
@@ -1040,7 +1042,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
           return (
             <>
               <RunLines
-                title="The two runs, from their training logs"
+                title={d.runs.length > 1 ? 'The runs, from their training logs' : 'The run, from its training log'}
                 measures={[
                   { value: 'reward', label: 'logged reward' },
                   { value: 'spread', label: 'spread of the reward within a group' },
@@ -1067,10 +1069,11 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                 </table>
               </div>
               <p>
-                The runs took {d.runs.map(r => `${Math.round(r.seconds / 60)} minutes`).join(' and ')}.
+                {d.runs.length > 1 ? 'The runs' : 'The run'} took {d.runs.map(r => `${Math.round(r.seconds / 60)} minutes`).join(' and ')}.
+                {d.runs.length === 1 && <> Every difference below is against the starting model, with a standard error over prompts. The spread between runs with different seeds is not in it.</>}
                 {first && known(first.with_tools.reward) && (
                   <>
-                    {' '}On the held-out prompts with tools, the first run’s reward
+                    {' '}On the held-out prompts with tools, the {d.runs.length > 1 ? 'first ' : ''}run’s reward
                     is {pm(first.with_tools.reward)} against the starting
                     model{apart(first.with_tools.reward) ? '' : ', which this sample cannot tell from zero'}.
                     {repeat && known(repeat.with_tools.reward) && (

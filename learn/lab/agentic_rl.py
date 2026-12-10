@@ -50,9 +50,9 @@ RATE_FACTOR = 50
 KEEP = "100,200,300,400"
 LAUNCH = "uv run --python .venv python learn/lab/run_trainer.py"
 # At batch size 1 and 50 times the default rate, the 400 steps of these runs sum to the same total
-# rate as the 19,994 steps of a default run at batch size 2. The second run differs from the first
-# only by what the card does differently from one run to the next.
-LESSON_RUNS = ["local_agent_rate_x50", "local_agent_rate_x50_again"]
+# rate as the 19,994 steps of a default run at batch size 2. One run: the trainer fixes its seed, and
+# lesson 12 found a second run of such a command to end on the first run's weights, value for value.
+LESSON_RUNS = ["local_agent_rate_x50"]
 LOOP_PROBE_REPEATS = 40
 # A final answer "loops" when it writes the same one to four letters or Chinese characters four or more times in a row.
 # Digits do not count, and punctuation or spaces between the repeats do not break the run.
@@ -942,7 +942,7 @@ def measure():
         out["models"][key] = {"name": part["model"], "weights": part["weights"], "longest_turn": part["longest_turn"],
                               **{g: summary([p for p in part["prompts"] if keep(p)], out["data"], opts["max_total_len"]) for g, keep in groups.items()}}
     out["pairs"] = []
-    for a, b in [("start", "released"), ("start", LESSON_RUNS[0]), ("start", LESSON_RUNS[1]), (LESSON_RUNS[0], LESSON_RUNS[1])]:
+    for a, b in [("start", "released")] + [("start", name) for name in LESSON_RUNS] + list(zip(LESSON_RUNS, LESSON_RUNS[1:])):
         if scored.get(a) and scored.get(b):
             row = {"from": a, "to": b}
             for g, keep in groups.items():
