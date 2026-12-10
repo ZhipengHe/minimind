@@ -1013,10 +1013,11 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         lesson’s run is shorter and keeps one thing equal. It takes {data?.split ? n(data.split.steps) : 400} steps
         of one prompt at {data?.split ? data.split.rate_factor : 50} times the default learning
         rate, so that the learning rates of all its steps add up to the same total as a default
-        run’s. It is made once. Lesson 12 made its runs twice and found each second run to be
-        the first over again, weight for weight, because the trainers fix their seed. This
-        trainer makes the same call with the same number, so a second run would be spent on
-        learning that again. What a run with another seed would give is not measured here.
+        run’s. It is made once. The trainer fixes its seed, so a second run of the same command
+        could differ from the first only by what the card does differently from one run to the
+        next. That was nothing in lesson 12, where each second run was the first over again,
+        weight for weight, and a little in lesson 9. Neither says how far a run with another
+        seed would land, and that is not measured here.
       </p>
       <Experiment<AgenticResult>
         command={data?.run_commands?.[0] ?? 'uv run --python .venv python learn/lab/run_trainer.py local_agent_rate_x50 ...'}
