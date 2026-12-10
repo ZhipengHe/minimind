@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import AgenticRl from './AgenticRl';
 import Lora from './Lora';
+import PolicyGradients from './PolicyGradients';
 import Attention from './Attention';
 import Data from './Data';
 import Decoding from './Decoding';
@@ -32,7 +33,7 @@ export const lessons: Lesson[] = [
   { slug: 'lora', title: 'LoRA', group: 'Training', reads: 'model/model_lora.py', page: Lora },
   { slug: 'distillation', title: 'Distillation', group: 'Training', reads: 'trainer/train_distillation.py' },
   { slug: 'dpo', title: 'Preference tuning with DPO', group: 'Alignment and serving', reads: 'trainer/train_dpo.py' },
-  { slug: 'policy-gradients', title: 'PPO and GRPO', group: 'Alignment and serving', reads: 'trainer/train_ppo.py' },
+  { slug: 'policy-gradients', title: 'PPO and GRPO', group: 'Alignment and serving', reads: 'trainer/train_ppo.py', page: PolicyGradients },
   { slug: 'agentic-rl', title: 'Tool use with agentic RL', group: 'Alignment and serving', reads: 'trainer/train_agent.py', page: AgenticRl },
   { slug: 'serving', title: 'Evaluation and serving', group: 'Alignment and serving', reads: 'eval_llm.py', page: Serving },
 ];

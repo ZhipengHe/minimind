@@ -31,6 +31,11 @@ interface Model {
   share_of_weights_unchanged_in_32_bit?: number; share_of_stored_values_equal_to_the_starting_file?: number;
   critic?: { trained: CriticTest; before_training: CriticTest };
   scored_from_the_32_bit_weights?: Summary; the_32_bit_weights_against_the_start?: Against;
+  never_ends?: {
+    token: number; bytes: string; decodes_by_itself_to_a_character: boolean; characters_that_one_more_byte_completes: number; three_of_them: string[];
+    positions: number; positions_where_it_is_the_most_probable_token: number; probability_at_the_first_position: number; lowest_probability_at_the_later_positions: number;
+    last_logged_step_with_a_completion_under_the_cap: number; logged_steps: number;
+  };
 }
 interface Ratio {
   largest_log_ratio: number; mean_size_of_the_log_ratio: number; lowest_ratio: number; highest_ratio: number;
@@ -58,6 +63,11 @@ interface PpoStep {
   passes: PpoPass[]; as_the_trainer_logs_it: { approx_kl: number; clip_fraction: number; kl_ref: number; critic_loss: number };
 }
 interface Bound { steps_of_a_default_run: number; summed_learning_rates_of_a_default_run: number; largest_step_in_learning_rates: number; largest_move_of_a_stored_value: number; share_of_stored_values_that_moved_further_than_a_default_run_can: number }
+interface Pair {
+  first: string; second: string; what: string; first_minus_second?: Against;
+  weights?: { values: number; that_differ_in_the_saved_16_bit_files: number; that_differ_in_32_bits: number } | null;
+  logged_columns_that_differ?: string[] | null;
+}
 interface PolicyResult {
   defaults: {
     group: number; batch_size: number; prompt_window: number; longest_completion: number; beta: number; epsilon: number; epsilon_high: number;
@@ -86,7 +96,7 @@ interface PolicyResult {
   start_scored_again: { scored: Summary; samples: Sample[]; against_the_first_measurement: Diff } | null;
   single_updates: { longest_completion: number; grpo: GrpoStep[]; ppo: PpoStep[]; released: Record<string, Bound> } | null;
   models: Model[];
-  pairs: { first: string; second: string; what: string; first_minus_second: Against }[];
+  pairs: Pair[];
   missing_runs: string[];
 }
 
@@ -112,6 +122,15 @@ const label = (m: Model) => m.kind === 'released'
   : `${isGrpo(m) ? 'GRPO' : 'PPO'}${m.name.includes('clip_loss') ? ' with the clipped loss' : ''}, ${m.times_the_default_rates === 1 ? 'default rates' : `${m.times_the_default_rates} times the default rates`}${m.name.endsWith('_again') ? ', second run' : ''}`;
 const runs = (d: PolicyResult) => d.models.filter(m => m.kind === 'run');
 const find = (d: PolicyResult, name: string) => d.models.find(m => m.name === name);
+const SAME_COMMAND = 'the same command twice';
+const DRAWN = ['reward', 'avg_response_len', 'kl_ref'];
+const sameWeights = (p: Pair) => !!p.weights && p.weights.that_differ_in_32_bits === 0 && p.weights.that_differ_in_the_saved_16_bit_files === 0;
+/** The pair that shows this run to be an earlier run over again: the same weights at the end and the same lines in every column the charts draw. */
+const repeats = (d: PolicyResult, m: Model) => d.pairs.find(p => p.first === m.name && sameWeights(p) && !!p.logged_columns_that_differ && !p.logged_columns_that_differ.some(c => DRAWN.includes(c)));
+const short = (m: Model) => (m.name.includes('clip_loss') ? 'the GRPO run with the clipped loss' : `the second ${isGrpo(m) ? 'GRPO' : 'PPO'} run`);
+const named = (m: Model) => `the ${isGrpo(m) ? 'GRPO' : 'PPO'} run${m.name.includes('clip_loss') ? ' with the clipped loss' : ''} at ${m.times_the_default_rates === 1 ? 'the default rates' : `${m.times_the_default_rates} times the default rates`}`;
+const listed = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const PART_ROWS: [keyof Parts, string, string][] = [
   ['length', 'Length of the whole completion', '+0.5 for 20 to 800 characters, −0.5 otherwise'],
   ['thinking_length', 'Length of the thinking', '+1.0 for 20 to 300 characters before the closing tag, −0.5 otherwise, 0 without a closing tag'],
@@ -244,8 +263,9 @@ export default function PolicyGradients() {
             The prompts are not new to the model. {there === met.prompts ? <>Every one of the {n(met.prompts)}</> : <>{n(there)} of the {n(met.prompts)}</>} is
             a conversation of lesson 8’s fine-tuning file, <code>dataset/sft_t2t_mini.jsonl</code>,
             with its last message left empty{answered === there ? null : <>, and in {n(answered)} of them that message is a reply of
-            the assistant</>}. The trainers start from the released chat model. If it was fine-tuned
-            on that file, as the README’s recipe has it, it was already trained to
+            the assistant</>}. The trainers start from the released chat model. The README names
+            a larger fine-tuning file as the one for reproducing that model and does not say whether
+            this one is contained in it. If it is, the model was already trained to
             continue {answered === met.prompts ? 'each of these prompts' : 'those prompts'} with one
             particular reply. That reply is not in this file, and neither trainer reads it: from
             here on the only signal is the reward.
@@ -551,7 +571,20 @@ export default function PolicyGradients() {
       <h3>What the log of this trainer says</h3>
       <p>
         Three columns of the GRPO log are easy to misread, and each follows from the lines above.
-        {data ? <> “Adv Std” is {f4(data.advantage_standard_deviation_by_construction)} at every step whatever the model does: the advantages of each group are scaled to a standard deviation of 1, and the logged number is the standard deviation of the {data.defaults.group * data.defaults.batch_size} of them with the usual division by one less than their count.</> : null}
+        {data ? (() => {
+          const logged = runs(data).filter(m => isGrpo(m) && m.log?.adv_std).flatMap(m => m.log!.adv_std);
+          return (
+            <>
+              {' '}“Adv Std” is {logged.length ? <>between {f4(Math.min(...logged))} and {f4(Math.max(...logged))} at every step of every run below</> : <>close to {f4(data.advantage_standard_deviation_by_construction)} at every step</>}, whatever
+              the model does: the advantages of each group are scaled to a standard deviation of 1,
+              and the logged number is the standard deviation of
+              the {data.defaults.group * data.defaults.batch_size} of them with the usual division by
+              one less than their count, which
+              gives {f4(data.advantage_standard_deviation_by_construction)}. The small constant
+              added to a group’s spread before the division keeps the logged value just under that.
+            </>
+          );
+        })() : null}
         {' '}“Actor Loss” with the default loss is minus the average over completions of the
         advantage times the completion’s mean log-probability per token, plus the penalty. The
         advantages of a group sum to zero, so the first part is a covariance: it is negative when
@@ -791,14 +824,40 @@ export default function PolicyGradients() {
             of a default run, which bounds how far a weight can travel. It does not make the two
             equivalent: the short run sees {n(data.split.training)} prompts and the long one all of
             them. What a full default run does is judged in the next section, from the weights the
-            repository’s author released. Each run at 50 times the rates is made twice, to see how
-            much two runs of one command differ.
+            repository’s author released.
+          </p>
+          <p>
+            Each run at 50 times the rates is made twice. The trainers call <code>setup_seed(42)</code>,
+            which seeds Python, NumPy and PyTorch and asks cuDNN for its deterministic routines, and
+            no option changes the number. A fixed seed is not a promise on a graphics card, so the
+            second run tests whether one command gives one result here.
           </p>
         </>
       ) : <NeedsResult command={`${RUN} prepare`} />}
+      {data && data.pairs.some(p => p.what === SAME_COMMAND && p.weights) && (() => {
+        const same = data.pairs.filter(p => p.what === SAME_COMMAND && p.weights);
+        const first = same[0].weights!;
+        const all = same.every(sameWeights);
+        return (
+          <Predict
+            id="pg-same-command-twice"
+            question={`The ${same[0].first.includes('grpo') ? 'GRPO' : 'PPO'} command at 50 times the rates is run a second time on the same card. Of the ${n(first.values)} weights each run ends on, how many differ between the two runs in 32 bits?`}
+            answer={{ kind: 'choice', options: ['None', 'A small share, from rounding on the card', 'Most of them'], correct: first.that_differ_in_32_bits === 0 ? 0 : first.that_differ_in_32_bits < first.values / 2 ? 1 : 2 }}
+          >
+            <p>
+              {same.map(p => <span key={p.first}>{p.first.includes('grpo') ? 'GRPO' : 'PPO'}: {n(p.weights!.that_differ_in_32_bits)} of {n(p.weights!.values)} differ in 32 bits, and {n(p.weights!.that_differ_in_the_saved_16_bit_files)} in the 16-bit files the runs saved. </span>)}
+              {all
+                ? <>The second run is the first one over again{same.every(p => p.logged_columns_that_differ?.length === 0) ? ': the same samples, the same rewards, the same log line for line' : ''}. That is an observation about one card, one driver and one build of PyTorch, whose notes on reproducibility do not promise it across them. Nor does the same call make every trainer repeatable: lesson 9’s second run of one command did not come out identical to its first. It also means the repeat says nothing about how a run with another seed would have come out.</>
+                : <>Two runs of one command do not end on the same weights here, so the gap between them is a yardstick for every other gap below.</>}
+            </p>
+          </Predict>
+        );
+      })()}
       {data && runs(data).some(m => m.times_the_default_rates === 1 && m.against_the_start) && (() => {
         const quiet = runs(data).filter(m => m.times_the_default_rates === 1 && m.against_the_start);
-        const moved = quiet.some(m => apart(m.against_the_start!.reward));
+        const standing = quiet.filter(m => apart(m.against_the_start!.reward));
+        const moved = standing.length > 0;
+        const precise = quiet.filter(m => m.the_32_bit_weights_against_the_start);
         return (
           <Predict
             id="pg-default-steps"
@@ -807,16 +866,28 @@ export default function PolicyGradients() {
           >
             <p>
               {quiet.map(m => <span key={m.name}>{label(m)}: {pm(m.against_the_start!.reward)}. </span>)}
-              {quiet[0].mean_move_of_a_weight !== undefined && <>In the GRPO run a weight moved by {sci(quiet[0].mean_move_of_a_weight)} on average, and {pct(quiet[0].share_of_stored_values_equal_to_the_starting_file ?? 0, 1)} of the values in the 16-bit file it saved are the starting file’s values. </>}
-              {moved ? 'At least one of the differences stands out from its standard error.' : 'Neither difference stands out from its standard error. The first two hundred steps of the default command are, for the saved file, close to not having trained.'}
+              {moved
+                ? <>{listed(standing.map(m => (isGrpo(m) ? 'GRPO' : 'PPO')))}’s difference is more than two standard errors{standing.every(m => Math.abs(m.against_the_start!.reward.difference) < 4 * m.against_the_start!.reward.standard_error) ? '. It is not many more, and with one seed and two trainers tried it is a sign more than a measurement' : ''}.</>
+                : 'Neither difference stands out from its standard error. The first two hundred steps of the default command are, for the saved file, close to not having trained.'}
+              {quiet[0].mean_move_of_a_weight !== undefined && <> In the {isGrpo(quiet[0]) ? 'GRPO' : 'PPO'} run a weight moved by {sci(quiet[0].mean_move_of_a_weight)} on average, and {pct(quiet[0].share_of_stored_values_equal_to_the_starting_file ?? 0, 1)} of the values in the 16-bit file it saved are the starting file’s values.</>}
             </p>
+            {precise.length > 0 && (
+              <p>
+                The saved file is not the whole run, though. The same held-back prompts, scored
+                from the 32-bit weights each trainer held when it stopped, before the save rounds
+                them to 16 bits: {precise.map(m => `${isGrpo(m) ? 'GRPO' : 'PPO'} ${pm(m.the_32_bit_weights_against_the_start!.reward)}`).join(', ')}.
+                {precise.some(m => apart(m.the_32_bit_weights_against_the_start!.reward) && Math.abs(m.the_32_bit_weights_against_the_start!.reward.difference) > 1.5 * Math.abs(m.against_the_start!.reward.difference))
+                  ? <> A weight that moved by a few millionths mostly rounds back to its starting value in the file, so the file keeps only a part of what the steps changed. This is the rounding on saving that lesson 11 measured, and it means a short run at these rates has to be judged from the weights in memory or from its resume file, not from the file the trainer writes for use.</>
+                  : <> The two scorings agree within their standard errors.</>}
+              </p>
+            )}
           </Predict>
         );
       })()}
       {data && runs(data).some(m => m.log) ? (
         <>
           {[true, false].map(grpo => {
-            const group = runs(data).filter(m => m.log && isGrpo(m) === grpo);
+            const group = runs(data).filter(m => m.log && isGrpo(m) === grpo && !repeats(data, m));
             if (!group.length) return null;
             return (
               <RunLines
@@ -827,7 +898,7 @@ export default function PolicyGradients() {
                   { value: 'length', label: 'tokens per completion' },
                   { value: 'kl', label: 'the log’s KL_ref column' },
                 ]}
-                format={v => v.toFixed(Math.abs(v) >= 10 ? 0 : 3)}
+                format={v => v.toFixed(Math.abs(v) >= 10 ? 0 : 3).replace('-', '−')}
                 axis={name => `${name}, mean over 25 steps`}
                 runs={group.map(m => ({ label: label(m), tone: TONE(m), points: binned(m, 25) }))}
               />
@@ -840,6 +911,14 @@ export default function PolicyGradients() {
             with its standard error. Read these lines for their trend only. They are sampled at a
             cap of {data.split ? n(data.split.longest_completion) : 512} tokens from prompts the run
             is training on.
+            {(() => {
+              const spiked = runs(data).filter(m => m.log?.kl_ref && !isGrpo(m) && !repeats(data, m) && m.log.kl_ref[0] > 10 * Math.max(...m.log.kl_ref.slice(10, 20)));
+              return spiked.length ? <> In the KL view the first point of {spiked.length === 1 ? 'a PPO line' : 'the PPO lines'} stands far above the rest, because of the first step alone: its logged value is {spiked.map(m => `${n(Math.round(m.log!.kl_ref[0]))} at ${m.times_the_default_rates === 1 ? 'the default rates' : `${m.times_the_default_rates} times the rates`}`).join(' and ')}. That is the second pass over the first rollout{data.single_updates ? ', the row that the experiment on PPO’s passes singles out' : ''}.</> : null;
+            })()}
+            {(() => {
+              const left = runs(data).filter(m => m.log && repeats(data, m));
+              return left.length ? <> {capital(listed(left.map(short)))} {left.length === 1 ? 'is' : 'are'} not drawn: at every step {left.length === 1 ? 'it' : 'each'} logged the reward, the length and the KL of the run it repeats.</> : null;
+            })()}
           </p>
         </>
       ) : data ? <NeedsResult command={RUN} /> : null}
@@ -852,10 +931,14 @@ export default function PolicyGradients() {
           const scored = runs(d).filter(m => m.against_the_start);
           if (!scored.length) return <NeedsResult command={`${RUN} score`} />;
           const twice = d.released_in_the_first_measurement[SAMPLED_AGAIN];
-          const same = d.pairs.filter(p => p.what === 'the same command twice');
-          const fast = scored.filter(m => m.times_the_default_rates !== 1 && !m.name.endsWith('_again'));
+          const shown = scored.filter(m => !repeats(d, m));
+          const copies = scored.flatMap(m => { const p = repeats(d, m); return p ? [{ m, p }] : []; });
+          const same = d.pairs.filter(p => p.what === SAME_COMMAND);
+          const oneSeed = same.length > 0 && same.every(sameWeights);
+          const fast = shown.filter(m => m.times_the_default_rates !== 1 && !m.name.endsWith('_again'));
           const gained = fast.filter(m => apart(m.against_the_start!.reward) && m.against_the_start!.reward.difference > 0);
-          const clip = d.pairs.find(p => p.what === 'the clipped loss against the default loss');
+          const lost = fast.filter(m => apart(m.against_the_start!.reward) && m.against_the_start!.reward.difference < 0);
+          const clip =d.pairs.find(p => p.what === 'the clipped loss against the default loss');
           const versus = d.pairs.find(p => p.what === 'one trainer against the other');
           return (
             <>
@@ -863,7 +946,7 @@ export default function PolicyGradients() {
                 <table className="data data--long">
                   <thead><tr><th>Run</th>{AGAINST_HEAD}<th>Mean move of a weight</th><th>Minutes</th></tr></thead>
                   <tbody>
-                    {scored.map(m => (
+                    {shown.map(m => (
                       <AgainstRow
                         key={m.name}
                         name={label(m)}
@@ -874,16 +957,69 @@ export default function PolicyGradients() {
                   </tbody>
                 </table>
               </div>
+              {copies.length > 0 && (
+                <p>
+                  {capital(listed(copies.map(c => short(c.m))))} {copies.length === 1 ? 'has' : 'have'} no
+                  row: {copies.length === 1 ? 'it' : 'each'} ended on the weights of the run it repeats, so its row
+                  would be that run’s row.
+                  {copies.every(c => c.p.first_minus_second && Object.values(c.p.first_minus_second).every(v => v.difference === 0))
+                    ? <> Scored all the same, {copies.length === 1 ? 'it' : 'each'} gave that run’s numbers exactly.</>
+                    : <>{copies.filter(c => c.p.first_minus_second && c.p.first_minus_second.reward.difference !== 0).map(c => <span key={c.m.name}> Scored all the same, {short(c.m)} came out {pm(c.p.first_minus_second!.reward)} from the run it repeats, so the scoring is not repeatable to the last digit.</span>)}</>}
+                </p>
+              )}
               <p>
-                Three yardsticks say how large a difference has to be before it means anything.
+                How large does a difference have to be before it means anything?
                 {twice?.reward_difference_by_prompt !== undefined && <> Sampling the starting model a second time with another seed changes its reward by {signed(twice.reward_difference_by_prompt, 2)} ± {f2(twice.reward_difference_standard_error ?? 0)}.</>}
-                {same.map(p => <span key={p.first}> Two runs of the same {p.first.includes('grpo') ? 'GRPO' : 'PPO'} command at 50 times the rates differ by {pm(p.first_minus_second.reward)}.</span>)}
-                {' '}And every row carries its own standard error over prompts.
+                {' '}Every row carries its own standard error over prompts.
+                {oneSeed
+                  ? <> What is missing is the spread between runs that differ only in their seed. Repeating a command does not supply it, because the second run is the first one over again, so how far another seed would move a row is not measured on this page.</>
+                  : same.filter(p => p.first_minus_second).map(p => <span key={p.first}> Two runs of the same {p.first.includes('grpo') ? 'GRPO' : 'PPO'} command at 50 times the rates differ by {pm(p.first_minus_second!.reward)}.</span>)}
               </p>
               <p>
                 {gained.length
                   ? <>At 50 times the default rates, {gained.map(m => (isGrpo(m) ? 'GRPO' : 'PPO') + (m.name.includes('clip_loss') ? ' with the clipped loss' : '')).join(' and ')} raised the reward on held-back prompts by more than two standard errors.</>
                   : <>At 50 times the default rates, none of the runs raised the reward on held-back prompts by more than two standard errors.</>}
+                {lost.map(m => {
+                  const a = m.against_the_start!;
+                  const rules = a.length.difference + a.thinking_length.difference + a.one_closing_tag.difference + a.repetition.difference;
+                  return (
+                    <span key={m.name}>
+                      {' '}{isGrpo(m) ? 'GRPO' : 'PPO'}{m.name.includes('clip_loss') ? ' with the clipped loss' : ''} lowered it, by {f2(Math.abs(a.reward.difference))}: {signed(a.reward_model.difference, 2)} in the reward model’s score and {signed(rules, 2)} in the four rules together.
+                      {m.never_ends && m.scored ? (() => {
+                        const e = m.never_ends, after = (m.log?.step ?? []).map((s, i) => ({ s, i })).filter(x => x.s > e.last_logged_step_with_a_completion_under_the_cap).map(x => x.i);
+                        const all = e.positions_where_it_is_the_most_probable_token === e.positions;
+                        const share = (p: number) => (p > 0.9999 ? 'more than 99.99%' : pct(p, 2));
+                        const moving = m.log?.clipfrac && m.log?.approx_kl ? m.log.step.filter((_, i) => m.log!.clipfrac[i] > 0 || m.log!.approx_kl[i] > 0) : [];
+                        const lastMoving = moving.length ? moving[moving.length - 1] : null;
+                        return (
+                          <>
+                            {' '}This model no longer writes text. Every one of its {n(m.scored.completions)} completions
+                            runs to the limit of {n(d.defaults.longest_completion)} tokens. After the first scoring
+                            prompt its saved weights give token {n(e.token)} a probability
+                            of {share(e.probability_at_the_first_position)}{all ? <>, and at each of the next {e.positions - 1} positions, with that token appended, {share(e.lowest_probability_at_the_later_positions)}</> : null}.
+                            {!e.decodes_by_itself_to_a_character && e.characters_that_one_more_byte_completes > 0
+                              ? <> The token is the bytes <code>{e.bytes}</code>, the start of {e.characters_that_one_more_byte_completes} characters that need one more byte, <span lang="zh">{e.three_of_them[0]}</span> among them. By itself it has no printed form, which is lesson 1’s byte-level vocabulary showing through.</>
+                              : null}
+                            {' '}The log dates the collapse: step {e.last_logged_step_with_a_completion_under_the_cap} is the last
+                            with a completion shorter than the training cap{d.split ? <> of {n(d.split.longest_completion)} tokens</> : null}.
+                            {lastMoving !== null && lastMoving > e.last_logged_step_with_a_completion_under_the_cap && lastMoving < e.logged_steps
+                              ? <> Step {lastMoving} is the last at which the logged approx_kl or clip fraction is above zero. For the {e.logged_steps - lastMoving} steps that were left, the second pass over a rollout found the probabilities of its tokens where the first pass had left them.</>
+                              : after.length > 0 && m.log?.clipfrac && m.log?.approx_kl
+                                ? <> In the {after.length} steps after it the logged clip fraction is at most {f3(Math.max(...after.map(i => m.log!.clipfrac[i])))} and the logged approx_kl at most {sci(Math.max(...after.map(i => m.log!.approx_kl[i])))}.</>
+                                : null}
+                            {' '}This is a state a policy gradient does not leave by itself. Every term of the
+                            actor’s loss, the penalty towards the reference included, reaches the weights
+                            through the gradient of the log-probability of the sampled tokens, and for a token
+                            with a probability of 99.99% that gradient is nearly zero. The samples no longer
+                            differ either, so there is nothing for a reward to choose between.
+                          </>
+                        );
+                      })() : apart(a.tokens) && a.tokens.difference > 0 && apart(a.ended) && a.ended.difference < 0
+                        ? <> Its completions are {n(Math.round(a.tokens.difference))} tokens longer on average and {f1(Math.abs(a.ended.difference) * 100)} points fewer of them end by themselves. A reply that runs on to the cap is outside the length rule, and these replies repeat themselves as well: the length term changed by {signed(a.length.difference, 2)} and the repetition term by {signed(a.repetition.difference, 2)}.</>
+                        : null}
+                    </span>
+                  );
+                })}
                 {' '}The other columns say where a change comes from. The runs trained with completions
                 capped at {d.split ? n(d.split.longest_completion) : 512} tokens, so a model can gain
                 reward here just by ending sooner: a shorter completion is more often inside the
@@ -891,23 +1027,47 @@ export default function PolicyGradients() {
                 appears in the rule-based columns together with fewer tokens is of that kind. A
                 gain in the reward model’s column is a judgment about the answers themselves.
               </p>
-              {clip && (
+              {clip && sameWeights(clip) && (
+                <p>
+                  The run with the clipped loss ended on the weights of the run with the default
+                  loss: all {n(clip.weights!.values)} values are equal in 32 bits.
+                  {clip.logged_columns_that_differ?.length
+                    ? <> Of the columns the two logs share, only {clip.logged_columns_that_differ.join(', ') === 'actor_loss' ? 'the loss' : clip.logged_columns_that_differ.join(', ')} differs.</>
+                    : null}
+                  {' '}With one update per rollout the ratio is 1 and the two losses give the same
+                  gradient{d.single_updates ? ', as the single updates showed' : ''}, and
+                  over {d.split ? n(d.split.steps) : 200} steps they gave the same run. In this
+                  trainer <code>--loss_type</code> changes the number the log prints. It changes the
+                  weights only when the ratio leaves 1: when a rollout is used for a second update,
+                  or when the completions come from the file’s other rollout engine, an inference
+                  server whose weights are refreshed only every few steps.
+                </p>
+              )}
+              {clip && !sameWeights(clip) && clip.first_minus_second && (
                 <p>
                   The run with the clipped loss differs from the run with the default loss
                   by {pm(clip.first_minus_second.reward)}.
-                  {same.length && Math.abs(clip.first_minus_second.reward.difference) <= Math.max(...same.map(p => Math.abs(p.first_minus_second.reward.difference)), 2 * clip.first_minus_second.reward.standard_error)
+                  {same.some(p => p.first_minus_second) && Math.abs(clip.first_minus_second.reward.difference) <= Math.max(...same.filter(p => p.first_minus_second).map(p => Math.abs(p.first_minus_second!.reward.difference)), 2 * clip.first_minus_second.reward.standard_error)
                     ? <> That is within what two runs of one command differ by, as the single updates predicted: with one update per rollout the two losses give the same gradient.</>
                     : <> That is more than two runs of one command differ by.</>}
                 </p>
               )}
-              {versus && (
+              {versus?.first_minus_second && (
                 <p>
                   GRPO minus PPO, each at 50 times its rates: {pm(versus.first_minus_second.reward)}.
                   The comparison holds the prompts, their order and the number of steps equal, and
                   nothing else. A GRPO step samples and scores {d.defaults.group * d.defaults.batch_size} completions
                   and makes one update. A PPO step samples and scores {d.defaults.ppo.batch_size} and
-                  makes {d.defaults.ppo.ppo_update_iters}. With one pair of runs per trainer, a gap
-                  smaller than the gaps between repeated runs above ranks nothing.
+                  makes {d.defaults.ppo.ppo_update_iters}.
+                  {oneSeed
+                    ? <> It is also one seed for each trainer. The standard error is over prompts, and what another seed would change is not in it.</>
+                    : <> With one pair of runs per trainer, a gap smaller than the gaps between repeated runs above ranks nothing.</>}
+                  {(() => {
+                    const fallen = find(d, versus.second), released = find(d, RELEASED.ppo)?.against_the_start;
+                    return fallen?.never_ends && released && apart(released.reward) && released.reward.difference > 0
+                      ? <> Most of the gap is the collapse of one run at 50 times its rates, which is no verdict on the method. The released PPO weights of the next section, which the repository’s author trained, gained {f2(released.reward.difference)} on the same prompts.</>
+                      : null;
+                  })()}
                 </p>
               )}
             </>
@@ -921,28 +1081,35 @@ export default function PolicyGradients() {
           what={<>The critic of each PPO run, tested on the completions its actor wrote for the held-back prompts. At five points of every completion the critic’s value is compared with the reward the completion went on to get. The score is the share of the reward’s variance that the value explains: 0 is what a constant equal to the mean reward scores, and below 0 is worse than that constant.</>}
         >
           {d => {
-            const tested = runs(d).filter(m => m.critic);
+            const tested = runs(d).filter(m => m.critic && !repeats(d, m));
             const best = Math.max(...tested.flatMap(m => m.critic!.trained.at.map(a => a.share_of_the_reward_s_variance_explained)));
+            const top = tested.find(m => m.critic!.trained.at.some(a => a.share_of_the_reward_s_variance_explained === best))!;
+            const topAt = top.critic!.trained.at.find(a => a.share_of_the_reward_s_variance_explained === best)!;
+            // the spread of the prompts' true means: the spread of their sample means less the part that six samples per prompt add
+            const byPrompt = top.scored ? (top.scored.variance_between_prompts - top.scored.variance_within_a_group / (d.defaults.group - 1)) / (top.scored.variance_between_prompts + top.scored.variance_within_a_group) : null;
             return (
               <>
                 <div className="table-wrap">
                   <table className="data data--long">
                     <thead><tr><th>Critic</th>{tested[0].critic!.trained.at.map(a => <th key={a.where}>At {a.where}</th>)}</tr></thead>
                     <tbody>
-                      {tested.map(m => (
-                        <tr key={m.name}><th scope="row">{label(m)}</th>{m.critic!.trained.at.map(a => <td key={a.where}>{signed(a.share_of_the_reward_s_variance_explained, 2)}</td>)}</tr>
-                      ))}
-                      <tr><th scope="row">A critic with an untrained value layer</th>{tested[0].critic!.before_training.at.map(a => <td key={a.where}>{signed(a.share_of_the_reward_s_variance_explained, 2)}</td>)}</tr>
+                      {tested.flatMap(m => [
+                        <tr key={m.name}><th scope="row">{label(m)}</th>{m.critic!.trained.at.map(a => <td key={a.where}>{signed(a.share_of_the_reward_s_variance_explained, 2)}</td>)}</tr>,
+                        <tr key={`${m.name} before`}><th scope="row">The same completions, a critic with an untrained value layer</th>{m.critic!.before_training.at.map(a => <td key={a.where}>{signed(a.share_of_the_reward_s_variance_explained, 2)}</td>)}</tr>,
+                      ])}
                     </tbody>
                   </table>
                 </div>
                 <p>
                   {best > 0.05
-                    ? <>The best of these critics explains {pct(best)} of the reward’s variance at its best position. {best < 0.3 ? 'That is some knowledge of which completions will score well, and far from the accurate value function the method assumes.' : ''}</>
+                    ? <>The critic of {named(top)} explains {pct(best)} of the reward’s variance at its best position, {topAt.where}, and {pct(top.critic!.trained.at[0].share_of_the_reward_s_variance_explained)} at {top.critic!.trained.at[0].where}. {best < 0.3 ? 'That is some knowledge of which completions will score well, and far from the accurate value function the method assumes.' : ''}{byPrompt !== null ? <> A yardstick for that number: a critic that knew each prompt’s expected reward and nothing about the completion would explain about {pct(byPrompt)} on the same completions, going by how the rewards split between and within prompts.{byPrompt > best ? ' After these steps the critic knows less about a completion’s reward than its prompt alone tells.' : ''}</> : null}</>
                     : <>None of these critics predicts the reward of a held-back completion better than a constant would{best > 0 ? ', beyond a few percent' : ''}. After {d.split ? n(d.split.steps) : 200} steps the baseline that PPO relies on carries no information about the completion in front of it.</>}
-                  {' '}A critic that knew only the prompt could already score above zero, since much
-                  of the reward’s variance lies between prompts, as the first table of this lesson
-                  showed. GRPO gets that part of the baseline for free from its group.
+                  {' '}Much of the reward’s variance lies between prompts, as the first table of this
+                  lesson showed, so a critic that knew only the prompt could already score well
+                  above zero. GRPO gets that part of the baseline for free from its group.
+                  {tested.filter(m => m.never_ends).map(m => (
+                    <span key={m.name}> The row of {named(m)} asks less than the others. Its actor writes the same token at every position for every prompt, so the only thing left for its critic to predict is how the reward model’s score of that one non-answer changes with the prompt.</span>
+                  ))}
                 </p>
               </>
             );
@@ -1032,7 +1199,19 @@ export default function PolicyGradients() {
         {d => {
           if (!d.start_scored_again) return <NeedsResult command={`${RUN} score`} />;
           const writers = [{ label: 'The starting model', samples: d.start_scored_again.samples }, ...PRINTED.map(name => find(d, name)).filter((m): m is Model => !!m?.samples).map(m => ({ label: label(m), samples: m.samples! }))];
-          return <Writers writers={writers} />;
+          const collapsed = PRINTED.map(name => find(d, name)).filter((m): m is Model => !!m?.never_ends);
+          return (
+            <>
+              <Writers writers={writers} />
+              {collapsed.length > 0 && (
+                <p>
+                  The mark � is what a decoder prints for bytes that do not make a character. What
+                  {' '}{listed(collapsed.map(named))} wrote is the one token of the collapse described
+                  above, once for every position up to the limit.
+                </p>
+              )}
+            </>
+          );
         }}
       </Experiment>
 
@@ -1071,7 +1250,7 @@ export default function PolicyGradients() {
           reward’s value and the gradient of the log-probability of what was sampled.
         </p>
       </Check>
-      <Check question="The GRPO log shows the same “Adv Std” at every step of every run. Is the trainer stuck?">
+      <Check question="The GRPO log shows nearly the same “Adv Std”, about 1.044, at every step of every run. Is the trainer stuck?">
         <p>
           No. The advantages are built to have a standard deviation of 1 within each group, so the
           logged value is fixed by the number of completions in a step and carries no information

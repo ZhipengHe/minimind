@@ -43,8 +43,8 @@ LAUNCH = "uv run --python .venv python learn/lab/run_trainer.py"
 KEEP = "50,100,150,200"
 # name, trainer, the learning rates as a multiple of the trainer's defaults, further options of the trainer.
 # At 50 times the default rates, the 200 steps of these runs sum to about the same total rate as the
-# 9,751 steps of a default run. Each trainer is run twice at that rate: the two runs differ only by
-# what the card does differently from one run to the next, which is the yardstick for every other gap.
+# 9,751 steps of a default run. Each trainer is run twice at that rate. The trainers fix their seed,
+# so the two runs can differ only by what the card does differently from one run to the next.
 LESSON_RUNS = [
     ("local_grpo_rate_x50", "train_grpo.py", 50, []),
     ("local_ppo_rate_x50", "train_ppo.py", 50, ["--debug_log_ratio"]),
@@ -626,6 +626,60 @@ def prompts_met_in_fine_tuning():
     return met
 
 
+def weights_two_runs_ended_on(a, b):
+    """Count the values that differ between the weights of two finished runs: in the 16-bit file each saved, and in the 32-bit weights of the file each would resume from. Needs no GPU."""
+    import torch
+    counted = {}
+    for key, place, part in (("that_differ_in_the_saved_16_bit_files", "out/{}_768.pth", None), ("that_differ_in_32_bits", "checkpoints/{}_768_resume.pth", "model")):
+        files = [REPO / place.format(name) for name in (a, b)]
+        if not all(f.exists() for f in files):
+            return None
+        first, second = (torch.load(f, map_location="cpu", weights_only=True) for f in files)
+        if part:
+            first, second = first[part], second[part]
+        counted["values"] = sum(v.numel() for v in first.values())
+        counted[key] = sum(int((first[k] != second[k]).sum()) for k in first)
+    return counted
+
+
+def token_a_run_repeats(name, defaults, positions=8):
+    """For a run whose completions never end: the token its saved weights make most probable after the first scoring prompt and at the positions after it, each time appending the most probable token. In 32 bits; needs no GPU."""
+    import torch
+    from transformers import AutoTokenizer
+
+    from dataset.lm_dataset import RLAIFDataset
+    from model.model_minimind import MiniMindConfig, MiniMindForCausalLM
+
+    tok = AutoTokenizer.from_pretrained(str(REPO / "model"))
+    window = defaults["prompt_window"] + defaults["longest_completion"]
+    random.seed(0)  # the prompt as the scoring builds it
+    prompt = RLAIFDataset(str(PROMPTS), tok, max_length=window, thinking_ratio=defaults["thinking_ratio"])[0]["prompt"]
+    model = MiniMindForCausalLM(MiniMindConfig(hidden_size=768, num_hidden_layers=8, max_seq_len=window))
+    model.load_state_dict({k: v.float() for k, v in torch.load(REPO / "out" / f"{name}_768.pth", map_location="cpu", weights_only=True).items()})
+    model.eval()
+    ids, chosen, probabilities = tok(prompt, return_tensors="pt", add_special_tokens=False)["input_ids"], [], []
+    with torch.no_grad():
+        for _ in range(positions):
+            p = torch.softmax(model(ids).logits[0, -1].float(), dim=-1)
+            chosen.append(int(p.argmax()))
+            probabilities.append(float(p.max()))
+            ids = torch.cat([ids, p.argmax().view(1, 1)], dim=1)
+    # the tokenizer writes a token's bytes as characters: the printable ones as themselves, the rest moved up by 256
+    printable = list(range(ord("!"), ord("~") + 1)) + list(range(0xA1, 0xAD)) + list(range(0xAE, 0x100))
+    byte_of = {chr(b): b for b in printable} | {chr(256 + i): b for i, b in enumerate(b for b in range(256) if b not in printable)}
+    raw = bytes(byte_of[c] for c in tok.convert_ids_to_tokens(chosen[0]))
+    completed = []
+    for last in range(0x80, 0xC0):
+        try:
+            completed.append((raw + bytes([last])).decode("utf-8"))
+        except UnicodeDecodeError:
+            pass
+    return {"token": chosen[0], "bytes": raw.hex(" "), "decodes_by_itself_to_a_character": "�" not in tok.decode([chosen[0]]),
+            "characters_that_one_more_byte_completes": len(completed), "three_of_them": completed[9:19:4] if len(completed) > 18 else completed[:3],
+            "positions": positions, "positions_where_it_is_the_most_probable_token": sum(t == chosen[0] for t in chosen),
+            "probability_at_the_first_position": probabilities[0], "lowest_probability_at_the_later_positions": min(probabilities[1:])}
+
+
 def measure(quick=False):
     """Gather the measurements, the logs of the runs and the scores into the file the page reads. Needs no GPU."""
     mean = lambda v: sum(v) / len(v)  # noqa: E731
@@ -680,13 +734,24 @@ def measure(quick=False):
             if "scored_from_the_32_bit_weights" in got:
                 record["scored_from_the_32_bit_weights"] = trimmed(got["scored_from_the_32_bit_weights"])
                 record["the_32_bit_weights_against_the_start"] = difference(got["scored_from_the_32_bit_weights"], base)
+            if got["scored"]["share_ended"] == 0 and not quick:
+                cap, lengths = json.loads(SPLIT.read_text(encoding="utf-8"))["longest_completion"], columns["avg_response_len"]
+                record["never_ends"] = token_a_run_repeats(name, first["defaults"]) | {
+                    "last_logged_step_with_a_completion_under_the_cap": max((s for s, v in zip(columns["step"], lengths) if v < cap), default=0),
+                    "logged_steps": len(lengths)}
         models.append(record)
 
+    logs = {m["name"]: m["log"] for m in models if m["kind"] == "run"}
     pairs = []
     for a, b, what in (("local_grpo_rate_x50_again", "local_grpo_rate_x50", "the same command twice"), ("local_ppo_rate_x50_again", "local_ppo_rate_x50", "the same command twice"),
                        ("local_grpo_clip_loss_rate_x50", "local_grpo_rate_x50", "the clipped loss against the default loss"), ("local_grpo_rate_x50", "local_ppo_rate_x50", "one trainer against the other")):
+        if a not in logs or b not in logs:
+            continue
+        pair = {"first": a, "second": b, "what": what, "weights": weights_two_runs_ended_on(a, b),
+                "logged_columns_that_differ": sorted(k for k in logs[a] if k in logs[b] and logs[a][k] != logs[b][k]) if what != "one trainer against the other" else None}
         if a in scores and b in scores:
-            pairs.append({"first": a, "second": b, "what": what, "first_minus_second": difference(scores[a]["scored"], scores[b]["scored"])})
+            pair["first_minus_second"] = difference(scores[a]["scored"], scores[b]["scored"])
+        pairs.append(pair)
 
     result = {"defaults": first["defaults"], "prompts_in_the_file": first["prompts_in_the_file"],
               "split": json.loads(SPLIT.read_text(encoding="utf-8")) if SPLIT.exists() else None,
