@@ -71,6 +71,18 @@ const ENGLISH: Record<string, string> = {
     "Spring is the gentlest season of nature, / with endless greenery and a green full of life / it slowly wakes upon the land and rouses the sleeping earth. / / In the early morning, when the first ray of sunlight pierces the thin mist",
   "春风拂面，暖暖的，\n绿意盎然，生机勃勃。\n\n春风拂面，暖暖的，\n绿意盎然，生机勃勃。\n\n春风拂面，暖暖的，":
     "The spring breeze on the face, warm, / lush with green, full of life. / / The spring breeze on the face, warm, / lush with green, full of life. / / The spring breeze on the face, warm,",
+  "中国的首都是北京。北京是中国的首都，也是世界上最大的城市之一。北京作为中国的首都，拥有丰富的历史文化遗产，如故宫、长城、颐和园等。北京的首都是北京。":
+    "The capital of China is Beijing. Beijing is the capital of China and also one of the largest cities in the world. As the capital of China, Beijing has a rich historical and cultural heritage, such as the Forbidden City, the Great Wall and the Summer Palace. The capital of Beijing is Beijing.",
+  "春天，这个季节，如同一幅幅生机勃勃的画卷，\n万物复苏，生机勃勃。\n\n春天，是大自然的馈赠，\n万物复苏，生机勃勃。\n\n春天，":
+    "Spring, this season, is like one painting after another full of life, / all things revive, full of life. / / Spring is a gift of nature, / all things revive, full of life. / / Spring,",
+  "春天来了，万物复苏，万物复苏。\n春天来了，万物复苏，万物复苏。\n春天，是大自然的馈赠，是生命的赞歌。\n春天，是大自然的馈赠，是生命的":
+    "Spring has come, all things revive, all things revive. / Spring has come, all things revive, all things revive. / Spring is a gift of nature, is a hymn to life. / Spring is a gift of nature, is life’s",
+  "中国的首都是北京。北京是中国的首都，位于中国东北部，是世界上最大的城市之一。北京作为中国的首都，拥有丰富的历史文化遗产，如长城、故宫、天安门广场等。北京的首都是北京。":
+    "The capital of China is Beijing. Beijing is the capital of China, lies in the north-east of China, and is one of the largest cities in the world. As the capital of China, Beijing has a rich historical and cultural heritage, such as the Great Wall, the Forbidden City and Tiananmen Square. The capital of Beijing is Beijing.",
+  "春天，这个充满生机与希望的季节，\n万物复苏，生机勃勃。\n\n春天，是大自然的馈赠，\n万物复苏，生机勃勃。\n\n春天，是大自然的馈赠，\n万":
+    "Spring, this season full of life and hope, / all things revive, full of life. / / Spring is a gift of nature, / all things revive, full of life. / / Spring is a gift of nature, / all",
+  "春天来了，万物复苏，万物复苏，生机勃勃。\n春天来了，万物复苏，生机勃勃。\n万物复苏，生机勃勃，生机勃勃。\n春天，":
+    "Spring has come, all things revive, all things revive, full of life. / Spring has come, all things revive, full of life. / All things revive, full of life, full of life. / Spring,",
 };
 const shownText = (text: string) => text.replace(/�/g, '').trim();
 export const englishFor = (text: string): string | undefined => ENGLISH[shownText(text)];

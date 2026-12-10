@@ -46,6 +46,7 @@ const n = (v: number) => v.toLocaleString('en');
 const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`;
 const f2 = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v.toFixed(2));
 const f3 = (v: number) => v.toFixed(3);
+const f1 = (v: number) => v.toFixed(1);
 const signed = (v: number, digits = 3) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(digits)}`;
 const sci = (v: number) => v.toExponential(1);
 const REPLY = 'reply text', REASONING = 'written reasoning', END = 'end marker', BREAK = 'line break after the end marker', THINK = 'thinking tags', TOOL = 'tool call tags';
@@ -427,7 +428,9 @@ export default function FineTuning() {
                   within ± {f3(Math.max(...errors))}.
                   {even
                     ? <> The amounts agree within their errors. The {n(doublings[doublings.length - 1].step / 2)} steps of the last doubling bought about what the {n(doublings[0].step / 2)} steps of the first one did, while the learning rate went from {doublings[0].learning_rate.toExponential(2)} to {doublings[doublings.length - 1].learning_rate.toExponential(2)}. A loss that falls by a fixed amount per doubling is a straight line against the logarithm of the step. By step {n(last.step)} that line has not begun to flatten, and each further gain of this size costs twice the steps of the one before.</>
-                    : <> The amounts differ by more than their errors, so the fall per doubling is not constant over this range.</>}
+                    : Math.max(...changes.map(Math.abs)) < 1.25 * Math.min(...changes.map(Math.abs))
+                      ? <> The amounts differ by a little more than their errors, so the fall per doubling is not exactly constant, and it is close to it: the {n(doublings[doublings.length - 1].step / 2)} steps of the last doubling bought about what the {n(doublings[0].step / 2)} steps of the first one did, while the learning rate went from {doublings[0].learning_rate.toExponential(2)} to {doublings[doublings.length - 1].learning_rate.toExponential(2)}. Against the logarithm of the step the loss is nearly a straight line over this range, and each further gain of this size costs about twice the steps of the one before.</>
+                      : <> The amounts differ by more than their errors, so the fall per doubling is not constant over this range.</>}
                 </p>
               )}
               {d.order_check && (
@@ -563,7 +566,9 @@ export default function FineTuning() {
                 step {n(first.step)} and {signed(last.pretraining_text_change)} at step {n(last.step)}.
                 {likeRecent
                   ? <> The texts that pretraining used last rose by the same amount within the errors, {signed(last.recent_pretraining_text_change)}. So this is not the fading of the memory of recent texts that lesson 7 measured. Text the model read long ago is affected as much as text it read last.</>
-                  : <> The texts that pretraining used last changed by {signed(last.recent_pretraining_text_change)}, which differs from the texts of the middle by more than the errors.</>}
+                  : last.recent_pretraining_text_change < last.pretraining_text_change
+                    ? <> The texts that pretraining used last rose by {signed(last.recent_pretraining_text_change)}, less than the texts of the middle, by {f1((last.pretraining_text_change - last.recent_pretraining_text_change) / Math.hypot(last.pretraining_text_change_standard_error, last.recent_pretraining_text_change_standard_error))} standard errors of the gap. A fading memory of recent texts, which lesson 7 measured, would make them rise more. So the rise is not that: text the model read long ago is affected at least as much as text it read last.</>
+                    : <> The texts that pretraining used last rose by {signed(last.recent_pretraining_text_change)}, more than the texts of the middle, by {f1((last.recent_pretraining_text_change - last.pretraining_text_change) / Math.hypot(last.pretraining_text_change_standard_error, last.recent_pretraining_text_change_standard_error))} standard errors of the gap. Part of their rise may then be the fading of the memory of recent texts that lesson 7 measured.</>}
               </p>
               <p>
                 For scale: between step 0 and step {n(lastFresh.step)} the graded loss on conversations
@@ -639,7 +644,7 @@ export default function FineTuning() {
                 The neighbouring 16-bit values of the median weight are {sci(d.sixteen_bit.median_spacing)} apart,
                 and the first update moves every weight by the learning rate, {d.run.learning_rate}. For {pct(d.sixteen_bit.share_where_one_learning_rate_is_under_half_the_spacing)} of
                 the weights that is less than half the distance to the next stored value. The trainer is
-                not affected, because it keeps 32-bit weights in which small moves add up. A saved file is:
+                not affected, because it keeps 32-bit weights in which small moves add up. A saved file is affected:
                 a weight that a whole run moved by less than this is written out as the value that was
                 read. {(first => first
                   ? <>At step {n(first.step)}, {pct(first.movement!.share_of_stored_values_unchanged, 1)} of the stored values are what they were before the run, and at step {n(last.step)}, {pct(last.movement!.share_of_stored_values_unchanged, 1)}. </>
@@ -683,6 +688,7 @@ export default function FineTuning() {
         {d => {
           const zero = d.snapshots[0].empty_thinking_block, later = d.snapshots.slice(1);
           const apart = later.filter(s => !within(s.empty_thinking_block.difference_per_conversation, s.empty_thinking_block.difference_standard_error));
+          const largest = Math.max(...later.map(s => Math.abs(s.empty_thinking_block.difference_per_conversation)));
           return (
             <>
               <div className="table-wrap">
@@ -701,7 +707,7 @@ export default function FineTuning() {
                 token: the pretrained model has never read the tags.
                 {apart.length === 0
                   ? <> At every snapshot from step {n(later[0].step)} on, the difference is within two standard errors of zero. Keeping the block in one conversation of five is enough. From the first snapshot the model reads a reply the same way with the block or without it, so the form that inference uses costs nothing that this measurement can see.</>
-                  : <> At step {listing(apart.map(s => n(s.step)))} the difference is more than two standard errors from zero, and within two at the other snapshots.</>}
+                  : <> At step {listing(apart.map(s => n(s.step)))} the difference is more than two standard errors from zero, and within two at the other snapshots.{largest < 0.1 * Math.abs(zero.difference_per_conversation) ? <> None of them is larger than {f3(largest)} in size{apart.every(s => s.empty_thinking_block.difference_per_conversation < 0) ? ', and where one is clear of zero it is the kept block that costs less' : ''}. Keeping the block in one conversation of five is enough: from the first snapshot on, the form that inference uses costs the reply nothing that matters at this scale.</> : null}</>}
               </p>
             </>
           );

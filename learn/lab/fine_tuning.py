@@ -274,8 +274,8 @@ def main():
     controls = []
     for i in torch.randperm(len(pre), generator=g)[:OVERLAP_CONTROL].tolist():
         text = str(pre.samples[i]["text"])
-        middle = max(0, len(text) // 2 - OVERLAP_CHARACTERS // 2)
-        controls.append(as_in_the_file(text[middle:middle + OVERLAP_CHARACTERS]))
+        start = max(0, len(text) // 2 - OVERLAP_CHARACTERS // 2)
+        controls.append(as_in_the_file(text[start:start + OVERLAP_CHARACTERS]))
     whole_file = (REPO / "dataset" / "pretrain_t2t_mini.jsonl").read_bytes()
     overlap = {
         "conversations_searched": len(questions), "characters_compared": OVERLAP_CHARACTERS,

@@ -30,4 +30,6 @@
 .run .lab__player { grid-template-columns: auto minmax(0, 1fr); }
 @media (max-width: 799px) {
   .run__body { grid-template-columns: minmax(0, 1fr); }
+  /* four options do not fit one line on a phone: let the group wrap, and square its corners to suit */
+  .run .lab__choice { flex-wrap: wrap; border-radius: 18px; }
 }
