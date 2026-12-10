@@ -78,6 +78,7 @@ const f4 = (v: number) => v.toFixed(4);
 const signed = (v: number, digits = 3) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(digits)}`;
 const sci = (v: number) => (v === 0 ? '0' : Math.abs(v) >= 0.01 ? v.toFixed(3) : v.toExponential(1).replace('e-', ' × 10⁻').replace(/⁻(\d+)$/, (_, e: string) => `⁻${[...e].map(c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(c)]).join('')}`));
 const apart = (value: number, error: number) => Math.abs(value) > 2 * error;
+const listing = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
 const isRerun = (r: Run) => r.name.endsWith('_again');
 const arms = (d: DpoResult) => d.runs.filter(r => !isRerun(r)).sort((a, b) => a.learning_rate - b.learning_rate);
 const baseline = (d: DpoResult) => d.runs.find(r => r.times_the_default_rate === 1 && !isRerun(r));
@@ -389,6 +390,7 @@ export default function Dpo() {
           const held16 = Math.max(...rows.map(r => Math.abs(r.held_out_batch_as_the_trainer_computes_it - log2)));
           const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
           const after32 = mean(rows.map(r => r.same_batch_after_the_update_in_32_bit - r.the_same_loss_in_32_bit));
+          const later32 = rows.length > 1 ? mean(rows.slice(1).map(r => r.same_batch_after_the_update_in_32_bit - r.the_same_loss_in_32_bit)) : after32;
           return (
             <>
               <div className="table-wrap">
@@ -412,11 +414,10 @@ export default function Dpo() {
               <p>
                 Read the 32-bit columns first, which are free of the forward pass’s rounding. One
                 update at {sci(first.learning_rate)} takes the first batch’s loss
-                from {f4(first.the_same_loss_in_32_bit)} to {f4(first.same_batch_after_the_update_in_32_bit)}.
-                Over these steps an update changes the loss of its own batch by {signed(after32, 4)} on
-                average. {Math.abs(after32) > 20 * held32
-                  ? <>For a rate that looks like nothing, that is a large effect, and lesson 7 explains it. Adam’s first step moves every weight by the learning rate against the sign of its gradient, whatever the gradient’s size. To first order the loss then changes by minus the rate times the sum of the absolute values of the gradient. That sum is {n(Math.round(d.at_the_start.sum_of_absolute_values_of_the_gradient_in_32_bit))} here, which predicts a change of {signed(d.at_the_start.first_order_change_of_the_loss_at_the_first_update, 4)}. The observed change is {signed(first.same_batch_after_the_update_in_32_bit - first.the_same_loss_in_32_bit, 4)}. All {n(g.weights)} weights move in the direction that helps this one batch, and the batch’s loss is built from sums over hundreds of token positions. The held-back batch, which the updates were not computed from, stays within {f4(held32)} of the logarithm of 2.</>
-                  : <>The held-back batch stays within {f4(held32)} of the logarithm of 2.</>}
+                from {f4(first.the_same_loss_in_32_bit)} to {f4(first.same_batch_after_the_update_in_32_bit)}.{' '}
+                {Math.abs(first.same_batch_after_the_update_in_32_bit - first.the_same_loss_in_32_bit) > 20 * held32
+                  ? <>For a rate that looks like nothing, that is a large effect, and lesson 7 explains it. Adam’s first step moves every weight by the learning rate against the sign of its gradient, whatever the gradient’s size. To first order the loss then changes by minus the rate times the sum of the absolute values of the gradient. That sum is {n(Math.round(d.at_the_start.sum_of_absolute_values_of_the_gradient_in_32_bit))} here, which predicts a change of {signed(d.at_the_start.first_order_change_of_the_loss_at_the_first_update, 4)}. The observed change is {signed(first.same_batch_after_the_update_in_32_bit - first.the_same_loss_in_32_bit, 4)}. All {n(g.weights)} weights move in the direction that helps this one batch, and the batch’s loss is built from sums over hundreds of token positions. {rows.length > 1 && Math.abs(later32) < Math.abs(first.same_batch_after_the_update_in_32_bit - first.the_same_loss_in_32_bit) / 2 ? <>The {rows.length - 1} updates after it do less for their own batch, {signed(later32, 4)} on average. After its first step Adam takes each weight’s direction from a running average over the batches so far, so the move no longer follows the sign of the current batch’s gradient in every weight. </> : <>Over these steps an update changes the loss of its own batch by {signed(after32, 4)} on average. </>}The held-back batch, which the updates were not computed from, stays within {f4(held32)} of the logarithm of 2.</>
+                  : <>Over these steps an update changes the loss of its own batch by {signed(after32, 4)} on average. The held-back batch stays within {f4(held32)} of the logarithm of 2.</>}
               </p>
               <p>
                 Now the trainer’s columns. After its first update the trainer’s forward pass gives
@@ -514,8 +515,22 @@ export default function Dpo() {
                 {apart(h.logit, h.logit_standard_error)
                   ? <>The run did move the model {h.logit > 0 ? 'towards' : 'away from'} the chosen replies, by {f3(Math.abs(h.logit))} nats on a held-back pair. For scale, a move of {f1(1 / d.defaults.beta)} nats is what it takes for β times u to reach 1 and the loss to fall noticeably.</>
                   : <>On held-back pairs the move of the gap cannot be told from zero.</>}
-                {c ? <> {apart(c.loss_change, c.loss_change_standard_error) ? `The loss on fine-tuning conversations ${c.loss_change > 0 ? 'rose' : 'fell'} by ${f4(Math.abs(c.loss_change))}.` : 'The loss on fine-tuning conversations did not change by an amount that can be told from zero.'}</> : null}
+                {c ? <> {apart(c.loss_change, c.loss_change_standard_error) ? `The loss on fine-tuning conversations ${c.loss_change > 0 ? 'rose' : 'fell'} by ${f4(Math.abs(c.loss_change))}, ${pct(Math.abs(c.loss_change) / c.reference_loss, 2)} of the reference’s loss.` : 'The loss on fine-tuning conversations did not change by an amount that can be told from zero.'}</> : null}
               </p>
+              {(saved => (saved && apart(h.logit, h.logit_standard_error) && Math.abs(saved.logit) < 0.8 * Math.abs(h.logit) ? (
+                <p>
+                  The file the trainer saves holds less than that. Scored from the saved 16-bit
+                  file, the move of the gap on the same pairs
+                  is {signed(saved.logit)} ± {f3(saved.logit_standard_error)}, {pct(saved.logit / h.logit)} of
+                  the move of the 32-bit weights.
+                  {run.share_of_stored_values_unchanged !== undefined
+                    ? <> {pct(run.share_of_stored_values_unchanged, 1)} of the file’s values are the starting file’s, because the run moved those weights by less than half the distance to the next 16-bit value.</>
+                    : null}
+                  {' '}Whoever loads the saved
+                  file gets the smaller move, and the chart of the next section, which is drawn
+                  from saved files, shows this run with it.
+                </p>
+              ) : null))(run.snapshots[run.snapshots.length - 1]?.held_out_pairs)}
               {logged && (
                 <p>
                   The training log of this run has {logged.lines} lines. The loss in them
@@ -532,7 +547,9 @@ export default function Dpo() {
                         is {f4(e.standard_deviation)}, from {f3(e.lowest)} to {f3(e.highest)}.
                         {t.standard_deviation > 3 * e.standard_deviation
                           ? <> The spread of the log is therefore made in the 16-bit forward pass. It is not in the weights.</>
-                          : <> The two are of similar size, so the spread is in the weights and not only in the forward pass.</>}
+                          : t.standard_deviation > 1.5 * e.standard_deviation
+                            ? <> Batches of four pairs differ from one another whatever the precision, and the 16-bit forward pass makes their spread {f1(t.standard_deviation / e.standard_deviation)} times wider. If the two contributions are taken as independent, {pct(1 - (e.standard_deviation / t.standard_deviation) ** 2)} of the variance of a logged line is made in the forward pass and is not in the weights.</>
+                            : <> The two are of similar size, so the spread is in the weights and not only in the forward pass.</>}
                       </>
                     );
                   })()}
@@ -546,7 +563,7 @@ export default function Dpo() {
                   to {f3(d.rerun.largest_difference_in_a_logged_loss)}, {pct(d.rerun.share_of_weights_that_differ, 1)} of
                   their final 32-bit weights differ, and the move of the gap on held-back pairs differs
                   by {signed(d.rerun.held_out_logit_difference, 4)} ± {f4(d.rerun.held_out_logit_difference_standard_error)}.
-                  That is what two runs of the same command on this GPU do not repeat.
+                  That is what two runs of the same command on this machine do not repeat.
                 </p>
               )}
             </>
@@ -627,14 +644,14 @@ export default function Dpo() {
             <>
               <div className="table-wrap">
                 <table className="data data--long">
-                  <thead><tr><th>Learning rate</th><th>Move of the gap, held-back pairs</th><th>Moved the right way</th><th>Move of the gap, training pairs</th><th>Chosen reply</th><th>Rejected reply</th><th>Loss on conversations</th><th>Distance from the reference</th><th>Mean move of a weight, share of summed rates</th></tr></thead>
+                  <thead><tr><th>Learning rate</th><th>Move of the gap, held-back pairs</th><th>Moved the right way</th><th>Loss on held-back pairs</th><th>Move of the gap, training pairs</th><th>Chosen reply</th><th>Rejected reply</th><th>Loss on conversations</th><th>Distance from the reference</th><th>Mean move of a weight, share of summed rates</th></tr></thead>
                   <tbody>
                     {rows.map(r => {
                       const e = r.from_the_trainer_s_own_weights!, h = e.held_out_pairs, c = e.conversations;
                       return (
                         <tr key={r.name}>
                           <td>{sci(r.learning_rate)}{r.times_the_default_rate === 1 ? ', the default' : ''}</td>
-                          <td>{signed(h.logit)} ± {f3(h.logit_standard_error)}</td><td>{pct(h.share_of_pairs_with_a_positive_logit, 1)}</td>
+                          <td>{signed(h.logit)} ± {f3(h.logit_standard_error)}</td><td>{pct(h.share_of_pairs_with_a_positive_logit, 1)}</td><td>{f3(h.loss)}</td>
                           <td>{signed(e.training_pairs.logit)} ± {f3(e.training_pairs.logit_standard_error)}</td>
                           <td>{signed(h.chosen_change, 2)} ± {h.chosen_change_standard_error.toFixed(2)}</td><td>{signed(h.rejected_change, 2)} ± {h.rejected_change_standard_error.toFixed(2)}</td>
                           <td>{c ? <>{signed(c.loss_change, 4)} ± {f4(c.loss_change_standard_error)}</> : '—'}</td><td>{c ? sci(c.distance_from_the_reference) : '—'}</td>
@@ -653,6 +670,32 @@ export default function Dpo() {
                   ? <>The lowest at which the loss on fine-tuning conversations rises by more than two standard errors is {sci(costly.learning_rate)}{costly.times_the_default_rate === 1 ? ', the default' : `, ${n(costly.times_the_default_rate)} times the default`}.</>
                   : <>At none of them does the loss on fine-tuning conversations rise by more than two standard errors.</>}
               </p>
+              {rows.length > 2 && rows.every(r => r.from_the_trainer_s_own_weights!.conversations) && (() => {
+                const of = (r: Run) => r.from_the_trainer_s_own_weights!;
+                const log2 = d.at_the_start.log_2;
+                const best = rows.reduce((a, b) => (of(b).held_out_pairs.loss < of(a).held_out_pairs.loss ? b : a));
+                const worse = rows.filter(r => of(r).held_out_pairs.loss > log2);
+                const shares = rows.map(r => of(r).held_out_pairs.share_of_pairs_with_a_positive_logit);
+                const flat = Math.max(...shares) - shares[0] < 0.03;
+                return (
+                  <p>
+                    So both sides of the trade are there at every rate, and they grow at different
+                    speeds. From the lowest rate to the highest the mean move of the gap
+                    grows {f1(of(rows[rows.length - 1]).held_out_pairs.logit / of(rows[0]).held_out_pairs.logit)}-fold
+                    and the rise of the loss on conversations {n(Math.round(of(rows[rows.length - 1]).conversations!.loss_change / of(rows[0]).conversations!.loss_change))}-fold.
+                    {flat
+                      ? <> The mean move also hides what happens to single pairs: the share of held-back pairs whose gap moved the right way is {listing(shares.map(s => pct(s, 1)))} from the lowest rate to the highest, and no rate lifts it above the default’s by as much as three points.</>
+                      : null}
+                    {' '}The fourth column is the loss the trainer minimises, on pairs it did not train
+                    on. It starts at the logarithm of 2, {f3(log2)}, and is lowest
+                    at {sci(best.learning_rate)}{best.times_the_default_rate === 1 ? ', the default' : `, ${n(best.times_the_default_rate)} times the default`}.
+                    {worse.length
+                      ? <> At {listing(worse.map(r => `${n(r.times_the_default_rate)} times the default`))} it is above {f3(log2)}: by the method’s own measure those runs left the model worse on new pairs than no training would have. On the pairs they trained on, their gaps moved {listing(worse.map(r => f1(of(r).training_pairs.logit / of(r).held_out_pairs.logit)))} times as far as on held-back pairs, against {f1(of(rows[0]).training_pairs.logit / of(rows[0]).held_out_pairs.logit)} times at the default. A high rate here mostly memorises its own pairs. On held-back pairs the ones pushed far the wrong way then cost more than the ones pushed the right way gain, because the loss cannot go below zero on one side and grows without limit on the other.</>
+                      : null}
+                    {' '}One epoch and one seed were run at each rate.
+                  </p>
+                );
+              })()}
               <p>
                 Where does β act in these runs? While <Tex>{String.raw`\beta u`}</Tex> is small
                 the loss is close to <Tex>{String.raw`\log 2 - \beta u / 2`}</Tex>, a straight line
@@ -660,7 +703,7 @@ export default function Dpo() {
                 clipping and Adam’s division remove a constant factor. Measured in 32 bits on
                 held-back pairs,
                 {sharp.length
-                  ? <> β times the mean move reaches 1 in the run{sharp.length > 1 ? 's' : ''} at {sharp.map(r => sci(r.learning_rate)).join(' and ')}.</>
+                  ? <> β times the mean move reaches 1 in the run{sharp.length > 1 ? 's' : ''} at {listing(sharp.map(r => sci(r.learning_rate)))}.</>
                   : <> β times the mean move of the gap reaches 1 in none of these runs.</>}
                 {' '}The weight of a pair during training is computed from the u the trainer’s forward
                 pass sees, though, and the table of the first steps showed β times that u
@@ -712,8 +755,8 @@ export default function Dpo() {
           generation, no reward model, one extra forward pass. The other side of it is that the
           model is only ever shown the two replies someone else wrote. It never learns what is wrong
           with a reply of its own. The repository’s README makes the same point about what this
-          stage can do: it suits preferences of style and safety more than making the model solve
-          problems it could not solve before. The trainers of lesson 12 sample replies from the
+          stage can do: it is better suited to aligning a model with human values, “preference/safety”
+          in its words, than to making the model solve problems it could not solve before. The trainers of lesson 12 sample replies from the
           model itself and score those.
         </p>
         <p>
@@ -741,10 +784,11 @@ export default function Dpo() {
       <Check question="The first line of the training log shows the logarithm of 2, and later lines scatter around it. Does the scatter mean the run is unstable?">
         <p>
           Not by itself. A line of the log is one batch of four pairs, scored through the 16-bit
-          forward pass, in which the halfway weights have jumped. The reading that tells is the
-          same weights scored in 32 bits on many held-back pairs. A loss near 0.693 there says the
-          policy is still close to the reference on pairs it was not trained on, which is partly
-          the point of the method.
+          forward pass, in which the halfway weights have jumped. Four pairs differ from the next
+          four whatever the precision, and the forward pass widens that spread, as the section on
+          the default run measures. The reading that tells is the same weights scored in 32 bits on
+          many held-back pairs. A loss near 0.693 there says the policy is still close to the
+          reference on pairs it was not trained on, which is partly the point of the method.
         </p>
       </Check>
       <Check question="An update of 4e-8 is far below the half percent to which bfloat16 rounds a weight. Why does the forward pass notice it anyway?">
@@ -768,7 +812,7 @@ export default function Dpo() {
           from raising the chosen reply. Nothing in it anchors the absolute level except the
           indirect pull of β, which stops a pair from pulling once its gap has moved by a few
           multiples of 1/β. Whether a run does this is a measurement, the one the table of rates
-          makes in its two middle columns.
+          makes in its columns for the chosen and the rejected reply.
         </p>
       </Check>
 

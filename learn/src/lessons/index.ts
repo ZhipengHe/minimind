@@ -1,16 +1,17 @@
 import type { ComponentType } from 'react';
 import AgenticRl from './AgenticRl';
-import Lora from './Lora';
-import PolicyGradients from './PolicyGradients';
-import FineTuning from './FineTuning';
-import Distillation from './Distillation';
 import Attention from './Attention';
 import Data from './Data';
 import Decoding from './Decoding';
 import Embeddings from './Embeddings';
 import FeedForward from './FeedForward';
-import Pretraining from './Pretraining';
+import Distillation from './Distillation';
+import Dpo from './Dpo';
+import PolicyGradients from './PolicyGradients';
 import Serving from './Serving';
+import FineTuning from './FineTuning';
+import Lora from './Lora';
+import Pretraining from './Pretraining';
 import Tokenizer from './Tokenizer';
 
 export interface Lesson {
@@ -34,8 +35,8 @@ export const lessons: Lesson[] = [
   { slug: 'fine-tuning', title: 'Supervised fine-tuning', group: 'Training', reads: 'trainer/train_full_sft.py', page: FineTuning },
   { slug: 'lora', title: 'LoRA', group: 'Training', reads: 'model/model_lora.py', page: Lora },
   { slug: 'distillation', title: 'Distillation', group: 'Training', reads: 'trainer/train_distillation.py', page: Distillation },
-  { slug: 'dpo', title: 'Preference tuning with DPO', group: 'Alignment and serving', reads: 'trainer/train_dpo.py' },
-  { slug: 'policy-gradients', title: 'PPO and GRPO', group: 'Alignment and serving', reads: 'trainer/train_ppo.py', page: PolicyGradients },
+  { slug: 'dpo', title: 'Preference tuning with DPO', group: 'Alignment and serving', reads: 'trainer/train_dpo.py', page: Dpo },
+  { slug: 'policy-gradients', title: 'PPO, GRPO and CISPO', group: 'Alignment and serving', reads: 'trainer/train_grpo.py', page: PolicyGradients },
   { slug: 'agentic-rl', title: 'Tool use with agentic RL', group: 'Alignment and serving', reads: 'trainer/train_agent.py', page: AgenticRl },
   { slug: 'serving', title: 'Evaluation and serving', group: 'Alignment and serving', reads: 'eval_llm.py', page: Serving },
 ];
