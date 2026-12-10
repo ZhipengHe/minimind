@@ -520,8 +520,8 @@ export default function PolicyGradients() {
                 </div>
                 <p>
                   At the update the largest logarithm of a ratio over all tokens of these rollouts
-                  is {sci(largest)}{largest < 1e-3 ? ', which is 1 for every purpose' : ''}, and the
-                  gradients of the two losses have a cosine of at least {cosine.toFixed(5)}.
+                  is {sci(largest)}{largest === 0 ? ', so every ratio is exactly 1' : largest < 1e-3 ? ', so every ratio is 1 for every purpose' : ''}, and the
+                  cosine between the gradients of the two losses is never below {cosine.toFixed(5)}.
                   {cosine > 0.999 ? <> With one update per rollout, choosing between the clipped loss and the default one chooses nothing.</> : <> The two losses already part a little at the single update, through the arithmetic of the 16-bit forward pass.</>}
                 </p>
                 <p>
@@ -744,7 +744,13 @@ export default function PolicyGradients() {
           {d => {
             const p = d.single_updates!.ppo, o = d.defaults.ppo;
             const passes = p.flatMap(s => s.passes.map(q => ({ ...q, step: s.step })));
-            const stopped = passes.filter(q => q.stopped_early), normal = passes.filter(q => !q.stopped_early);
+            const stopped = passes.filter(q => q.stopped_early);
+            const before = stopped.map(q => passes[passes.indexOf(q) - 1]).filter(q => q && !q.stopped_early);
+            const stoppedMove = mean(stopped.map(q => q.mean_move_of_a_weight_in_learning_rates));
+            const moveBefore = mean(before.map(q => q.mean_move_of_a_weight_in_learning_rates));
+            // AdamW's default betas: the size of its second step, relative to the first, when the second gradient is zero.
+            const secondStepWithoutGradient = (0.9 * 0.1 / (1 - 0.9 ** 2)) / Math.sqrt(0.999 * 0.001 / (1 - 0.999 ** 2));
+            const stopAtSecondUpdate = stopped.length === 1 && passes.indexOf(stopped[0]) === 1;
             const first = p[0].passes;
             const stoppedFor32 = stopped.filter(q => q.approximate_kl_in_32_bit > o.early_stop_kl);
             return (
@@ -769,7 +775,7 @@ export default function PolicyGradients() {
                 <p>
                   The limit for a stop is {o.early_stop_kl}.
                   {stopped.length
-                    ? <> {stopped.length} of these {passes.length} passes exceeded it as the trainer computes the estimate, and {stoppedFor32.length} of them would have in 32 bits. On a stopped pass a weight still moved by {f2(mean(stopped.map(q => q.mean_move_of_a_weight_in_learning_rates)))} learning rates on average, against {f2(mean(normal.map(q => q.mean_move_of_a_weight_in_learning_rates)))} on a pass that was not stopped. The stop removes the new gradient and keeps most of the step.</>
+                    ? <> {stopped.length} of these {passes.length} passes exceeded it as the trainer computes the estimate, and {stoppedFor32.length} of them would have in 32 bits. On a stopped pass a weight still moved by {f2(stoppedMove)} learning rates on average{before.length ? <>, against {f2(moveBefore)} on the pass just before it, which had its gradient</> : null}.{stopAtSecondUpdate && before.length && Math.abs(secondStepWithoutGradient * moveBefore - stoppedMove) < 0.015 ? <> Adam’s formulas give that figure. At its second update, with a gradient of zero, the two running averages and their corrections make the step {f2(secondStepWithoutGradient)} times the first one, and {f2(secondStepWithoutGradient)} × {f2(moveBefore)} is {f2(secondStepWithoutGradient * moveBefore)}.</> : null} The stop removes the new gradient and keeps {before.length && stoppedMove > 0.5 * moveBefore ? 'most' : 'part'} of the step.</>
                     : <> None of these {passes.length} passes exceeded it, so the stop never acted here.</>}
                 </p>
                 {first.length > 1 && (
@@ -785,7 +791,7 @@ export default function PolicyGradients() {
                           if (!later.length) return null;
                           const kl = Math.max(...later.map(s => s.passes[1].approximate_kl)), changed = mean(later.map(s => s.passes[0].share_of_weights_changed_as_the_16_bit_forward_pass_sees_them));
                           return kl < first[1].approximate_kl / 10
-                            ? <> At the later steps a first pass changes {pct(changed, 1)} of the weights in that view, and the estimate at the second pass stays below {sci(kl)}.</>
+                            ? <> At the later steps a first pass changes {pct(changed, 1)} of the weights in that view, and the estimate at the second pass does not exceed {sci(kl)}.</>
                             : <> At the later steps a first pass changes {pct(changed, 1)} of the weights in that view, and the estimate at the second pass still reaches {sci(kl)}.</>;
                         })()}
                       </>

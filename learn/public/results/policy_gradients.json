@@ -399,7 +399,994 @@
    "standard_error": 0.0
   }
  },
- "single_updates": null,
+ "single_updates": {
+  "longest_completion": 512,
+  "grpo": [
+   {
+    "step": 1,
+    "advantage_mean": 3.973643103449831e-08,
+    "advantage_standard_deviation": 1.0443259477615356,
+    "ratio_at_the_update": {
+     "largest_log_ratio": 0.0,
+     "mean_size_of_the_log_ratio": 0.0,
+     "lowest_ratio": 1.0,
+     "highest_ratio": 1.0,
+     "share_outside_the_clip": 0.0,
+     "share_above_the_upper_limit": 0.0,
+     "approximate_kl": 0.0
+    },
+    "logged_kl_to_the_reference": 0.0003469395451247692,
+    "loss": {
+     "grpo": 4.24186400778126e-05,
+     "cispo": 0.03287985175848007
+    },
+    "gradient_length": {
+     "grpo": 8.368227005004883,
+     "cispo": 8.368227005004883
+    },
+    "cosine_between_the_gradients_of_the_two_losses": 0.999999463558197,
+    "second_look_as_the_trainer_computes_it": {
+     "largest_log_ratio": 6.532524108886719,
+     "mean_size_of_the_log_ratio": 0.15267851948738098,
+     "lowest_ratio": 0.0014553278451785445,
+     "highest_ratio": 10.167250633239746,
+     "share_outside_the_clip": 0.20725204050540924,
+     "share_above_the_upper_limit": 0.0007109846919775009,
+     "approximate_kl": 0.07431451231241226
+    },
+    "second_look_in_32_bit": {
+     "largest_log_ratio": 0.23757529258728027,
+     "mean_size_of_the_log_ratio": 0.0072475760243833065,
+     "lowest_ratio": 0.7885375022888184,
+     "highest_ratio": 1.1812922954559326,
+     "share_outside_the_clip": 0.00035549234598875046,
+     "share_above_the_upper_limit": 0.0,
+     "approximate_kl": 0.0001546330313431099
+    },
+    "share_of_weights_changed_so_far": 0.9986751354107836,
+    "share_changed_as_the_16_bit_forward_pass_sees_them": 0.07053920165967707,
+    "two_losses_at_a_second_pass": {
+     "as_the_trainer_computes_it": {
+      "cosine_between_the_gradients": 0.9963876605033875,
+      "gradient_length": {
+       "grpo": 113.82788848876953,
+       "cispo": 114.45166015625
+      },
+      "share_of_tokens_whose_gradient_the_clip_removes": 0.18094560503959656,
+      "share_of_tokens_above_the_upper_limit": 0.0007109846919775009
+     },
+     "in_32_bit": {
+      "cosine_between_the_gradients": 0.991811215877533,
+      "gradient_length": {
+       "grpo": 7.893867015838623,
+       "cispo": 8.121169090270996
+      },
+      "share_of_tokens_whose_gradient_the_clip_removes": 0.00035549234598875046,
+      "share_of_tokens_above_the_upper_limit": 0.0
+     }
+    }
+   },
+   {
+    "step": 2,
+    "advantage_mean": -4.470348358154297e-08,
+    "advantage_standard_deviation": 1.0442160367965698,
+    "ratio_at_the_update": {
+     "largest_log_ratio": 0.0,
+     "mean_size_of_the_log_ratio": 0.0,
+     "lowest_ratio": 1.0,
+     "highest_ratio": 1.0,
+     "share_outside_the_clip": 0.0,
+     "share_above_the_upper_limit": 0.0,
+     "approximate_kl": 0.0
+    },
+    "logged_kl_to_the_reference": 0.01566285453736782,
+    "loss": {
+     "grpo": 0.0012616466265171766,
+     "cispo": 0.05612589046359062
+    },
+    "gradient_length": {
+     "grpo": 20.90651512145996,
+     "cispo": 20.90651512145996
+    },
+    "cosine_between_the_gradients_of_the_two_losses": 0.9999996423721313,
+    "second_look_as_the_trainer_computes_it": {
+     "largest_log_ratio": 0.25674009323120117,
+     "mean_size_of_the_log_ratio": 0.02103608287870884,
+     "lowest_ratio": 0.7735692262649536,
+     "highest_ratio": 1.2595973014831543,
+     "share_outside_the_clip": 0.0018832392524927855,
+     "share_above_the_upper_limit": 0.0,
+     "approximate_kl": 0.0006855395040474832
+    },
+    "second_look_in_32_bit": {
+     "largest_log_ratio": 0.5658488273620605,
+     "mean_size_of_the_log_ratio": 0.006642565596848726,
+     "lowest_ratio": 0.5678778886795044,
+     "highest_ratio": 1.187834620475769,
+     "share_outside_the_clip": 0.0018832392524927855,
+     "share_above_the_upper_limit": 0.0,
+     "approximate_kl": 0.0003432337543927133
+    },
+    "share_of_weights_changed_so_far": 0.9988100861882503,
+    "share_changed_as_the_16_bit_forward_pass_sees_them": 0.07287251233692627,
+    "two_losses_at_a_second_pass": {
+     "as_the_trainer_computes_it": {
+      "cosine_between_the_gradients": 0.9998316764831543,
+      "gradient_length": {
+       "grpo": 19.691001892089844,
+       "cispo": 19.715232849121094
+      },
+      "share_of_tokens_whose_gradient_the_clip_removes": 0.0006277463980950415,
+      "share_of_tokens_above_the_upper_limit": 0.0
+     },
+     "in_32_bit": {
+      "cosine_between_the_gradients": 0.6972028613090515,
+      "gradient_length": {
+       "grpo": 11.281523704528809,
+       "cispo": 15.523148536682129
+      },
+      "share_of_tokens_whose_gradient_the_clip_removes": 0.0018832392524927855,
+      "share_of_tokens_above_the_upper_limit": 0.0
+     }
+    }
+   },
+   {
+    "step": 3,
+    "advantage_mean": 2.9802322387695312e-08,
+    "advantage_standard_deviation": 1.0442277193069458,
+    "ratio_at_the_update": {
+     "largest_log_ratio": 0.0,
+     "mean_size_of_the_log_ratio": 0.0,
+     "lowest_ratio": 1.0,
+     "highest_ratio": 1.0,
+     "share_outside_the_clip": 0.0,
+     "share_above_the_upper_limit": 0.0,
+     "approximate_kl": 0.0
+    },
+    "logged_kl_to_the_reference": 0.048122189939022064,
+    "loss": {
+     "grpo": 0.002910435199737549,
+     "cispo": -0.023423954844474792
+    },
+    "gradient_length": {
+     "grpo": 14.091276168823242,
+     "cispo": 14.091276168823242
+    },
+    "cosine_between_the_gradients_of_the_two_losses": 0.9999996423721313,
+    "second_look_as_the_trainer_computes_it": {
+     "largest_log_ratio": 1.1866459846496582,
+     "mean_size_of_the_log_ratio": 0.05859754607081413,
+     "lowest_ratio": 0.7038941383361816,
+     "highest_ratio": 3.2760746479034424,
+     "share_outside_the_clip": 0.06862744688987732,
+     "share_above_the_upper_limit": 0.0,
+     "approximate_kl": 0.007932700216770172
+    },
+    "second_look_in_32_bit": {
+     "largest_log_ratio": 0.13898760080337524,
+     "mean_size_of_the_log_ratio": 0.0077352216467261314,
+     "lowest_ratio": 0.9337862730026245,
+     "highest_ratio": 1.149109959602356,
+     "share_outside_the_clip": 0.0,
+     "share_above_the_upper_limit": 0.0,
+     "approximate_kl": 0.00013258427497930825
+    },
+    "share_of_weights_changed_so_far": 0.9981202960461754,
+    "share_changed_as_the_16_bit_forward_pass_sees_them": 0.07368728645701902,
+    "two_losses_at_a_second_pass": {
+     "as_the_trainer_computes_it": {
+      "cosine_between_the_gradients": 0.23533114790916443,
+      "gradient_length": {
+       "grpo": 9.931424140930176,
+       "cispo": 16.339725494384766
+      },
+      "share_of_tokens_whose_gradient_the_clip_removes": 0.04901960492134094,
+      "share_of_tokens_above_the_upper_limit": 0.0
+     },
+     "in_32_bit": {
+      "cosine_between_the_gradients": 1.0,
+      "gradient_length": {
+       "grpo": 11.390249252319336,
+       "cispo": 11.39024829864502
+      },
+      "share_of_tokens_whose_gradient_the_clip_removes": 0.0,
+      "share_of_tokens_above_the_upper_limit": 0.0
+     }
+    }
+   },
+   {
+    "step": 4,
+    "advantage_mean": 4.967053968130131e-08,
+    "advantage_standard_deviation": 1.0442942380905151,
+    "ratio_at_the_update": {
+     "largest_log_ratio": 0.0,
+     "mean_size_of_the_log_ratio": 0.0,
+     "lowest_ratio": 1.0,
+     "highest_ratio": 1.0,
+     "share_outside_the_clip": 0.0,
+     "share_above_the_upper_limit": 0.0,
+     "approximate_kl": 0.0
+    },
+    "logged_kl_to_the_reference": 0.008581426925957203,
+    "loss": {
+     "grpo": 0.0011897882213816047,
+     "cispo": 0.08134090155363083
+    },
+    "gradient_length": {
+     "grpo": 8.253230094909668,
+     "cispo": 8.253230094909668
+    },
+    "cosine_between_the_gradients_of_the_two_losses": 0.999999463558197,
+    "second_look_as_the_trainer_computes_it": {
+     "largest_log_ratio": 0.5432655811309814,
+     "mean_size_of_the_log_ratio": 0.03273716941475868,
+     "lowest_ratio": 0.5808483362197876,
+     "highest_ratio": 1.5316884517669678,
+     "share_outside_the_clip": 0.027481773868203163,
+     "share_above_the_upper_limit": 0.0,
+     "approximate_kl": 0.002204972319304943
+    },
+    "second_look_in_32_bit": {
+     "largest_log_ratio": 0.09148144721984863,
+     "mean_size_of_the_log_ratio": 0.004202871583402157,
+     "lowest_ratio": 0.912578284740448,
+     "highest_ratio": 1.0774298906326294,
+     "share_outside_the_clip": 0.0,
+     "share_above_the_upper_limit": 0.0,
+     "approximate_kl": 4.2037128878291696e-05
+    },
+    "share_of_weights_changed_so_far": 0.9983584665661287,
+    "share_changed_as_the_16_bit_forward_pass_sees_them": 0.07553887370972975,
+    "two_losses_at_a_second_pass": {
+     "as_the_trainer_computes_it": {
+      "cosine_between_the_gradients": 0.7983930706977844,
+      "gradient_length": {
+       "grpo": 6.964056968688965,
+       "cispo": 8.361786842346191
+      },
+      "share_of_tokens_whose_gradient_the_clip_removes": 0.02411665767431259,
+      "share_of_tokens_above_the_upper_limit": 0.0
+     },
+     "in_32_bit": {
+      "cosine_between_the_gradients": 0.9999999403953552,
+      "gradient_length": {
+       "grpo": 7.834184169769287,
+       "cispo": 7.834184169769287
+      },
+      "share_of_tokens_whose_gradient_the_clip_removes": 0.0,
+      "share_of_tokens_above_the_upper_limit": 0.0
+     }
+    }
+   },
+   {
+    "step": 5,
+    "advantage_mean": 3.973643103449831e-08,
+    "advantage_standard_deviation": 1.0440595149993896,
+    "ratio_at_the_update": {
+     "largest_log_ratio": 0.0,
+     "mean_size_of_the_log_ratio": 0.0,
+     "lowest_ratio": 1.0,
+     "highest_ratio": 1.0,
+     "share_outside_the_clip": 0.0,
+     "share_above_the_upper_limit": 0.0,
+     "approximate_kl": 0.0
+    },
+    "logged_kl_to_the_reference": 0.012963610701262951,
+    "loss": {
+     "grpo": 0.0016064047813415527,
+     "cispo": 0.0338493287563324
+    },
+    "gradient_length": {
+     "grpo": 8.231860160827637,
+     "cispo": 8.231860160827637
+    },
+    "cosine_between_the_gradients_of_the_two_losses": 0.999999463558197,
+    "second_look_as_the_trainer_computes_it": {
+     "largest_log_ratio": 0.32283031940460205,
+     "mean_size_of_the_log_ratio": 0.02735653519630432,
+     "lowest_ratio": 0.7240967154502869,
+     "highest_ratio": 1.377022385597229,
+     "share_outside_the_clip": 0.004290428943932056,
+     "share_above_the_upper_limit": 0.0,
+     "approximate_kl": 0.0011089397594332695
+    },
+    "second_look_in_32_bit": {
+     "largest_log_ratio": 0.053325533866882324,
+     "mean_size_of_the_log_ratio": 0.002763072494417429,
+     "lowest_ratio": 0.948071300983429,
+     "highest_ratio": 1.0516600608825684,
+     "share_outside_the_clip": 0.0,
+     "share_above_the_upper_limit": 0.0,
+     "approximate_kl": 1.5605706721544266e-05
+    },
+    "share_of_weights_changed_so_far": 0.998435697527007,
+    "share_changed_as_the_16_bit_forward_pass_sees_them": 0.07673338758276355,
+    "two_losses_at_a_second_pass": {
+     "as_the_trainer_computes_it": {
+      "cosine_between_the_gradients": 0.9695456624031067,
+      "gradient_length": {
+       "grpo": 7.514482498168945,
+       "cispo": 7.98160457611084
+      },
+      "share_of_tokens_whose_gradient_the_clip_removes": 0.002970297122374177,
+      "share_of_tokens_above_the_upper_limit": 0.0
+     },
+     "in_32_bit": {
+      "cosine_between_the_gradients": 0.9999999403953552,
+      "gradient_length": {
+       "grpo": 7.796952247619629,
+       "cispo": 7.796951770782471
+      },
+      "share_of_tokens_whose_gradient_the_clip_removes": 0.0,
+      "share_of_tokens_above_the_upper_limit": 0.0
+     }
+    }
+   },
+   {
+    "step": 6,
+    "advantage_mean": -9.934107758624577e-09,
+    "advantage_standard_deviation": 1.0443240404129028,
+    "ratio_at_the_update": {
+     "largest_log_ratio": 0.0,
+     "mean_size_of_the_log_ratio": 0.0,
+     "lowest_ratio": 1.0,
+     "highest_ratio": 1.0,
+     "share_outside_the_clip": 0.0,
+     "share_above_the_upper_limit": 0.0,
+     "approximate_kl": 0.0
+    },
+    "logged_kl_to_the_reference": 0.00747455470263958,
+    "loss": {
+     "grpo": 0.0024131834506988525,
+     "cispo": 0.056905657052993774
+    },
+    "gradient_length": {
+     "grpo": 9.306478500366211,
+     "cispo": 9.306478500366211
+    },
+    "cosine_between_the_gradients_of_the_two_losses": 0.9999994039535522,
+    "second_look_as_the_trainer_computes_it": {
+     "largest_log_ratio": 0.5760467052459717,
+     "mean_size_of_the_log_ratio": 0.020354093983769417,
+     "lowest_ratio": 0.5621162056922913,
+     "highest_ratio": 1.3372583389282227,
+     "share_outside_the_clip": 0.008547008968889713,
+     "share_above_the_upper_limit": 0.0,
+     "approximate_kl": 0.001091213896870613
+    },
+    "second_look_in_32_bit": {
+     "largest_log_ratio": 0.09692263603210449,
+     "mean_size_of_the_log_ratio": 0.0024046229664236307,
+     "lowest_ratio": 0.907626211643219,
+     "highest_ratio": 1.0743275880813599,
+     "share_outside_the_clip": 0.0,
+     "share_above_the_upper_limit": 0.0,
+     "approximate_kl": 2.134983333235141e-05
+    },
+    "share_of_weights_changed_so_far": 0.998497203788598,
+    "share_changed_as_the_16_bit_forward_pass_sees_them": 0.07767427222649476,
+    "two_losses_at_a_second_pass": {
+     "as_the_trainer_computes_it": {
+      "cosine_between_the_gradients": 0.7692965269088745,
+      "gradient_length": {
+       "grpo": 10.309565544128418,
+       "cispo": 8.842251777648926
+      },
+      "share_of_tokens_whose_gradient_the_clip_removes": 0.0075414786115288734,
+      "share_of_tokens_above_the_upper_limit": 0.0
+     },
+     "in_32_bit": {
+      "cosine_between_the_gradients": 0.9999998807907104,
+      "gradient_length": {
+       "grpo": 8.179911613464355,
+       "cispo": 8.179910659790039
+      },
+      "share_of_tokens_whose_gradient_the_clip_removes": 0.0,
+      "share_of_tokens_above_the_upper_limit": 0.0
+     }
+    }
+   }
+  ],
+  "ppo": [
+   {
+    "step": 1,
+    "reward": -1.2663542032241821,
+    "rewards": [
+     -0.41015625,
+     -2.1225521564483643
+    ],
+    "tokens": [
+     78,
+     237
+    ],
+    "value_of_a_token": {
+     "mean": -0.2300560176372528,
+     "standard_deviation": 0.9881057143211365
+    },
+    "share_of_tokens_where_the_critic_s_part_is_the_larger": 0.8888888955116272,
+    "advantage_before_it_is_normalised": [
+     {
+      "tokens_from_the_end": "the last token",
+      "tokens": 2,
+      "mean_size_of_the_reward_s_part": 1.2663542032241821,
+      "mean_size_of_the_critic_s_part": 1.5400238037109375,
+      "mean_size": 1.6304619312286377
+     },
+     {
+      "tokens_from_the_end": "1 to 9 tokens before it",
+      "tokens": 18,
+      "mean_size_of_the_reward_s_part": 0.9884964823722839,
+      "mean_size_of_the_critic_s_part": 1.1088706254959106,
+      "mean_size": 1.614532470703125
+     },
+     {
+      "tokens_from_the_end": "10 to 49",
+      "tokens": 80,
+      "mean_size_of_the_reward_s_part": 0.3303866386413574,
+      "mean_size_of_the_critic_s_part": 0.7504538893699646,
+      "mean_size": 0.7598148584365845
+     },
+     {
+      "tokens_from_the_end": "50 to 99",
+      "tokens": 78,
+      "mean_size_of_the_reward_s_part": 0.04482223838567734,
+      "mean_size_of_the_critic_s_part": 0.7286965847015381,
+      "mean_size": 0.730103075504303
+     },
+     {
+      "tokens_from_the_end": "100 or more",
+      "tokens": 137,
+      "mean_size_of_the_reward_s_part": 0.0018329141894355416,
+      "mean_size_of_the_critic_s_part": 0.7240843176841736,
+      "mean_size": 0.7237991094589233
+     }
+    ],
+    "passes": [
+     {
+      "pass": 1,
+      "stopped_early": false,
+      "approximate_kl": 0.0,
+      "approximate_kl_in_32_bit": 0.0,
+      "share_outside_the_clip": 0.0,
+      "share_outside_the_clip_in_32_bit": 0.0,
+      "largest_log_ratio": 0.0,
+      "kl_penalty_to_the_reference": 0.0003974914434365928,
+      "policy_loss": 7.943773198348936e-06,
+      "value_loss": 0.5359123945236206,
+      "gradient_length": {
+       "actor": 18.82355308532715,
+       "critic": 13.923677444458008
+      },
+      "mean_move_of_a_weight_in_learning_rates": 0.9677930182169043,
+      "share_of_weights_changed_as_the_16_bit_forward_pass_sees_them": 0.07041434285339486
+     },
+     {
+      "pass": 2,
+      "stopped_early": true,
+      "approximate_kl": 0.4163372814655304,
+      "approximate_kl_in_32_bit": 0.0009488730574958026,
+      "share_outside_the_clip": 0.3968254029750824,
+      "share_outside_the_clip_in_32_bit": 0.009523809887468815,
+      "largest_log_ratio": 8.018085479736328,
+      "kl_penalty_to_the_reference": 11.524269104003906,
+      "policy_loss": 0.15387481451034546,
+      "value_loss": 0.4830133318901062,
+      "gradient_length": {
+       "actor": 0.0,
+       "critic": 0.0
+      },
+      "mean_move_of_a_weight_in_learning_rates": 0.6465908000148887,
+      "share_of_weights_changed_as_the_16_bit_forward_pass_sees_them": 0.006951584448863841
+     }
+    ],
+    "as_the_trainer_logs_it": {
+     "approx_kl": 0.2081686407327652,
+     "clip_fraction": 0.1984127014875412,
+     "kl_ref": 5.762333297723671,
+     "critic_loss": 0.5094628632068634
+    }
+   },
+   {
+    "step": 2,
+    "reward": -0.813720703125,
+    "rewards": [
+     -0.66357421875,
+     -0.9638671875
+    ],
+    "tokens": [
+     238,
+     172
+    ],
+    "value_of_a_token": {
+     "mean": -0.091831736266613,
+     "standard_deviation": 0.8543162941932678
+    },
+    "share_of_tokens_where_the_critic_s_part_is_the_larger": 0.9317073225975037,
+    "advantage_before_it_is_normalised": [
+     {
+      "tokens_from_the_end": "the last token",
+      "tokens": 2,
+      "mean_size_of_the_reward_s_part": 0.813720703125,
+      "mean_size_of_the_critic_s_part": 0.5732401013374329,
+      "mean_size": 0.24048061668872833
+     },
+     {
+      "tokens_from_the_end": "1 to 9 tokens before it",
+      "tokens": 18,
+      "mean_size_of_the_reward_s_part": 0.6351778507232666,
+      "mean_size_of_the_critic_s_part": 0.7653411030769348,
+      "mean_size": 0.7453401684761047
+     },
+     {
+      "tokens_from_the_end": "10 to 49",
+      "tokens": 80,
+      "mean_size_of_the_reward_s_part": 0.21229639649391174,
+      "mean_size_of_the_critic_s_part": 0.8282831311225891,
+      "mean_size": 0.8215924501419067
+     },
+     {
+      "tokens_from_the_end": "50 to 99",
+      "tokens": 100,
+      "mean_size_of_the_reward_s_part": 0.023117603734135628,
+      "mean_size_of_the_critic_s_part": 0.609089732170105,
+      "mean_size": 0.6126266121864319
+     },
+     {
+      "tokens_from_the_end": "100 or more",
+      "tokens": 210,
+      "mean_size_of_the_reward_s_part": 0.0009038025164045393,
+      "mean_size_of_the_critic_s_part": 0.5658554434776306,
+      "mean_size": 0.565944254398346
+     }
+    ],
+    "passes": [
+     {
+      "pass": 1,
+      "stopped_early": false,
+      "approximate_kl": 0.0,
+      "approximate_kl_in_32_bit": 0.0,
+      "share_outside_the_clip": 0.0,
+      "share_outside_the_clip_in_32_bit": 0.0,
+      "largest_log_ratio": 0.0,
+      "kl_penalty_to_the_reference": 0.0025611803866922855,
+      "policy_loss": 5.123291339259595e-05,
+      "value_loss": 0.33585792779922485,
+      "gradient_length": {
+       "actor": 16.708131790161133,
+       "critic": 9.641216278076172
+      },
+      "mean_move_of_a_weight_in_learning_rates": 0.5095101840204528,
+      "share_of_weights_changed_as_the_16_bit_forward_pass_sees_them": 0.004507058684515155
+     },
+     {
+      "pass": 2,
+      "stopped_early": false,
+      "approximate_kl": 0.0004541991220321506,
+      "approximate_kl_in_32_bit": 0.0002690635446924716,
+      "share_outside_the_clip": 0.0,
+      "share_outside_the_clip_in_32_bit": 0.002439024392515421,
+      "largest_log_ratio": 0.11524403095245361,
+      "kl_penalty_to_the_reference": 0.002736292313784361,
+      "policy_loss": -0.0005756389000453055,
+      "value_loss": 0.31343212723731995,
+      "gradient_length": {
+       "actor": 16.612667083740234,
+       "critic": 8.551767349243164
+      },
+      "mean_move_of_a_weight_in_learning_rates": 0.5791797474594742,
+      "share_of_weights_changed_as_the_16_bit_forward_pass_sees_them": 0.0067879849904068385
+     }
+    ],
+    "as_the_trainer_logs_it": {
+     "approx_kl": 0.0002270995610160753,
+     "clip_fraction": 0.0,
+     "kl_ref": 0.002648736350238323,
+     "critic_loss": 0.3246450275182724
+    }
+   },
+   {
+    "step": 3,
+    "reward": -1.3720703125,
+    "rewards": [
+     -1.357421875,
+     -1.38671875
+    ],
+    "tokens": [
+     60,
+     47
+    ],
+    "value_of_a_token": {
+     "mean": -0.6992878317832947,
+     "standard_deviation": 0.6628724336624146
+    },
+    "share_of_tokens_where_the_critic_s_part_is_the_larger": 0.5420560836791992,
+    "advantage_before_it_is_normalised": [
+     {
+      "tokens_from_the_end": "the last token",
+      "tokens": 2,
+      "mean_size_of_the_reward_s_part": 1.3720703125,
+      "mean_size_of_the_critic_s_part": 0.6189590096473694,
+      "mean_size": 0.7531113028526306
+     },
+     {
+      "tokens_from_the_end": "1 to 9 tokens before it",
+      "tokens": 18,
+      "mean_size_of_the_reward_s_part": 1.0710169076919556,
+      "mean_size_of_the_critic_s_part": 0.47794756293296814,
+      "mean_size": 0.7918859720230103
+     },
+     {
+      "tokens_from_the_end": "10 to 49",
+      "tokens": 77,
+      "mean_size_of_the_reward_s_part": 0.3673039674758911,
+      "mean_size_of_the_critic_s_part": 0.5428434014320374,
+      "mean_size": 0.564757227897644
+     },
+     {
+      "tokens_from_the_end": "50 to 99",
+      "tokens": 10,
+      "mean_size_of_the_reward_s_part": 0.08382122218608856,
+      "mean_size_of_the_critic_s_part": 0.6849052309989929,
+      "mean_size": 0.6216978430747986
+     }
+    ],
+    "passes": [
+     {
+      "pass": 1,
+      "stopped_early": false,
+      "approximate_kl": 0.0,
+      "approximate_kl_in_32_bit": 0.0,
+      "share_outside_the_clip": 0.0,
+      "share_outside_the_clip_in_32_bit": 0.0,
+      "largest_log_ratio": 0.0,
+      "kl_penalty_to_the_reference": 0.0044731213711202145,
+      "policy_loss": 8.945351146394387e-05,
+      "value_loss": 0.26581060886383057,
+      "gradient_length": {
+       "actor": 32.98329544067383,
+       "critic": 14.674912452697754
+      },
+      "mean_move_of_a_weight_in_learning_rates": 0.47218378110962517,
+      "share_of_weights_changed_as_the_16_bit_forward_pass_sees_them": 0.015956798978198086
+     },
+     {
+      "pass": 2,
+      "stopped_early": false,
+      "approximate_kl": 0.014800367876887321,
+      "approximate_kl_in_32_bit": 0.00027122910250909626,
+      "share_outside_the_clip": 0.20560747385025024,
+      "share_outside_the_clip_in_32_bit": 0.0,
+      "largest_log_ratio": 0.46253645420074463,
+      "kl_penalty_to_the_reference": 0.011005675420165062,
+      "policy_loss": -0.07731730490922928,
+      "value_loss": 0.2410310059785843,
+      "gradient_length": {
+       "actor": 18.48337745666504,
+       "critic": 12.595453262329102
+      },
+      "mean_move_of_a_weight_in_learning_rates": 0.44106328700437875,
+      "share_of_weights_changed_as_the_16_bit_forward_pass_sees_them": 0.012114589967435321
+     }
+    ],
+    "as_the_trainer_logs_it": {
+     "approx_kl": 0.007400183938443661,
+     "clip_fraction": 0.10280373692512512,
+     "kl_ref": 0.007739398395642638,
+     "critic_loss": 0.25342080742120743
+    }
+   },
+   {
+    "step": 4,
+    "reward": -1.7168457508087158,
+    "rewards": [
+     -0.52978515625,
+     -2.9039063453674316
+    ],
+    "tokens": [
+     99,
+     204
+    ],
+    "value_of_a_token": {
+     "mean": -0.12155783921480179,
+     "standard_deviation": 0.9146742224693298
+    },
+    "share_of_tokens_where_the_critic_s_part_is_the_larger": 0.8712871670722961,
+    "advantage_before_it_is_normalised": [
+     {
+      "tokens_from_the_end": "the last token",
+      "tokens": 2,
+      "mean_size_of_the_reward_s_part": 1.7168457508087158,
+      "mean_size_of_the_critic_s_part": 0.8060327172279358,
+      "mean_size": 1.9930932521820068
+     },
+     {
+      "tokens_from_the_end": "1 to 9 tokens before it",
+      "tokens": 18,
+      "mean_size_of_the_reward_s_part": 1.3401433229446411,
+      "mean_size_of_the_critic_s_part": 0.7968267798423767,
+      "mean_size": 1.2290586233139038
+     },
+     {
+      "tokens_from_the_end": "10 to 49",
+      "tokens": 80,
+      "mean_size_of_the_reward_s_part": 0.44791802763938904,
+      "mean_size_of_the_critic_s_part": 0.6690853238105774,
+      "mean_size": 0.8055801391601562
+     },
+     {
+      "tokens_from_the_end": "50 to 99",
+      "tokens": 99,
+      "mean_size_of_the_reward_s_part": 0.04923449456691742,
+      "mean_size_of_the_critic_s_part": 0.5542296767234802,
+      "mean_size": 0.5622502565383911
+     },
+     {
+      "tokens_from_the_end": "100 or more",
+      "tokens": 104,
+      "mean_size_of_the_reward_s_part": 0.0032903323881328106,
+      "mean_size_of_the_critic_s_part": 0.7169478535652161,
+      "mean_size": 0.7176657915115356
+     }
+    ],
+    "passes": [
+     {
+      "pass": 1,
+      "stopped_early": false,
+      "approximate_kl": 0.0,
+      "approximate_kl_in_32_bit": 0.0,
+      "share_outside_the_clip": 0.0,
+      "share_outside_the_clip_in_32_bit": 0.0,
+      "largest_log_ratio": 0.0,
+      "kl_penalty_to_the_reference": 0.005314827896654606,
+      "policy_loss": 0.000106293402495794,
+      "value_loss": 0.4763926863670349,
+      "gradient_length": {
+       "actor": 20.937637329101562,
+       "critic": 14.492324829101562
+      },
+      "mean_move_of_a_weight_in_learning_rates": 0.3954016377618407,
+      "share_of_weights_changed_as_the_16_bit_forward_pass_sees_them": 0.008694585220923106
+     },
+     {
+      "pass": 2,
+      "stopped_early": false,
+      "approximate_kl": 0.003023854922503233,
+      "approximate_kl_in_32_bit": 9.738335938891396e-05,
+      "share_outside_the_clip": 0.029702970758080482,
+      "share_outside_the_clip_in_32_bit": 0.0,
+      "largest_log_ratio": 0.46473824977874756,
+      "kl_penalty_to_the_reference": 0.007262703496962786,
+      "policy_loss": -0.030040385201573372,
+      "value_loss": 0.457118421792984,
+      "gradient_length": {
+       "actor": 15.199651718139648,
+       "critic": 13.592576026916504
+      },
+      "mean_move_of_a_weight_in_learning_rates": 0.396065030862866,
+      "share_of_weights_changed_as_the_16_bit_forward_pass_sees_them": 0.008471310137508662
+     }
+    ],
+    "as_the_trainer_logs_it": {
+     "approx_kl": 0.0015119274612516165,
+     "clip_fraction": 0.014851485379040241,
+     "kl_ref": 0.006288765696808696,
+     "critic_loss": 0.46675555408000946
+    }
+   },
+   {
+    "step": 5,
+    "reward": -1.5800719261169434,
+    "rewards": [
+     -0.5966796875,
+     -2.5634641647338867
+    ],
+    "tokens": [
+     95,
+     402
+    ],
+    "value_of_a_token": {
+     "mean": -0.5618396401405334,
+     "standard_deviation": 0.8122881650924683
+    },
+    "share_of_tokens_where_the_critic_s_part_is_the_larger": 0.8973842859268188,
+    "advantage_before_it_is_normalised": [
+     {
+      "tokens_from_the_end": "the last token",
+      "tokens": 2,
+      "mean_size_of_the_reward_s_part": 1.5800719261169434,
+      "mean_size_of_the_critic_s_part": 1.4358325004577637,
+      "mean_size": 1.125168800354004
+     },
+     {
+      "tokens_from_the_end": "1 to 9 tokens before it",
+      "tokens": 18,
+      "mean_size_of_the_reward_s_part": 1.23337984085083,
+      "mean_size_of_the_critic_s_part": 0.7427152991294861,
+      "mean_size": 1.0396673679351807
+     },
+     {
+      "tokens_from_the_end": "10 to 49",
+      "tokens": 80,
+      "mean_size_of_the_reward_s_part": 0.4122343063354492,
+      "mean_size_of_the_critic_s_part": 0.6422666907310486,
+      "mean_size": 0.677750289440155
+     },
+     {
+      "tokens_from_the_end": "50 to 99",
+      "tokens": 95,
+      "mean_size_of_the_reward_s_part": 0.04703463241457939,
+      "mean_size_of_the_critic_s_part": 0.608646810054779,
+      "mean_size": 0.6112191677093506
+     },
+     {
+      "tokens_from_the_end": "100 or more",
+      "tokens": 302,
+      "mean_size_of_the_reward_s_part": 0.0010051019489765167,
+      "mean_size_of_the_critic_s_part": 0.6397377252578735,
+      "mean_size": 0.6395643353462219
+     }
+    ],
+    "passes": [
+     {
+      "pass": 1,
+      "stopped_early": false,
+      "approximate_kl": 0.0,
+      "approximate_kl_in_32_bit": 0.0,
+      "share_outside_the_clip": 0.0,
+      "share_outside_the_clip_in_32_bit": 0.0,
+      "largest_log_ratio": 0.0,
+      "kl_penalty_to_the_reference": 0.004381322301924229,
+      "policy_loss": 8.76226113177836e-05,
+      "value_loss": 0.3662414848804474,
+      "gradient_length": {
+       "actor": 11.874348640441895,
+       "critic": 11.089383125305176
+      },
+      "mean_move_of_a_weight_in_learning_rates": 0.35995806825172577,
+      "share_of_weights_changed_as_the_16_bit_forward_pass_sees_them": 0.007501886338055813
+     },
+     {
+      "pass": 2,
+      "stopped_early": false,
+      "approximate_kl": 0.001190071925520897,
+      "approximate_kl_in_32_bit": 3.7153487937757745e-05,
+      "share_outside_the_clip": 0.01006036251783371,
+      "share_outside_the_clip_in_32_bit": 0.0,
+      "largest_log_ratio": 0.27887988090515137,
+      "kl_penalty_to_the_reference": 0.005102812312543392,
+      "policy_loss": -0.012898900546133518,
+      "value_loss": 0.35365644097328186,
+      "gradient_length": {
+       "actor": 11.334587097167969,
+       "critic": 10.686513900756836
+      },
+      "mean_move_of_a_weight_in_learning_rates": 0.3723612446243659,
+      "share_of_weights_changed_as_the_16_bit_forward_pass_sees_them": 0.007423153316350032
+     }
+    ],
+    "as_the_trainer_logs_it": {
+     "approx_kl": 0.0005950359627604485,
+     "clip_fraction": 0.005030181258916855,
+     "kl_ref": 0.00474206730723381,
+     "critic_loss": 0.3599489629268646
+    }
+   },
+   {
+    "step": 6,
+    "reward": -1.57763671875,
+    "rewards": [
+     -0.5771484375,
+     -2.578125
+    ],
+    "tokens": [
+     309,
+     512
+    ],
+    "value_of_a_token": {
+     "mean": -0.33891865611076355,
+     "standard_deviation": 0.8961174488067627
+    },
+    "share_of_tokens_where_the_critic_s_part_is_the_larger": 0.9451888203620911,
+    "advantage_before_it_is_normalised": [
+     {
+      "tokens_from_the_end": "the last token",
+      "tokens": 2,
+      "mean_size_of_the_reward_s_part": 1.57763671875,
+      "mean_size_of_the_critic_s_part": 0.7472424507141113,
+      "mean_size": 1.7477307319641113
+     },
+     {
+      "tokens_from_the_end": "1 to 9 tokens before it",
+      "tokens": 18,
+      "mean_size_of_the_reward_s_part": 1.2314788103103638,
+      "mean_size_of_the_critic_s_part": 0.5193971991539001,
+      "mean_size": 1.0185877084732056
+     },
+     {
+      "tokens_from_the_end": "10 to 49",
+      "tokens": 80,
+      "mean_size_of_the_reward_s_part": 0.41159898042678833,
+      "mean_size_of_the_critic_s_part": 0.7146007418632507,
+      "mean_size": 0.7353081107139587
+     },
+     {
+      "tokens_from_the_end": "50 to 99",
+      "tokens": 100,
+      "mean_size_of_the_reward_s_part": 0.04482026770710945,
+      "mean_size_of_the_critic_s_part": 0.8005146384239197,
+      "mean_size": 0.8031573295593262
+     },
+     {
+      "tokens_from_the_end": "100 or more",
+      "tokens": 621,
+      "mean_size_of_the_reward_s_part": 0.0006016356055624783,
+      "mean_size_of_the_critic_s_part": 0.6559489369392395,
+      "mean_size": 0.6559435129165649
+     }
+    ],
+    "passes": [
+     {
+      "pass": 1,
+      "stopped_early": false,
+      "approximate_kl": 0.0,
+      "approximate_kl_in_32_bit": 0.0,
+      "share_outside_the_clip": 0.0,
+      "share_outside_the_clip_in_32_bit": 0.0,
+      "largest_log_ratio": 0.0,
+      "kl_penalty_to_the_reference": 0.007412905804812908,
+      "policy_loss": 0.00014825811376795173,
+      "value_loss": 0.36746636033058167,
+      "gradient_length": {
+       "actor": 9.694307327270508,
+       "critic": 11.251046180725098
+      },
+      "mean_move_of_a_weight_in_learning_rates": 0.3404437044618402,
+      "share_of_weights_changed_as_the_16_bit_forward_pass_sees_them": 0.006635635341688797
+     },
+     {
+      "pass": 2,
+      "stopped_early": false,
+      "approximate_kl": 0.0006344026769511402,
+      "approximate_kl_in_32_bit": 2.6177987820119597e-05,
+      "share_outside_the_clip": 0.0012180268531665206,
+      "share_outside_the_clip_in_32_bit": 0.0,
+      "largest_log_ratio": 0.22153019905090332,
+      "kl_penalty_to_the_reference": 0.007973853498697281,
+      "policy_loss": -0.007374020293354988,
+      "value_loss": 0.3538803458213806,
+      "gradient_length": {
+       "actor": 9.642043113708496,
+       "critic": 10.475885391235352
+      },
+      "mean_move_of_a_weight_in_learning_rates": 0.3515742855177905,
+      "share_of_weights_changed_as_the_16_bit_forward_pass_sees_them": 0.006760181218631963
+     }
+    ],
+    "as_the_trainer_logs_it": {
+     "approx_kl": 0.0003172013384755701,
+     "clip_fraction": 0.0006090134265832603,
+     "kl_ref": 0.0076933796517550945,
+     "critic_loss": 0.36067335307598114
+    }
+   }
+  ],
+  "released": {
+   "the released GRPO weights": {
+    "steps_of_a_default_run": 9751,
+    "summed_learning_rates_of_a_default_run": 0.0016090500000000047,
+    "largest_step_in_learning_rates": 3.1622776601683773,
+    "largest_move_of_a_stored_value": 0.0046939849853515625,
+    "share_of_stored_values_that_moved_further_than_a_default_run_can": 0.0
+   },
+   "the released PPO weights": {
+    "steps_of_a_default_run": 9751,
+    "summed_learning_rates_of_a_default_run": 0.003217965000000004,
+    "largest_step_in_learning_rates": 3.1622776601683773,
+    "largest_move_of_a_stored_value": 0.0046939849853515625,
+    "share_of_stored_values_that_moved_further_than_a_default_run_can": 0.0
+   }
+  }
+ },
  "models": [
   {
    "name": "the released GRPO weights",
