@@ -4,6 +4,11 @@ import { Check, Code, Experiment, NeedsResult, Predict, Tex, resultChecks, useRe
 import { pickReferences } from '../references';
 import { Deeper, makeReferences } from '../theory';
 import { SamplerBench, nextTokenDistribution, type Bench, type DefaultSet } from './DecodingDemos';
+import {
+  AfterAForcedToken, CandidatesLeft, CutsAsRunningTotals, DistributionsAlongReplies, GenerationLoop, PenaltyOnScores, RepliesByEachRule, RepliesByPenalty,
+  RepliesByTemperature, RepliesByWriter, StoppingByPenalty, StoppingBySetting, TemperatureOnThreePlaces, type AtASetting, type Writer,
+} from './DecodingFigures';
+import { ModelMap } from './OverviewFigures';
 import './decoding.css';
 
 type PerPrompt = (number | null)[];
@@ -103,27 +108,10 @@ function WithEnglish({ text }: { text: string }) {
 }
 const short = (name: string) => name.replace(/^Defaults of /, '').replace(/:.*$/, '');
 const find = (d: DecodingResult, start: string) => d.strategies.find(s => s.name.startsWith(start))!;
-
-function StrategyRows({ rows, label }: { rows: Strategy[]; label: (s: Strategy) => string }) {
-  return (
-    <>
-      {rows.map(s => (
-        <tr key={s.name}>
-          <td>{label(s)}</td>
-          <td>{f2(s.loss)}</td>
-          <td>{perplexity(s.loss)}</td>
-          <td>{pct(s.repeated_share, 1)}</td>
-          <td>{s.overlap_between_samples === null ? 'one reply only' : pct(s.overlap_between_samples, 1)}</td>
-        </tr>
-      ))}
-    </>
-  );
-}
-const STRATEGY_HEAD = (first: string, sequence: number) => (
-  <thead>
-    <tr><th>{first}</th><th>Loss per token</th><th>Perplexity</th><th>Repeated {sequence}-token sequences</th><th>In both of two replies</th></tr>
-  </thead>
-);
+/** Who wrote the replies of a row, and the row's name in a chart: a set of defaults is named by its function or script. */
+const writer = (name: string): Writer => (name.startsWith('Greedy') ? 'greedy' : 'sampled');
+const inAChart = (name: string) => (name.startsWith('Defaults of ') ? <code>{short(name).replace('scripts/', '').replace('model.', '')}</code> : short(name));
+const atASetting = (s: Strategy): AtASetting => ({ value: s.value ?? 0, loss: s.loss, repeated: s.repeated_share, inBoth: s.overlap_between_samples });
 
 export default function Decoding() {
   const data = useResult<DecodingResult>('decoding.json');
@@ -131,6 +119,8 @@ export default function Decoding() {
   const greedy = data && find(data, 'Greedy');
   const plain = data && find(data, 'Plain sampling');
   const firstShape = data?.distribution.reference_replies.sets[0];
+  /** The place of the sampler bench that answers the question whose prompt tokens the result file lists. */
+  const askedOfTheBench = data?.bench.positions.find(p => p.question === data.display[0].question);
   return (
     <>
       <header className="head">
@@ -148,6 +138,7 @@ export default function Decoding() {
         write different text under different numbers. This lesson reads those lines and measures what each
         number does to the released chat model’s replies.
       </p>
+      <ModelMap lesson={6} />
 
       <h2 id="loop">The loop</h2>
       <p>
@@ -156,6 +147,7 @@ export default function Decoding() {
         one token, that token is appended, and the model runs again. Each new token is conditioned on tokens
         the model chose itself, which training never showed it<Cite id="bengio2015" />.
       </p>
+      {data && own ? <GenerationLoop defaults={own} scores={data.bench.vocabulary.length} endMarker={data.bench.vocabulary[data.bench.end_marker]} /> : <NeedsResult command={RUN} />}
       <Code
         source={modelSource}
         file="model/model_minimind.py"
@@ -209,7 +201,7 @@ export default function Decoding() {
           <p>
             {times(greedy.repeated_share / data.reference.repeated_share)} as
             much: {pct(greedy.repeated_share, 1)} of the {data.sizes.sequence}-token sequences in a greedy reply are repeats,
-            against {pct(data.reference.repeated_share, 1)} in the reference replies. The table below has the
+            against {pct(data.reference.repeated_share, 1)} in the reference replies. The chart below has the
             rest.
           </p>
         </Predict>
@@ -217,7 +209,8 @@ export default function Decoding() {
       <Experiment<DecodingResult>
         command={RUN}
         result="decoding.json"
-        what={<>Replies to {data?.sizes.prompts ?? 'a few dozen'} questions from the fine-tuning file, each cut to its first {data?.sizes.window ?? 128} tokens. Every reply comes from the repository’s own <code>generate()</code>. A random setting writes {data?.sizes.samples_per_prompt ?? 'several'} replies per question. “Loss per token” is the model’s own cross-entropy on the reply, in nats, and perplexity is its exponential. “Repeated” is the share of a reply’s {data?.sizes.sequence ?? 4}-token sequences that occurred earlier in that reply. The last column takes two replies to one question and all the distinct sequences of that length found in either, and gives the share found in both. {data ? <>{data.sizes.prompts_in_chinese} of the {data.sizes.prompts} questions are in Chinese.</> : null}</>}
+        what={<>Replies to {data?.sizes.prompts ?? 'a few dozen'} questions from the fine-tuning file, each cut to its first {data?.sizes.window ?? 128} tokens. Every reply comes from the repository’s own <code>generate()</code>. A random setting writes {data?.sizes.samples_per_prompt ?? 'several'} replies per question. “Loss per token” is the model’s own cross-entropy on the reply, in nats, and perplexity is its exponential. “Repeated” is the share of a reply’s {data?.sizes.sequence ?? 4}-token sequences that occurred earlier in that reply. The last measure takes two replies to one question and all the distinct sequences of that length found in either, and gives the share found in both. {data ? <>{data.sizes.prompts_in_chinese} of the {data.sizes.prompts} questions are in Chinese.</> : null}</>}
+        hold
       >
         {d => {
           const main = d.strategies.filter(s => s.group === 'main' && !s.name.startsWith('Plain sampling'));
@@ -228,30 +221,23 @@ export default function Decoding() {
           const lossGap = paired(g.loss_by_prompt, d.reference.loss_by_prompt);
           return (
             <>
-              <div className="table-wrap">
-                <table className="data data--long">
-                  {STRATEGY_HEAD('Reply written by', d.sizes.sequence)}
-                  <tbody>
-                    <tr>
-                      <td>The fine-tuning file (reference)</td>
-                      <td>{f2(d.reference.loss)}</td>
-                      <td>{perplexity(d.reference.loss)}</td>
-                      <td>{pct(d.reference.repeated_share, 1)}</td>
-                      <td>one reply only</td>
-                    </tr>
-                    <StrategyRows rows={main} label={s => s.name} />
-                  </tbody>
-                </table>
-              </div>
+              <RepliesByWriter
+                questions={d.sizes.prompts}
+                sequence={d.sizes.sequence}
+                rows={[
+                  { name: 'Reference replies', writer: 'reference', loss: d.reference.loss, repeated: d.reference.repeated_share, inBoth: null },
+                  ...main.map(s => ({ name: inAChart(s.name), writer: writer(s.name), loss: s.loss, repeated: s.repeated_share, inBoth: s.overlap_between_samples })),
+                ]}
+              />
               <p>
-                Greedy replies have {g.loss <= Math.min(d.reference.loss, ...main.map(s => s.loss)) ? 'the lowest loss per token in the table' : 'a lower loss per token than the reference replies'}: a perplexity
+                Greedy replies have {g.loss <= Math.min(d.reference.loss, ...main.map(s => s.loss)) ? 'the lowest loss per token in the chart' : 'a lower loss per token than the reference replies'}: a perplexity
                 of {perplexity(g.loss)} against {perplexity(d.reference.loss)} for the reference replies
                 (a difference in loss of {gap(lossGap)} over
                 the {lossGap.prompts} questions, mean and standard error).
-                They {g.repeated_share >= mostRepeats ? 'are also the most repetitive text in the table' : 'also repeat more than the reference replies'} ({gapPct(repeatGap)} against
+                They {g.repeated_share >= mostRepeats ? 'are also the most repetitive text in the chart' : 'also repeat more than the reference replies'} ({gapPct(repeatGap)} against
                 the reference). The direction is the one
                 Holtzman and colleagues report. The sizes cannot be set side by side, because the two
-                columns count different things. The paper’s is the share of passages that end in a loop:
+                measures count different things. The paper’s is the share of passages that end in a loop:
                 “A phrase (minimum length 2) is considered a repetition when it repeats at least three
                 times at the end of the generation” (the caption of its Figure 9). The one here is the share
                 of {d.sizes.sequence}-token sequences inside a reply that occurred earlier in it. The
@@ -298,6 +284,7 @@ export default function Decoding() {
         chances for all {data ? n(data.bench.vocabulary.length) : '6,400'} tokens. The order of the tokens
         never changes. Only how much the first is preferred to the rest does.
       </p>
+      {data ? <TemperatureOnThreePlaces places={data.bench.positions} vocabulary={data.bench.vocabulary.length} /> : <NeedsResult command={RUN} />}
       <Code
         source={modelSource}
         file="model/model_minimind.py"
@@ -334,6 +321,7 @@ export default function Decoding() {
         command={RUN}
         result="decoding.json"
         what={<>The same questions and measures as above, with nothing cut (top-k and top-p off) and only the temperature changed.</>}
+        hold
       >
         {d => {
           const rows = d.strategies.filter(s => s.group === 'temperature');
@@ -341,12 +329,7 @@ export default function Decoding() {
           const sky = d.display[0];
           return (
             <>
-              <div className="table-wrap">
-                <table className="data data--heads">
-                  {STRATEGY_HEAD('Temperature', d.sizes.sequence)}
-                  <tbody><StrategyRows rows={rows} label={s => String(s.value)} /></tbody>
-                </table>
-              </div>
+              <RepliesByTemperature sequence={d.sizes.sequence} settings={rows.map(atASetting)} reference={{ loss: d.reference.loss, repeated: d.reference.repeated_share }} />
               <p>
                 The two ends fail in opposite ways. At {low.value} the replies repeat themselves more
                 ({pct(low.repeated_share, 1)}), and of the distinct {d.sizes.sequence}-token sequences in two replies to one
@@ -418,6 +401,7 @@ export default function Decoding() {
           { at: 'logits[mask.scatter(1, sorted_indices, F.pad(mask[..., :-1], (1, 0)))] = -float(\'inf\')', text: 'The mask is shifted one place to the right before it is used, so the token that takes the total past p is kept. Without the shift the kept group would sum to less than p, and a single token above p would leave nothing at all. scatter puts the mask back into vocabulary order.' },
         ]}
       />
+      {data && <CutsAsRunningTotals places={data.bench.positions} vocabulary={data.bench.vocabulary} defaults={data.defaults.sets[0]} />}
       {data && firstShape && own ? (
         <Predict
           id="decoding-one-candidate"
@@ -435,36 +419,15 @@ export default function Decoding() {
         command={RUN}
         result="decoding.json"
         what={<>The model’s distributions at the first {data?.distribution.window ?? 128} positions of each reference reply, and of one reply per question written with the defaults of <code>generate()</code>. Then the candidates that each of three sets of defaults from the repository leaves at the positions of the reference replies. The script’s copy of the filter was compared with what <code>generate()</code> really sampled from, at every step of a few short replies.</>}
+        hold
       >
         {d => {
           const ref = d.distribution.reference_replies, mine = d.distribution.own_replies;
           const s0 = ref.sets[0];
           return (
             <>
-              <div className="table-wrap">
-                <table className="data data--long">
-                  <thead><tr><th>Positions of</th><th>Uncertainty (bits)</th><th>Probability of the top token</th><th>Top token above 90%</th><th>Probability outside the top 50</th></tr></thead>
-                  <tbody>
-                    <tr><td>the reference replies</td><td>{f2(ref.entropy_bits)}</td><td>{pct(ref.top_probability)}</td><td>{pct(ref.top_probability_above_0_9)}</td><td>{pct(ref.mass_outside_top_50, 1)}</td></tr>
-                    <tr><td>the model’s own replies</td><td>{f2(mine.entropy_bits)}</td><td>{pct(mine.top_probability)}</td><td>{pct(mine.top_probability_above_0_9)}</td><td>{pct(mine.mass_outside_top_50, 1)}</td></tr>
-                  </tbody>
-                </table>
-              </div>
-              <div className="table-wrap">
-                <table className="data data--heads">
-                  <thead>
-                    <tr><th>Defaults of</th><th>T, top-k, top-p</th><th>Median candidates</th><th>9 in 10 positions have at most</th><th>Largest</th><th>One candidate</th><th>Reference token cut</th></tr>
-                  </thead>
-                  <tbody>
-                    {ref.sets.map(s => (
-                      <tr key={s.where}>
-                        <td><code>{s.where.replace('scripts/', '')}</code></td><td>{s.temperature}, {s.top_k}, {s.top_p}</td><td>{s.median_size}</td><td>{s.size_at_90_percent}</td><td>{s.largest_size}</td>
-                        <td>{pct(s.one_candidate)}</td><td>{pct(s.token_outside_candidates, 1)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DistributionsAlongReplies reference={ref} own={mine} />
+              <CandidatesLeft sets={ref.sets} />
               <p>
                 The script’s filter and the probabilities <code>generate()</code> sampled from differ by at
                 most {d.filter_check_max_error.toExponential(0)} over {n(d.filter_check_steps)} steps of replies, so the counts
@@ -486,7 +449,7 @@ export default function Decoding() {
                 is {s0.same_as_top_k_alone_only + s0.same_as_either === 0 ? 'never the rule that decides alone' : 'rarely the rule that decides alone'}.
               </p>
               <p>
-                The last column is the price. At {pct(s0.token_outside_candidates, 1)} of positions, the token
+                The last panel is the price. At {pct(s0.token_outside_candidates, 1)} of positions, the token
                 that the reference reply actually has next is not among the candidates, so this setting
                 could not have written that reply. A filter trades the tail’s nonsense against the tail’s
                 legitimate surprises, and it cannot tell the two apart.
@@ -498,7 +461,8 @@ export default function Decoding() {
       <Experiment<DecodingResult>
         command={RUN}
         result="decoding.json"
-        what={<>Each rule alone, at temperature 1: top-p with top-k off, then top-k with top-p off. The last row of each table is plain sampling.</>}
+        what={<>Each rule alone, at temperature 1: top-p with top-k off, then top-k with top-p off. The last point of each line is plain sampling.</>}
+        hold
       >
         {d => {
           const byP = d.strategies.filter(s => s.group === 'top_p');
@@ -518,7 +482,7 @@ export default function Decoding() {
           const farForced = paired(far.entropy_by_prompt, likely.entropy_by_prompt);
           const harder = (g: { mean: number; se: number }) => settled(g) && g.mean > 0;
           const pAround = around(byP), kAround = around(byK);
-          /** The tightest setting of a table against its loosest, and whether every row in between keeps the order. */
+          /** The tightest setting of a chart against its loosest, and whether every setting in between keeps the order. */
           const overlapOf = (s: Strategy) => s.overlap_between_samples ?? 0;
           const follows = (a: Strategy, b: Strategy) => a.loss <= b.loss && a.repeated_share >= b.repeated_share && overlapOf(a) >= overlapOf(b);
           const endsAgree = [byP, byK].every(rows => follows(rows[0], rows[rows.length - 1]));
@@ -527,25 +491,20 @@ export default function Decoding() {
           const nearTarget = cuts.filter(r => !settled(paired(r.loss_by_prompt, d.reference.loss_by_prompt)));
           return (
             <>
-              <div className="table-wrap">
-                <table className="data data--heads">
-                  {STRATEGY_HEAD('Top-p', d.sizes.sequence)}
-                  <tbody><StrategyRows rows={byP} label={s => (s.value === 1 ? '1.0 (off)' : String(s.value))} /></tbody>
-                </table>
-              </div>
-              <div className="table-wrap">
-                <table className="data data--heads">
-                  {STRATEGY_HEAD('Top-k', d.sizes.sequence)}
-                  <tbody><StrategyRows rows={byK} label={s => (s.value === 0 ? '0 (off)' : String(s.value))} /></tbody>
-                </table>
-              </div>
+              <RepliesByEachRule
+                sequence={d.sizes.sequence}
+                vocabulary={d.bench.vocabulary.length}
+                byTopP={byP.map(atASetting)}
+                byTopK={byK.map(atASetting)}
+                reference={{ loss: d.reference.loss, repeated: d.reference.repeated_share }}
+              />
               <p>
                 {endsAgree
-                  ? <>Both rules move the text along the same line as temperature did: from the loosest setting of each table to the tightest, the loss falls and repetition and the overlap between replies rise.{everyRowAgrees ? '' : ' Rows next to each other do not always keep that order, and with this many questions they need not.'}</>
-                  : <>The two tables do not show one clean order from the loosest setting to the tightest.</>}
+                  ? <>Both rules move the text along the same line as temperature did: from the loosest setting of each chart to the tightest, the loss falls and repetition and the overlap between replies rise.{everyRowAgrees ? '' : ' Settings next to each other do not always keep that order, and with this many questions they need not.'}</>
+                  : <>The two charts do not show one clean order from the loosest setting to the tightest.</>}
                 {' '}Part of any fall in the loss is arithmetic. A rule that only ever lets high-probability
                 tokens through produces text with a low loss whether or not the text is better, so a
-                lower loss in these tables is not by itself a sign of better writing.
+                lower loss in these charts is not by itself a sign of better writing.
               </p>
               <p>
                 Is the far tail what makes plain samples harder for the model than the reference
@@ -569,16 +528,14 @@ export default function Decoding() {
                 temperature 1, {d.forced_token.draws_per_prompt} draws per question). The measure is the
                 model’s uncertainty over the tokens that follow, in nats per token.
               </p>
-              <div className="table-wrap">
-                <table className="data data--long">
-                  <thead><tr><th>The forced token is</th><th>Uncertainty over what follows</th><th>Against the first row</th></tr></thead>
-                  <tbody>
-                    <tr><td>{likely.forced_token}</td><td>{f2(likely.entropy)}</td><td>—</td></tr>
-                    <tr><td>{middle.forced_token}</td><td>{f2(middle.entropy)}</td><td>{gap(middleForced)}</td></tr>
-                    <tr><td>{far.forced_token}</td><td>{f2(far.entropy)}</td><td>{gap(farForced)}</td></tr>
-                  </tbody>
-                </table>
-              </div>
+              <AfterAForcedToken
+                continued={d.forced_token.tokens_continued}
+                likely={{ name: likely.forced_token, entropy: likely.entropy }}
+                others={[
+                  { name: middle.forced_token, entropy: middle.entropy, change: middleForced.mean, error: middleForced.se },
+                  { name: far.forced_token, entropy: far.entropy, change: farForced.mean, error: farForced.se },
+                ]}
+              />
               <p>
                 {harder(farForced) && harder(middleForced) && <>One unlikely token does make the text that follows harder for this model, which is the paper’s mechanism at work. It is not confined to the far tail: a token ranked 51 to {d.sizes.tail} does it too, and those are tokens that top-k 50 removes and top-k {d.sizes.tail} lets through.</>}
                 {harder(farForced) && !harder(middleForced) && <>One token from the far tail does make the text that follows harder for this model, which is the paper’s mechanism at work. For a token ranked 51 to {d.sizes.tail} the difference is not established by this many questions.</>}
@@ -680,6 +637,15 @@ export default function Decoding() {
           {data?.penalty.end_marker_at_the_end_of_a_reply && <> The place that matters is the end. After the whole of each of the {data.penalty.end_marker_at_the_end_of_a_reply.replies} short reference replies, the end marker’s score averages {data.penalty.end_marker_at_the_end_of_a_reply.mean_score.toFixed(1)} and is positive in {pct(data.penalty.end_marker_at_the_end_of_a_reply.score_is_positive)} of them, its probability averages {pct(data.penalty.end_marker_at_the_end_of_a_reply.mean_probability)}, and it is the most probable token in {pct(data.penalty.end_marker_at_the_end_of_a_reply.is_the_top_token)}. A penalty divides that score while the scores of tokens not yet used stay where they are.</>}
         </li>
       </ul>
+      {data && askedOfTheBench && (
+        <PenaltyOnScores
+          place={askedOfTheBench}
+          promptTokens={data.penalty.tokens_of_one_prompt.map(piece => data.bench.vocabulary.indexOf(piece)).filter(id => id >= 0)}
+          vocabulary={data.bench.vocabulary}
+          endMarker={data.bench.end_marker}
+          penalties={[...new Set(data.penalty.rows.map(r => r.penalty))].filter(p => p !== 1)}
+        />
+      )}
       <Experiment<DecodingResult>
         command={RUN}
         result="decoding.json"
@@ -698,23 +664,15 @@ export default function Decoding() {
           /** Of the replies a penalty kept from ending, the share that end again once the end marker is spared. */
           const broughtBack = (r: PenaltyRow, off: PenaltyRow) => ((r.ended_with_end_marker_spared ?? r.ended) - r.ended) / (off.ended - r.ended);
           const lastSampled = sampled[sampled.length - 1];
+          const runs = [g, sampled].map(of => ({
+            name: of[0].mode === 'Greedy' ? 'Greedy' : `Sampled with the defaults of ${short(of[0].mode).replace('model.', '')}`,
+            writer: writer(of[0].mode),
+            points: of.map(r => ({ penalty: r.penalty, loss: r.loss, repeated: r.repeated_share, ended: r.ended, endedWithTheEndMarkerSpared: r.ended_with_end_marker_spared })),
+          }));
           return (
             <>
-              <div className="table-wrap">
-                <table className="data data--heads">
-                  <thead>
-                    <tr><th>Mode</th><th>Penalty</th><th>Loss per token</th><th>Repeated {d.sizes.sequence}-token sequences</th><th>Replies that end</th><th>with the end marker spared</th></tr>
-                  </thead>
-                  <tbody>
-                    {rows.map(r => (
-                      <tr key={`${r.mode}${r.penalty}`}>
-                        <td>{short(r.mode)}</td><td>{r.penalty === 1 ? '1.0 (off)' : r.penalty}</td><td>{f2(r.loss)}</td><td>{pct(r.repeated_share, 1)}</td>
-                        <td>{pct(r.ended)}</td><td>{r.ended_with_end_marker_spared === undefined ? '—' : pct(r.ended_with_end_marker_spared)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <RepliesByPenalty sequence={d.sizes.sequence} runs={runs} />
+              <StoppingByPenalty cap={d.stopping.cap} runs={runs} />
               <p>
                 The penalty does what it is for. In greedy mode the repeated share falls
                 from {pct(base.repeated_share, 1)} to {pct(at12.repeated_share, 1)} at a penalty
@@ -726,7 +684,7 @@ export default function Decoding() {
               </p>
               <p>
                 The sparing check agrees with <code>generate()</code> to
-                within {d.penalty.sparing_check_max_error.toExponential(0)}, so the last column isolates the
+                within {d.penalty.sparing_check_max_error.toExponential(0)}, so the dashed lines isolate the
                 end marker’s share of the effect. At the strongest penalty, in greedy
                 mode {stoppingLine(strongest)}. With the defaults
                 of <code>generate()</code>, {stoppingLine(lastSampled)}.
@@ -739,7 +697,7 @@ export default function Decoding() {
               </p>
               <p>
                 These {d.stopping.prompts} questions were picked because their reference reply is short, so
-                the columns say whether a reply stops, and nothing about how long a reply ought to be.
+                the second chart says whether a reply stops, and nothing about how long a reply ought to be.
               </p>
             </>
           );
@@ -757,7 +715,7 @@ export default function Decoding() {
       <Experiment<DecodingResult>
         command={RUN}
         result="decoding.json"
-        what={<>The {data?.stopping.prompts ?? ''} questions that were picked for a short reference reply, no penalty, and a cap of {data?.stopping.cap ?? 128} tokens. Because of how the questions were picked, the table says whether a reply ends, and nothing about how long it should be.</>}
+        what={<>The {data?.stopping.prompts ?? ''} questions that were picked for a short reference reply, no penalty, and a cap of {data?.stopping.cap ?? 128} tokens. Because of how the questions were picked, the chart says whether a reply ends, and nothing about how long it should be.</>}
       >
         {d => {
           const rows = d.stopping.rows;
@@ -771,23 +729,20 @@ export default function Decoding() {
           const everywhere = atTheEnd.among_the_candidates.every(c => c.share === 1);
           return (
             <>
-              <div className="table-wrap">
-                <table className="data data--long">
-                  <thead><tr><th>Way of choosing</th><th>Replies</th><th>End before the cap</th><th>Median length in tokens</th></tr></thead>
-                  <tbody>
-                    {rows.map(r => <tr key={r.name}><td>{r.name}</td><td>{r.replies}</td><td>{pct(r.ended)}</td><td>{r.median_length}</td></tr>)}
-                  </tbody>
-                </table>
-              </div>
+              <StoppingBySetting
+                cap={d.stopping.cap}
+                referenceMedian={d.stopping.reference_median_length}
+                rows={rows.map(r => ({ name: inAChart(r.name), writer: writer(r.name), replies: r.replies, ended: r.ended, medianLength: r.median_length }))}
+              />
               <p>
                 Under every setting, between {pct(Math.min(...rows.map(r => r.ended)))} and {pct(Math.max(...rows.map(r => r.ended)))} of
                 the replies stop by themselves, and the rest reach the cap and are cut wherever they are.
                 The reference replies to these questions have a median of {d.stopping.reference_median_length} tokens.
-                The table does not show that the setting matters much: greedy decoding against the {short(sampledRow.name)} defaults is {gapPct(modes)} over
+                The chart does not show that the setting matters much: greedy decoding against the {short(sampledRow.name)} defaults is {gapPct(modes)} over
                 the {modes.prompts} questions{settled(modes) ? '' : ', which is inside what chance allows'}.
               </p>
               <p>
-                The opening paragraph made two claims that this table does not show. For the temperature
+                The opening paragraph made two claims that this chart does not show. For the temperature
                 the evidence is in the earlier runs. On the questions with long reference replies, where
                 a reply that ends within {d.sizes.window} tokens has ended early, {pct(cold.ended, 1)} of
                 replies end at temperature {cold.value} and {pct(hot.ended, 1)} at {hot.value} ({gapPct(early)} over
@@ -834,7 +789,7 @@ export default function Decoding() {
         temperature and top-p from the request and falls back to its own defaults. The fourth is the
         script that scores tool calls. The fifth is the function that writes replies for the
         reinforcement-learning trainers of lessons 12 and 13, which pass it their own temperature. The
-        first table of this lesson has a row for each of the first three. The practical point is for
+        first chart of results in this lesson has a row for each of the first three. The practical point is for
         lesson 14 and for any comparison between models: a reply is a property of the weights and the
         decoding settings together, and a comparison that does not fix the settings compares both at
         once.
@@ -892,7 +847,7 @@ export default function Decoding() {
           They may have used different entry points with different defaults (the function, the chat script
           and the server do not agree). One may have sampled and the other decoded greedily, for example by
           sending temperature 0 to the server. And with sampling, two replies to one question differ by
-          chance (the last column of the tables showed how little two samples have in common), so one
+          chance (the share of sequences found in both of two replies showed how little two samples have in common), so one
           reply each is not a comparison.
         </p>
       </Check>
@@ -908,7 +863,7 @@ export default function Decoding() {
           {
             title: 'Why not the most probable text',
             items: [
-              { id: 'holtzman2020', why: 'The paper to read for this lesson. It shows that text people write is far less probable under a model than what maximisation finds, traces the failure of plain sampling to the tail, and proposes top-p. Its Table 1 is the model for the first table here.' },
+              { id: 'holtzman2020', why: 'The paper to read for this lesson. It shows that text people write is far less probable under a model than what maximisation finds, traces the failure of plain sampling to the tail, and proposes top-p. Its Table 1 is the model for the first chart of results here.' },
             ],
           },
           {
