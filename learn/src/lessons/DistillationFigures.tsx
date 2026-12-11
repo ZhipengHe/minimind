@@ -125,7 +125,7 @@ export function TeacherAndStudent({ title, teacher, student }: { title: string; 
     <Figure
       title={title}
       label={`A diagram of one training step. ${teacher.name} is the teacher, with ${millions(teacher.weights)} weights, and is kept fixed. ${student.name} is the student, with ${millions(student.weights)} weights, and is trained. Both read the same batch of conversations.`}
-      note="Each model is drawn as wide as its width and as tall as its number of blocks."
+      note="Each model is drawn as wide as its width and as tall as its number of blocks. The labels enter the loss too, as the drawing of the loss shows."
     >
       <Panel>
         <Diagram
@@ -290,7 +290,7 @@ export function ReleasedPair({ sets }: { sets: PairOnATextSet[] }) {
     <Figure
       title="The default teacher against the default student"
       label="A dot chart of the teacher's loss minus the student's on each set of text, with its standard error, and two bar charts: the share of positions where the two models have the same most probable token, and the distance between their distributions."
-      note="Each ± is one standard error, over the conversations. Its line through the dot is hidden where it is shorter than the dot."
+      note="Each ± is one standard error, over the conversations. Its line through the dot is hidden where it is shorter than the dot. A share or a distance is taken inside each conversation and then averaged over the conversations."
     >
       <Panel title="The teacher’s loss on the labels, minus the student’s">
         <Dots
@@ -328,7 +328,7 @@ export function SmallStudentsAtTheEnd({ teacherLoss, students }: { teacherLoss: 
     <Figure
       title="Each small student’s last saved weights"
       label="Three dot charts over the small students: the loss on the labels as a difference from the student trained on the labels alone, with its standard error; the distance from the teacher; and the share of positions with the same most probable token as the teacher."
-      note="In the first chart the dashed line is the student trained on the labels alone, and a dot left of it is a lower loss. Each ± is one standard error, over the conversations. Its line through the dot is hidden where it is shorter than the dot."
+      note="In the first chart the dashed line is the student trained on the labels alone, and a dot left of it is a lower loss. Each ± is one standard error, over the conversations. Its line through the dot is hidden where it is shorter than the dot. A share or a distance is taken inside each conversation and then averaged over the conversations."
     >
       <Panel title="Loss on the labels, against the student trained on the labels alone" total={`the teacher’s own loss ${f3(teacherLoss)}`}>
         <Dots
@@ -371,7 +371,7 @@ export function DefaultRunChanges({ sets }: { sets: ChangeOnATextSet[] }) {
     <Figure
       title="The dense model after the default run, against itself before"
       label="Two dot charts of the change the default run made on each set of text, in the loss on the labels and in the distance from the teacher, each with its standard error, and a bar chart of the share of positions with the same most probable token as the teacher after the run, beside the share before."
-      note="A dashed line is the dense model before the run. Each ± is one standard error, over the conversations. Its line through the dot is hidden where it is shorter than the dot."
+      note="A dashed line is the dense model before the run. Each ± is one standard error, over the conversations. Its line through the dot is hidden where it is shorter than the dot. A share or a distance is taken inside each conversation and then averaged over the conversations."
     >
       <Panel title="Change in loss on the labels">
         <Dots

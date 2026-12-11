@@ -578,6 +578,22 @@ export default function Distillation() {
           student={{ name: 'The small student', blocks: data.models.small.layers, width: data.models.small.hidden_size, weights: data.models.small.weights, file: 'starts from random weights' }}
         />
       ) : null}
+      {data && arm(data, 1) && arm(data, 0.5) && arm(data, 0) ? (
+        <Predict
+          id="distill-arms"
+          question="After one epoch, which small student has the lowest loss on the labels of the held-back conversations?"
+          answer={{
+            kind: 'choice',
+            options: ['The one trained on the labels alone', 'The one trained on labels and teacher, half each', 'The one trained on the teacher alone, which never saw a label'],
+            correct: (losses => losses.indexOf(Math.min(...losses)))([1, 0.5, 0].map(a => end(arm(data, a)!).student_loss)),
+          }}
+        >
+          <p>
+            The three losses are {[1, 0.5, 0].map(a => f3(end(arm(data, a)!).student_loss)).join(', ')}, in
+            the order of the options. The chart below follows them over the run, and the one after it compares them conversation by conversation.
+          </p>
+        </Predict>
+      ) : null}
       {data && data.small_runs.length ? (
         <RunLines
           title="A small student, three losses"
@@ -603,22 +619,6 @@ export default function Distillation() {
           }))}
         />
       ) : <NeedsResult command={RUN} />}
-      {data && arm(data, 1) && arm(data, 0.5) && arm(data, 0) ? (
-        <Predict
-          id="distill-arms"
-          question="After one epoch, which small student has the lowest loss on the labels of the held-back conversations?"
-          answer={{
-            kind: 'choice',
-            options: ['The one trained on the labels alone', 'The one trained on labels and teacher, half each', 'The one trained on the teacher alone, which never saw a label'],
-            correct: (losses => losses.indexOf(Math.min(...losses)))([1, 0.5, 0].map(a => end(arm(data, a)!).student_loss)),
-          }}
-        >
-          <p>
-            The three losses are {[1, 0.5, 0].map(a => f3(end(arm(data, a)!).student_loss)).join(', ')}, in
-            the order of the options. The first chart below compares them conversation by conversation.
-          </p>
-        </Predict>
-      ) : null}
       <Experiment<DistillationResult>
         command={RUN}
         result="distillation.json"

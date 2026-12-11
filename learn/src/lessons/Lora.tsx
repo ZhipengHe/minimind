@@ -423,7 +423,7 @@ export default function Lora() {
             Rank {ranked(data)[0].rank} changed the loss by {signed(end(ranked(data)[0]).held_out_medical.change)} and
             rank {ranked(data)[ranked(data).length - 1].rank} by {signed(end(ranked(data)[ranked(data).length - 1]).held_out_medical.change)},
             which is {f2(end(ranked(data)[ranked(data).length - 1]).held_out_medical.change / end(ranked(data)[0]).held_out_medical.change)} times
-            as much. The chart below has every rank, and the text under it gives the differences
+            as much. The second chart below has every rank, and the text under it gives the differences
             measured conversation by conversation.
           </p>
         </Predict>

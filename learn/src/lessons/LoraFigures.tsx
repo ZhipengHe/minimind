@@ -5,7 +5,7 @@ import { Choice } from '../stage';
 const n = (v: number) => v.toLocaleString('en');
 const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`;
 const signed = (v: number, digits = 3) => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(digits)}`;
-const megabytes = (bytes: number) => `${(bytes / 1e6).toFixed(bytes < 1e7 ? 2 : 1)} MB`;
+const megabytes = (bytes: number) => `${(bytes / 1e6).toFixed(bytes < 1e7 ? 2 : 0)} MB`;
 
 /** The colour of a run: one blue from light to full for the adapters in order of rank, orange for the run that trains every weight. */
 export const rankTone = (place: number): Tone => (`ramp${Math.min(4, place + 1)}` as Tone);
@@ -116,7 +116,7 @@ export function MatrixShapes({ kinds, rank, modelWeights, adapterWeights }: { ki
           format={n}
           rows={[
             { name: 'Full fine-tuning', detail: 'every weight', value: modelWeights, tone: 'soft' },
-            { name: `Adapters at rank ${rank}`, detail: `${pct(adapterWeights / modelWeights, 2)} as many`, value: adapterWeights, tone: 'blue' },
+            { name: `Adapters at rank ${rank}`, detail: `${pct(adapterWeights / (modelWeights + adapterWeights), 2)} of the two together`, value: adapterWeights, tone: 'blue' },
           ]}
         />
       </Panel>
@@ -167,7 +167,7 @@ export function ChangeBySpectrum({ directions, layers }: { directions: number[];
     <Figure
       title="What full fine-tuning changed, by kind of matrix"
       label="Two bar charts over the kinds of matrix in the model: the share of all the change that each kind holds, and the share of each kind's change that lies in its largest directions, beside the same share for a matrix of random numbers."
-      note="A share is of the squared change, averaged over the matrices of a kind."
+      note="Shares are of the squared change, and the second chart averages over the matrices of a kind. “Of its size” compares lengths."
     >
       <Panel title="Share of all the change, with each kind’s change against its own size">
         <Bars names="15rem" format={v => pct(v, 1)} domain={[0, 1]} rows={layers.map(l => ({ name: name(l), detail: `${pct(l.relative_change, 2)} of its size`, value: l.share_of_all_change, tone: tone(l) }))} />
@@ -199,7 +199,7 @@ export function CutsAndAdapters({ cuts, adapters, adaptedOnly, all }: { cuts: Po
     <Figure
       title="Change in loss on the held-back medical questions"
       label="A line chart of the change in loss against the number of directions kept, on a logarithmic axis: full fine-tuning's change cut to its top directions, and the adapters trained at ranks 1 to 64."
-      note="Lower is better. A cut keeps that many directions in every matrix of the model; an adapter has that many in two kinds of matrix. The short lines through the points are one standard error either side."
+      note="Lower is better. A cut keeps that many directions in every matrix of the model; an adapter has that many in two kinds of matrix. The short lines through the points are one standard error either side. The list under the chart starts at each line’s own last point: all directions for the cuts, the highest rank for the adapters."
     >
       <Panel>
         <Lines
@@ -317,7 +317,7 @@ export function IdentityAndTheRest({ writers, start, sets, marked }: { writers: 
       <Panel title="Loss on the identity file">
         <Dots
           names="18rem"
-          axis="loss per token"
+          axis="loss per conversation"
           format={v => v.toFixed(2)}
           reference={{ value: start, name: 'the released chat model' }}
           rows={writers.map(w => ({ name: w.name, value: w.identityLoss, tone: w.trainedOnIt ? 'blue' : 'soft' }))}
