@@ -1,4 +1,4 @@
-import { useId, useState, type CSSProperties } from 'react';
+import { useId, useState } from 'react';
 import { Choice, Stage } from '../stage';
 
 const SPECIAL: Record<string, string> = { '<|im_start|>': 'start', '<|im_end|>': 'end', '<think>': 'think', '</think>': '/think' };
@@ -299,14 +299,5 @@ export function RoutingStrip({ example, experts }: { example: RouteExample; expe
         <p className="lab__hint">Read a column from top to bottom: the expert numbers a token gets are unrelated from one block to the next. The numbers are separate in every block, so expert 3 of one block has nothing to do with expert 3 of the next.</p>
       </div>
     </Stage>
-  );
-}
-
-/** How the tokens of the sample were shared among the experts of one block. */
-export function LoadBar({ load }: { load: number[] }) {
-  return (
-    <span className="loadbar" role="img" aria-label={`Shares ${load.map(pct).join(', ')}`}>
-      {load.map((v, e) => <i key={e} className={`route--e${e + 1}`} style={{ '--share': v } as CSSProperties}>{v >= 0.14 ? pct(v) : ''}</i>)}
-    </span>
   );
 }

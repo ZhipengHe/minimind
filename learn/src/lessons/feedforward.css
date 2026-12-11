@@ -47,8 +47,6 @@
 .route__grid rect { fill: var(--expert); cursor: pointer; }
 .route__grid .route__row { fill: none; stroke: var(--paper); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
 
-.loadbar { display: flex; inline-size: 100%; min-inline-size: 11rem; block-size: 22px; border-radius: 4px; overflow: hidden; }
-.loadbar i { flex: 0 0 calc(var(--share) * 100%); display: grid; place-items: center; background: var(--expert); color: var(--ink); font: 500 11.5px/1 var(--font-text); font-style: normal; font-variant-numeric: tabular-nums; }
 .favourites td:last-child { white-space: normal; text-align: left; }
 .favourites .tokchip { display: inline-block; margin: 2px 6px 2px 0; padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; font: 400 13px/1.5 var(--font-mono); white-space: pre; }
 .tokchip em { margin-inline-start: 5px; font: 400 12px/1 var(--font-text); font-style: normal; color: var(--muted); }
