@@ -101,7 +101,7 @@ export function RowsOfTheFile({ kinds, window, sampled, valuesPerRow }: { kinds:
               { name: 'Longest', value: k.longest, against: window },
             ]}
           />
-          {i === kinds.length - 1 && <Key items={[{ name: `${n(window)} tokens`, mark: 'tick' }]} />}
+          {i === kinds.length - 1 && <Key items={[{ name: `${n(window)} tokens, the trainer’s --max_seq_len, which the loader does not apply`, mark: 'tick' }]} />}
         </Panel>
       ))}
     </Figure>
@@ -174,9 +174,9 @@ export function RewardDrawing() {
             lines={['a call is counted when its tool was offered', 'and its required arguments are present', '+0.5 when equal, with every call counted', 'otherwise −0.5 for each one apart', 'and −0.5 for each call not counted']}
           />
           <Term x={342} y={311} w={306} name="Values found in the final text" lines={['2.5 × the share of the values found', 'in the last turn, after its last call tag']} />
-          <Term x={342} y={381} w={306} name="Still calling in the last turn allowed" lines={['−0.5']} />
-          <Term x={342} y={436} w={306} name="Repeated runs of three words" lines={['0 down to −0.5, in the final text']} />
-          <Wire d="M495 483V534H464" />
+          <Term x={342} y={381} w={306} name="Still calling in the last turn allowed" lines={['−0.5, and no value is looked for']} />
+          <Term x={342} y={436} w={306} name="Repeated runs of three words" lines={['0 down to −0.5, in the final text,', 'or in the whole last turn when that is empty']} />
+          <Wire d="M495 498V534H464" />
 
           <Box x={200} y={512} w={260} h={44} lit name="The reward" sub="the sum, held between −3 and +3" />
         </Diagram>

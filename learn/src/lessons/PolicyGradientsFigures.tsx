@@ -304,10 +304,10 @@ export function SingleUpdates({ updates, epsilon }: { updates: SingleUpdate[]; e
   return (
     <Figure
       title="The ratio at each update, and on the same rollout after it"
-      label="Four grids with one row for each update. Three have a column for the update itself and two for the same rollout read again after the update, by the trainer's 16-bit forward pass and in 32 bits: the largest logarithm of a ratio, the share of tokens outside the clip range, and the cosine between the gradients of the two losses. The fourth gives the loss that the log prints for the default loss and for the clipped loss."
+      label="Four grids with one row for each update. Three have a column for the update itself and two for the same rollout read again after the update, by the trainer's 16-bit forward pass and in 32 bits: the largest size of the logarithm of a ratio, the share of tokens outside the clip range, and the cosine between the gradients of the two losses. The fourth gives the loss that the log prints for the default loss and for the clipped loss."
       note="“Trainer” is the trainer’s own 16-bit forward pass, “32-bit” the same weights with every number in 32 bits. A bluer cell is a larger value. In the last grid orange is a value below zero."
     >
-      <Panel title="Largest logarithm of a ratio over all tokens of the rollout">
+      <Panel title="Largest size of the logarithm of a ratio, over all tokens of the rollout">
         <Heat names="5.5rem" rows={rows} columns={moments} values={updates.map(u => looks(u).map(l => l.largest_log_ratio))} format={sci} />
       </Panel>
       <Panel title={`Share of tokens outside the clip range of 1 ± ${epsilon}`}>
@@ -318,7 +318,7 @@ export function SingleUpdates({ updates, epsilon }: { updates: SingleUpdate[]; e
           names="5.5rem"
           domain={[0, 1]}
           rows={rows}
-          columns={['At the update', 'Second pass, trainer', 'Second pass, 32-bit']}
+          columns={moments}
           values={updates.map(u => [u.cosine_between_the_gradients_of_the_two_losses, u.two_losses_at_a_second_pass.as_the_trainer_computes_it.cosine_between_the_gradients, u.two_losses_at_a_second_pass.in_32_bit.cosine_between_the_gradients])}
           format={v => v.toFixed(3)}
         />
@@ -582,12 +582,13 @@ export function CriticScores({ critics }: { critics: { name: string; trained: Cr
     <Figure
       title="Share of the reward’s variance each critic explains"
       label="One grid for each critic, with five columns for five places in a completion and three rows: the critic as tested, the same critic with its values shifted to the mean reward of the test, and a critic with an untrained value layer on the same completions."
-      note="Blue is above zero, where a critic does better than a constant equal to the mean reward, and orange is below zero."
+      note="Blue is above zero, where a critic does better than a constant equal to the mean reward, and orange is below zero. A cell has its full colour from 1 on, either side of zero."
     >
       {critics.map(c => (
         <Panel key={c.name} title={capital(c.name)}>
           <Heat
             signed
+            domain={[-1, 1]}
             names="13rem"
             corner="At"
             rows={['The critic as tested', 'Its values shifted to the test’s mean reward', 'An untrained value layer']}

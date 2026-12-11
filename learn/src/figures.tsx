@@ -324,7 +324,7 @@ interface HeatProps {
   format: (value: number) => string;
   /** What the columns are, in the corner above the row names. */
   corner?: ReactNode;
-  /** The values that get no colour and full colour. Defaults to 0 and the largest value. */
+  /** The values that get no colour and full colour. Defaults to 0 and the largest value. With `signed`, the second is the size that gets full colour either side of zero. */
   domain?: [number, number];
   /** For signed values: orange below zero, blue above, no colour at zero. */
   signed?: boolean;
@@ -346,7 +346,7 @@ export function Heat({ rows, columns, values, format, corner, domain, signed = f
           <span className="fig-heat__name">{r}</span>
           {values[i].map((v, j) => v === null
             ? <span key={j} className="fig-heat__cell fig-heat__cell--none">n/a</span>
-            : <span key={j} className={`fig-heat__cell ${toned(signed && v < 0 ? 'orange' : 'blue')}`} style={vars({ '--t': Math.max(0, Math.min(1, signed ? Math.abs(v) / top : place(v, ends))) })}>{format(v)}</span>)}
+            : <span key={j} className={`fig-heat__cell ${toned(signed && v < 0 ? 'orange' : 'blue')}`} style={vars({ '--t': Math.max(0, Math.min(1, signed ? Math.abs(v) / (domain ? domain[1] : top) : place(v, ends))) })}>{format(v)}</span>)}
         </div>
       ))}
     </div>

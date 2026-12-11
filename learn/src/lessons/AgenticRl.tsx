@@ -436,7 +436,6 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         In the code it is one function with two branches, and which branch a rollout takes
         depends on one thing only: whether any well-formed call could be parsed from it.
       </p>
-      <RewardDrawing />
       <Code
         source={agentSource}
         file="trainer/train_agent.py"
@@ -479,6 +478,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
           half a point. The ledger below has both, in its second group.
         </p>
       </Predict>
+      <RewardDrawing />
       <Experiment<AgenticResult>
         command={`${RUN} probes`}
         result="agentic_rl.json"
