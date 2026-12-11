@@ -1,0 +1,33 @@
+/* Overview: the pass through the model and the chain of training stages, both drawn as lists */
+.article .ov-fig { margin: 28px 0 0; padding: 8px 20px 16px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--raised); font: 400 15.5px/1.5 var(--font-text); font-size-adjust: none; container-type: inline-size; }
+.article .ov-fig figcaption { margin-top: 14px; font-size: 14px; color: var(--muted); max-inline-size: 70ch; }
+.article .ov-list { list-style: none; margin: 0; padding: 0; }
+
+/* One row: what it is, what it does, and what it holds or writes */
+.article .ov-step { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 4px 20px; align-items: start; margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.ov-step__name { font-weight: 500; }
+.ov-step__lesson { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.ov-step__side { display: block; margin-top: 6px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ov-step__side code { color: var(--ink); }
+.ov-bar { display: block; block-size: 6px; margin-block: 2px 5px; border-radius: 3px; background: var(--surface); }
+.ov-bar > span { display: block; block-size: 100%; inline-size: calc(var(--share) * 100%); border-radius: inherit; background: var(--accent); }
+
+/* Rows that belong together: the repeated block, the stages that start from the same file */
+.article .ov-group { margin: 0; padding: 12px 0 0 16px; border-inline-start: 3px solid var(--accent); border-bottom: 1px solid var(--line); }
+.ov-group__label { display: block; font-size: 14px; font-weight: 500; color: var(--accent); }
+.article .ov-group .ov-step:last-child { border-bottom: 0; }
+
+/* The two things done with the scores */
+.ov-uses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; padding-top: 14px; }
+.ov-uses__label { grid-column: 1 / -1; font-size: 14px; font-weight: 500; color: var(--muted); }
+.ov-uses p { margin: 0; }
+.ov-uses b { display: block; font-weight: 500; }
+
+@container (width < 460px) {
+  .article .ov-step { grid-template-columns: minmax(0, 1fr); }
+  .ov-step__lesson { display: inline; margin-inline-start: 8px; }
+  .ov-uses { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* In the two tables a file name stays on one line, and so does a stage with its citation */
+.ov-table code, .ov-table td:first-child { white-space: nowrap; }

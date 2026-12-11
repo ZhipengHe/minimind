@@ -11,6 +11,7 @@ import PolicyGradients from './PolicyGradients';
 import Serving from './Serving';
 import FineTuning from './FineTuning';
 import Lora from './Lora';
+import Overview from './Overview';
 import Pretraining from './Pretraining';
 import Tokenizer from './Tokenizer';
 import { lessonList, type LessonEntry } from './list';
@@ -21,6 +22,7 @@ export interface Lesson extends LessonEntry {
 }
 
 const pages: Record<string, ComponentType> = {
+  overview: Overview,
   tokenizer: Tokenizer,
   data: Data,
   embeddings: Embeddings,

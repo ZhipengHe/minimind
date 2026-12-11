@@ -8,14 +8,6 @@ export default defineConfig({
   plugins: [react()],
   resolve: { alias: { '@repo': resolve(__dirname, '..') } },
   server: { port: 5173, strictPort: true, fs: { allow: ['..'] }, watch: { ignored: ['**/.taste-skill/**', '**/shots/**'] } },
-  // The two pages are named, so the dependency scan does not wander into the ignored folders beside them.
-  optimizeDeps: { entries: ['index.html', 'lessons/index.html'] },
-  build: {
-    rollupOptions: {
-      input: {
-        home: resolve(__dirname, 'index.html'),
-        lessons: resolve(__dirname, 'lessons/index.html'),
-      },
-    },
-  },
+  // The page is named, so the dependency scan does not wander into the ignored folders beside it.
+  optimizeDeps: { entries: ['index.html'] },
 });

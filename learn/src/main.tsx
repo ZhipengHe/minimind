@@ -22,15 +22,17 @@ function App() {
     return () => { window.removeEventListener('hashchange', onHash); window.removeEventListener('workbook-progress', onProgress); };
   }, []);
 
+  // The overview is first in the list and is not counted, so a lesson's place in the list is its number.
   const index = Math.max(0, lessons.findIndex(l => l.slug === slug));
   const lesson = lessons[index];
   const Page = lesson.page;
+  const count = lessons.length - 1;
 
   // The rail on the right lists the lesson's own h2 headings and marks the section being read:
   // the last heading that has passed under the bar, none above the first one, and the last one
   // at the end of the page, where a short closing section can never reach the bar.
   useEffect(() => {
-    document.title = `${index + 1}. ${lesson.title}: MiniMind Workbook`;
+    document.title = `${index === 0 ? '' : `${index}. `}${lesson.title}: MiniMind Workbook`;
     const found = [...document.querySelectorAll<HTMLElement>('.article h2[id]')];
     setHeadings(found.map(h => ({ id: h.id, text: h.textContent ?? '' })));
     const line = (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 88) + 8;
@@ -67,13 +69,13 @@ function App() {
   return (
     <>
       <header className="bar">
-        <a className="bar__logo" href="/">
+        <a className="bar__logo" href={`#/${lessons[0].slug}`}>
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="2" y="2.5" width="20" height="5.5" rx="2.75" /><rect x="2" y="9.25" width="14" height="5.5" rx="2.75" /><rect x="2" y="16" width="8" height="5.5" rx="2.75" /></svg>
           MiniMind Workbook
         </a>
-        <span className="bar__crumb">Lesson {index + 1} of {lessons.length}: {lesson.title}</span>
+        <span className="bar__crumb">{index === 0 ? lesson.title : `Lesson ${index} of ${count}: ${lesson.title}`}</span>
         <span className="bar__spacer" />
-        <span className="bar__progress">{done.size} of {lessons.length} lessons done</span>
+        <span className="bar__progress">{done.size} of {count} lessons done</span>
         <button className="bar__menu" type="button" aria-expanded={menu} aria-controls="lesson-list" onClick={() => setMenu(!menu)}>
           Lessons
         </button>
@@ -82,9 +84,9 @@ function App() {
         <nav className="side" id="lesson-list" aria-label="Lessons" data-open={menu}>
           {groups.map(group => (
             <div key={group}>
-              <div className="side__group">{group}</div>
+              {group !== lessons[0].group && <div className="side__group">{group}</div>}
               {lessons.filter(l => l.group === group).map(l => {
-                const n = lessons.indexOf(l) + 1;
+                const n = lessons.indexOf(l);
                 const inner = (
                   <>
                     <span className="side__num">{String(n).padStart(2, '0')}</span>
@@ -109,19 +111,21 @@ function App() {
               <>
                 <div className="head"><h1>{lesson.title}</h1></div>
                 <p className="lede">This lesson is not written yet. It will read <code>{lesson.reads}</code>.</p>
-                <p><a className="btn" href={`#/${lessons[0].slug}`}>Open lesson 1</a></p>
+                <p><a className="btn" href={`#/${lessons[1].slug}`}>Open lesson 1</a></p>
               </>
             )}
             {Page && (
               <footer className="done-row">
-                <button className="btn" type="button" aria-pressed={done.has(lesson.slug)} onClick={toggleDone}>
-                  {done.has(lesson.slug) ? `Lesson ${index + 1} is marked done` : `Mark lesson ${index + 1} as done`}
-                </button>
+                {index > 0 && (
+                  <button className="btn" type="button" aria-pressed={done.has(lesson.slug)} onClick={toggleDone}>
+                    {done.has(lesson.slug) ? `Lesson ${index} is marked done` : `Mark lesson ${index} as done`}
+                  </button>
+                )}
                 <nav className="done-row__nav" aria-label="Neighbouring lessons">
-                  {previous && <a href={`#/${previous.slug}`}>Back to lesson {index}: {previous.title}</a>}
+                  {previous && <a href={`#/${previous.slug}`}>{index === 1 ? 'Back to the overview' : `Back to lesson ${index - 1}: ${previous.title}`}</a>}
                   {following && (following.page
-                    ? <a href={`#/${following.slug}`}>On to lesson {index + 2}: {following.title}</a>
-                    : <span className="empty">Lesson {index + 2}, {following.title}, is not written yet.</span>)}
+                    ? <a href={`#/${following.slug}`}>On to lesson {index + 1}: {following.title}</a>
+                    : <span className="empty">Lesson {index + 1}, {following.title}, is not written yet.</span>)}
                 </nav>
               </footer>
             )}
