@@ -334,7 +334,7 @@ export function Signals() {
           <span>{run('read', 13, 'a')}<i className="ov-chip">chosen</i></span>
           <span>{run('read', 15, 'b')}<i className="ov-chip">rejected</i></span>
         </Signal>
-        <Signal lesson={12} name="PPO and GRPO" told="The model writes several replies to one question. Each gets one number, the reward: a reward model’s rating plus a few fixed rules.">
+        <Signal lesson={12} name="PPO and GRPO" told="The model writes the replies itself: one to each question in PPO, several to the same question in GRPO. Each reply gets one number, the reward: a reward model’s rating plus a few fixed rules.">
           <span>{run('read', 7, 'a')}{run('own', 6, 'b')}<i className="ov-chip">reward</i></span>
           <span>{run('read', 7, 'c')}{run('own', 9, 'd')}<i className="ov-chip">reward</i></span>
           <span>{run('read', 7, 'e')}{run('own', 4, 'f')}<i className="ov-chip">reward</i></span>

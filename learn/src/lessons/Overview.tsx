@@ -81,9 +81,9 @@ export default function Overview() {
         The learning rate sets how far one step may move the parameters. Pretraining starts from
         parameters that hold nothing yet and uses the largest rate. LoRA’s is nearly as large, because
         the add-on it trains is new as well. Every stage that changes parameters an earlier stage has
-        trained uses a rate between 50 and 12,500 times smaller than pretraining’s. The DPO trainer says
-        why in its own help text: to avoid forgetting. Lessons 11 and 12 measure what steps that small
-        change.
+        trained uses a rate between 50 and 12,500 times smaller than pretraining’s. DPO’s is the
+        smallest, and its trainer’s help text gives the reason: to avoid forgetting. Lessons 11 and 12
+        measure what steps that small change.
       </p>
 
       <h2 id="runs">What was run, and what it cost</h2>
@@ -91,7 +91,7 @@ export default function Overview() {
         Two kinds of parameter files appear in the lessons, and every result says which kind it came from.
         The repository’s author publishes files written by these stages; they are the released weights.
         The others were trained on this machine for the course, with the repository’s own trainers.
-        Lessons 1 to 6 and lesson 14 only measure the released weights and need no GPU. Lessons 7 and 8
+        Lessons 1 to 6 and lesson 14 train nothing and need no GPU. Lessons 7 and 8
         train the model from random numbers. Lessons 9 to 13 take the released chat model as their
         starting point or, for the small models trained in lesson 10, as their teacher, and none of them
         uses the file lesson 8 wrote.
