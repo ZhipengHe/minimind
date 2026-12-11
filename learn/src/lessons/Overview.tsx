@@ -1,6 +1,7 @@
 import { pickReferences } from '../references';
 import { makeReferences } from '../theory';
 import { Costs, ModelMap, Rates, Signals, TrainingPath, to } from './OverviewFigures';
+import { course, courseAt, downloadAt, downloads, minimind, minimindAt, short } from '../versions';
 import './overview.css';
 
 const { Cite, Sources } = makeReferences(pickReferences([
@@ -127,6 +128,44 @@ export default function Overview() {
         English reading stands beside it. The course is a personal study of a fork
         of <code>jingyaogong/minimind</code> and is not that project’s own tutorial.
       </p>
+
+      <h2 id="versions">What the course reads, and at which version</h2>
+      <p>
+        The course is the folder <code>learn/</code> on the branch <code>{course.branch}</code> of{' '}
+        <a href={courseAt()} target="_blank" rel="noreferrer">{course.name}</a> on GitHub. The pages are
+        in <a href={courseAt('learn/src/lessons')} target="_blank" rel="noreferrer">learn/src/lessons</a>,
+        the scripts in <a href={courseAt('learn/lab')} target="_blank" rel="noreferrer">learn/lab</a>, and
+        the measurements the scripts wrote
+        in <a href={courseAt('learn/public/results')} target="_blank" rel="noreferrer">learn/public/results</a>.
+      </p>
+      <p>
+        The code, the data and the weights come from elsewhere, and each has one fixed version here.
+        MiniMind’s code is on GitHub, and the first row of the table names its commit, which was made
+        on {minimind.date}. Every excerpt in the lessons shows a file as it stands at that commit, and
+        the file name above an excerpt opens that file there. The other rows are downloads from Hugging
+        Face, each at the revision this machine fetched.
+      </p>
+      <div className="table-wrap">
+        <table className="data data--text ov-versions">
+          <thead>
+            <tr><th>What</th><th>Repository</th><th>Version</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>MiniMind’s code: the model, the trainers and the scripts the lessons read</td>
+              <td><a href={minimindAt()} target="_blank" rel="noreferrer">{minimind.name}</a></td>
+              <td className="ov-version">commit <code>{short(minimind.commit)}</code></td>
+            </tr>
+            {downloads.map(d => (
+              <tr key={d.name}>
+                <td>{d.what}</td>
+                <td><a href={downloadAt(d)} target="_blank" rel="noreferrer">{d.name}</a></td>
+                <td className="ov-version">revision <code>{short(d.revision)}</code></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       <h2 id="sources">Sources</h2>
       <p>The bracketed numbers above point here. Each lesson has its own, longer list.</p>

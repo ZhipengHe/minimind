@@ -141,3 +141,14 @@
 /* inside a lesson the other stages are one line high, so their stubs sit higher */
 .ov-branches li:has(.ov-card--brief)::before { inset-block-start: 19px; }
 .ov-branches li:has(.ov-card--brief):last-child::after { block-size: 30px; }
+
+/* A version is one word and one short hash, kept on one line. On a narrow screen a row of the
+   table becomes three lines, so the version is never off the side of the screen. */
+table.data td.ov-version { white-space: nowrap; }
+@media (max-width: 599px) {
+  table.data.ov-versions, table.data.ov-versions tbody { display: block; }
+  table.data.ov-versions thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  table.data.ov-versions tr { display: grid; gap: 2px; padding-block: 10px; border-bottom: 1px solid var(--line); }
+  table.data.ov-versions td { padding: 0; border: 0; }
+  table.data.ov-versions td a { overflow-wrap: anywhere; }
+}

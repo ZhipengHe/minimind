@@ -43,6 +43,10 @@ code, kbd, pre { font-family: var(--font-mono); }
 .bar__crumb { color: var(--muted); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar__spacer { flex: 1; }
 .bar__progress { font-size: 14px; color: var(--muted); white-space: nowrap; }
+.bar__repo { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; color: var(--muted); text-decoration: none; }
+.bar__repo svg { width: 20px; height: 20px; flex: none; }
+.bar__repo:active { color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .bar__repo:hover { color: var(--ink); } }
 .bar__menu { display: none; }
 
 /* page frame: lesson list, article, on-this-page rail */
@@ -88,6 +92,7 @@ a.side__item:active { background: var(--surface); }
 .block__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px; }
 .block__kind { font-weight: 500; }
 .block__meta { color: var(--muted); font: 400 13px/1.3 var(--font-mono); overflow-wrap: anywhere; text-align: right; }
+a.block__meta { text-decoration-color: color-mix(in oklab, var(--muted) 45%, transparent); }
 .block__body { padding: 20px; }
 .block__body > * + * { margin-top: 14px; }
 
@@ -443,7 +448,9 @@ table.data th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
   .side { display: none; position: fixed; inset: var(--nav) 0 0 0; height: auto; align-self: stretch; overscroll-behavior: contain; z-index: 9; background: var(--bg); border-right: 0; }
   .side[data-open="true"] { display: block; }
   .bar__menu { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: var(--r-md); border: 1px solid color-mix(in oklab, var(--ink) 40%, transparent); background: var(--bg); cursor: pointer; }
-  .bar__crumb, .bar__progress { display: none; }
+  .bar__crumb, .bar__progress, .bar__repo span { display: none; }
+  .bar__repo { min-width: 40px; justify-content: center; }
+  .bar { gap: 8px; padding-inline: 16px; }
   .main { padding: 32px 16px 88px; }
   .article h2 { font-size: 27px; margin-top: 56px; }
 }

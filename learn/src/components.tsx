@@ -3,6 +3,7 @@ import katex from 'katex';
 import hljs from 'highlight.js/lib/core';
 import python from 'highlight.js/lib/languages/python';
 import { resolveExcerpt, type NoteSpec, type Span } from './lib/excerpt';
+import { minimindAt } from './versions';
 
 hljs.registerLanguage('python', python);
 
@@ -86,9 +87,9 @@ export function Code({ source, file, show, notes: noteInput = NO_NOTES }: CodePr
     <figure className="block code">
       <div className="block__head">
         <span className="block__kind">From the repository</span>
-        <span className="block__meta">
+        <a className="block__meta" href={minimindAt(file, ranges[0])} target="_blank" rel="noreferrer">
           {file}:{ranges.map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`)).join(', ')}
-        </span>
+        </a>
       </div>
       {problems.length > 0 && (
         <div className="code__stale" role="status">

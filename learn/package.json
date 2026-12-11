@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "check": "node scripts/check.mjs"
+    "check": "node scripts/check.mjs",
+    "compare": "node scripts/check.mjs --against"
   },
   "dependencies": {
     "highlight.js": "^11.12.0",
