@@ -1,6 +1,7 @@
 import engineSource from '@repo/trainer/rollout_engine.py?raw';
 import grpoSource from '@repo/trainer/train_grpo.py?raw';
 import ppoSource from '@repo/trainer/train_ppo.py?raw';
+import utilsSource from '@repo/trainer/trainer_utils.py?raw';
 import { Check, Code, Experiment, NeedsResult, Predict, Tex, useResult } from '../components';
 import { pickReferences } from '../references';
 import { Deeper, makeReferences } from '../theory';
@@ -111,7 +112,7 @@ const RELEASED = { grpo: 'the released GRPO weights', ppo: 'the released PPO wei
 const { Cite, Sources } = makeReferences(pickReferences(['williams1992', 'sutton1999', 'schulman2015', 'schulman2016', 'schulman2017', 'ouyang2022', 'shao2024', 'minimax2025', 'cai2024', 'kingma2015']));
 
 const n = (v: number) => v.toLocaleString('en');
-const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`;
+const pct = (v: number, digits = 0) => `${v < 0 ? '−' : ''}${Math.abs(v * 100).toFixed(digits)}%`;
 const f1 = (v: number) => v.toFixed(1);
 const f2 = (v: number) => v.toFixed(2);
 const f3 = (v: number) => v.toFixed(3);
@@ -276,19 +277,26 @@ export default function PolicyGradients() {
         source={grpoSource}
         file="trainer/train_grpo.py"
         show={[
-          { from: 'def rep_penalty(text, n=3, cap=0.5):', lines: 4 },
           { from: 'answer = response', lines: 8 },
           { from: 'score = reward_model.get_score(messages, answer)', lines: 1 },
           { from: 'rewards += reward_model_scores', lines: 1 },
         ]}
         notes={[
-          { at: 'toks = re.findall(r"\\w+|[^\\w\\s]", text.lower())', text: 'The rule’s words: every run of letters and digits is one word, and so is every punctuation mark. Chinese is written without spaces, so a whole clause between two punctuation marks counts as a single word.' },
-          { at: 'return min(cap, (len(grams) - len(set(grams))) * cap * 2 / len(grams)) if grams else 0.0', text: 'The share of three-word sequences that repeat an earlier one, capped at 0.5 (with a cap of 0.5 the factor cap * 2 is 1). It is subtracted from the reward. With clauses as words, a phrase repeated inside one clause is not seen at all. Lesson 13 measures what that lets through.' },
           { at: 'rewards[response_idx] += 0.5 if 20 <= len(response.strip()) <= 800 else -0.5', text: 'A length rule in characters, not tokens. A completion of 20 to 800 characters gains half a point and any other loses half a point.' },
           { at: "if '</think>' in response:", text: 'The next three lines apply only when the completion closes its thinking. A completion that never closes it gets neither the bonus nor the penalty.' },
           { at: 'rewards[response_idx] += 1.0 if 20 <= len(thinking_content.strip()) <= 300 else -0.5', text: 'The largest rule-based term: a full point for thinking of 20 to 300 characters, minus half a point for thinking that is shorter or longer.' },
           { at: 'answer = answer_content.strip()', text: 'Only the text after the closing tag goes to the reward model and to the repetition rule.' },
+          { at: 'rewards[response_idx] -= rep_penalty(answer)', text: 'The repetition rule is a function of trainer/trainer_utils.py, shown in the next block. All three trainers that use a reward call it.' },
           { at: 'score = reward_model.get_score(messages, answer)', text: 'A second language model reads the conversation and the answer and returns one number, which the wrapper clips to between −3 and +3.' },
+        ]}
+      />
+      <Code
+        source={utilsSource}
+        file="trainer/trainer_utils.py"
+        show={[{ from: 'def rep_penalty(text, n=3, cap=0.5):', lines: 6 }]}
+        notes={[
+          { at: 'toks = re.findall(rf"[{cjk}]|[^\\W{cjk}]+|[^\\w\\s]", text.lower())', text: 'The rule’s words. Chinese is written without spaces, so each character of the ranges listed on the two lines above (Chinese, Japanese and Korean) is a word by itself. Every other run of letters and digits is one word, and so is every punctuation mark. Spaces and line breaks are not words.' },
+          { at: 'return min(cap, (len(grams) - len(set(grams))) * cap * 2 / len(grams)) if grams else 0.0', text: 'The share of three-word sequences that repeat an earlier one, capped at 0.5 (with a cap of 0.5 the factor cap * 2 is 1). It is subtracted from the reward. What the rule cannot see is a run of letters or digits with no space in it, which is one word, and text with no words in it at all, such as a run of line breaks. Lesson 13 puts hand-written loops through the rule.' },
         ]}
       />
       <RewardRules terms={PART_ROWS.map(([, name, rule]) => ({ name, rule }))} />
@@ -949,7 +957,8 @@ export default function PolicyGradients() {
                   against: m.against_the_start!,
                   move: m.mean_move_of_a_weight,
                   summedRates: m.summed_learning_rates,
-                  seconds: m.seconds,
+                  // a command run again did the same work, so its time is the shorter of the times it took
+                  seconds: Math.min(...[m, ...copies.filter(c => c.p.second === m.name).map(c => c.m)].flatMap(x => (x.seconds === undefined ? [] : [x.seconds]))),
                 }))}
               />
               {copies.length > 0 && (
@@ -960,6 +969,8 @@ export default function PolicyGradients() {
                   {copies.every(c => c.p.first_minus_second && Object.values(c.p.first_minus_second).every(v => v.difference === 0))
                     ? <> Scored all the same, {copies.length === 1 ? 'it' : 'each'} gave that run’s numbers exactly.</>
                     : <>{copies.filter(c => c.p.first_minus_second && c.p.first_minus_second.reward.difference !== 0).map(c => <span key={c.m.name}> Scored all the same, {short(c.m)} came out {pm(c.p.first_minus_second!.reward)} from the run it repeats, so the scoring is not repeatable to the last digit.</span>)}</>}
+                  {' '}The time shown for a command that was run again is the shorter of the times it took. The PPO runs
+                  shared the processor with another measurement while they ran, so their times are upper limits.
                 </p>
               )}
               <p>
@@ -974,12 +985,15 @@ export default function PolicyGradients() {
                 {gained.length
                   ? <>At 50 times the default rates, {gained.map(m => (isGrpo(m) ? 'GRPO' : 'PPO') + (m.name.includes('clip_loss') ? ' with the clipped loss' : '')).join(' and ')} raised the reward on held-back prompts by more than two standard errors.</>
                   : <>At 50 times the default rates, none of the runs raised the reward on held-back prompts by more than two standard errors.</>}
-                {lost.map(m => {
+                {[...gained.filter(m => m.never_ends), ...lost].map(m => {
                   const a = m.against_the_start!;
                   const rules = a.length.difference + a.thinking_length.difference + a.one_closing_tag.difference + a.repetition.difference;
+                  const up = a.reward.difference > 0;
                   return (
                     <span key={m.name}>
-                      {' '}{isGrpo(m) ? 'GRPO' : 'PPO'}{m.name.includes('clip_loss') ? ' with the clipped loss' : ''} lowered it, by {f2(Math.abs(a.reward.difference))}: {signed(a.reward_model.difference, 2)} in the reward model’s score and {signed(rules, 2)} in the four rules together.
+                      {' '}{up
+                        ? <>{isGrpo(m) ? 'GRPO' : 'PPO'}{m.name.includes('clip_loss') ? ' with the clipped loss' : ''}’s gain of {f2(a.reward.difference)} is not an improvement.</>
+                        : <>{isGrpo(m) ? 'GRPO' : 'PPO'}{m.name.includes('clip_loss') ? ' with the clipped loss' : ''} lowered it, by {f2(Math.abs(a.reward.difference))}: {signed(a.reward_model.difference, 2)} in the reward model’s score and {signed(rules, 2)} in the four rules together.</>}
                       {m.never_ends && m.scored ? (() => {
                         const e = m.never_ends, after = (m.log?.step ?? []).map((s, i) => ({ s, i })).filter(x => x.s > e.last_logged_step_with_a_completion_under_the_cap).map(x => x.i);
                         const all = e.positions_where_it_is_the_most_probable_token === e.positions;
@@ -994,6 +1008,15 @@ export default function PolicyGradients() {
                             of {share(e.probability_at_the_first_position)}{all ? <>, and at each of the next {e.positions - 1} positions, with that token appended, {share(e.lowest_probability_at_the_later_positions)}</> : null}.
                             {!e.decodes_by_itself_to_a_character && e.characters_that_one_more_byte_completes > 0
                               ? <> The token is the bytes <code>{e.bytes}</code>, the start of {e.characters_that_one_more_byte_completes} characters that need one more byte, <span lang="zh">{e.three_of_them[0]}</span> among them. By itself it has no printed form, which is lesson 1’s byte-level vocabulary showing through.</>
+                              : e.bytes === '0a'
+                                ? <> The token is a line break.</>
+                                : null}
+                            {e.bytes === '0a' && up && d.start.parts
+                              ? <> The trainer strips blank space before it measures a reply, so each of these completions is scored as an empty answer:
+                                {' '}{signed(m.scored.parts.length, 2)} from the length rule, nothing from the rules on thinking and on repetition, and the reward model’s score, which
+                                averages {signed(m.scored.parts.reward_model, 2)} on these prompts. The answers the starting model writes get {signed(d.start.parts.reward_model, 2)} from
+                                the reward model on average. So the gain is {signed(a.reward_model.difference, 2)} in the reward model’s score and {signed(rules, 2)} in the four rules together:
+                                this reward model scores no answer above the answers of the starting model, and a run can raise the reward by ceasing to answer.</>
                               : null}
                             {' '}The log dates the end of the collapse and not its start: step {e.last_logged_step_with_a_completion_under_the_cap} is the last
                             with a completion shorter than the training cap{d.split ? <> of {n(d.split.longest_completion)} tokens</> : null}.
@@ -1009,9 +1032,10 @@ export default function PolicyGradients() {
                             99.99% that gradient is nearly zero. The samples no longer differ either, so
                             there is nothing for a reward to choose between.
                             {e.the_starting_model_on_the_same_token_repeated && e.the_starting_model_on_the_same_token_repeated.at.length > 1 ? (r => {
-                              const firstCopy = r.at[0], lastCopy = r.at[r.at.length - 1];
-                              return lastCopy.log_probability > firstCopy.log_probability / 4
-                                ? <> And the penalty that should pull the policy back has little to pull with, because the reference model goes along with the repetition. In a 32-bit pass over the first scoring prompt followed by copies of the token, the starting model gives copy {firstCopy.copy} a log-probability of {signed(firstCopy.log_probability, 1)} and copy {lastCopy.copy} one of {signed(lastCopy.log_probability, 2)}{r.mean_penalty_from_copy_50_on_for_a_policy_certain_of_the_token !== null ? <>, which makes the penalty about {f2(r.mean_penalty_from_copy_50_on_for_a_policy_certain_of_the_token)} per token from the 50th copy on</> : null}. A model that has read the same token a hundred times expects it again.</>
+                              const lowest = r.at.reduce((x, y) => (y.log_probability < x.log_probability ? y : x)), lastCopy = r.at[r.at.length - 1];
+                              const penalty = r.mean_penalty_from_copy_50_on_for_a_policy_certain_of_the_token;
+                              return lastCopy.log_probability > lowest.log_probability / 4
+                                ? <> And the penalty that should pull the policy back has little to pull with, because the reference model goes along with the repetition. In a 32-bit pass over the first scoring prompt followed by copies of the token, the starting model’s log-probability of the token is lowest at copy {lowest.copy}, {signed(lowest.log_probability, 1)}, and at copy {lastCopy.copy} it is {signed(lastCopy.log_probability, 2)}{penalty !== null ? <>, which makes the penalty about {penalty < 0.005 ? f3(penalty) : f2(penalty)} per token from the 50th copy on</> : null}. A model that has read the same token a hundred times expects it again.</>
                                 : null;
                             })(e.the_starting_model_on_the_same_token_repeated) : null}
                             {' '}Whether a longer run would have stayed there is not shown. Adam divides by
@@ -1030,7 +1054,8 @@ export default function PolicyGradients() {
                 reward here just by ending sooner: a shorter completion is more often inside the
                 length rule and its thinking more often inside the thinking rule. A gain that
                 appears in the rule-based terms together with fewer tokens is of that kind. A
-                gain in the reward model’s score is a judgment about the answers themselves.
+                gain in the reward model’s score is that model’s judgment of the answers
+                themselves{gained.some(m => m.never_ends) ? ', and the run that stopped answering shows how far that judgment can stand from a reader’s' : ''}.
               </p>
               {clip && sameWeights(clip) && (
                 <p>
@@ -1070,7 +1095,7 @@ export default function PolicyGradients() {
                   {(() => {
                     const fallen = find(d, versus.second), released = find(d, RELEASED.ppo)?.against_the_start;
                     return fallen?.never_ends && released && apart(released.reward) && released.reward.difference > 0
-                      ? <> Most of the gap is the collapse of one run at 50 times its rates, which is no verdict on the method. The released PPO weights of the next section, which the repository’s author trained, stand {f2(released.reward.difference)} above the starting model on the same prompts, though that section finds they did not start from it.</>
+                      ? <> One side of this gap is a run that collapsed at 50 times its rates, which is no verdict on the method. The released PPO weights of the next section, which the repository’s author trained, stand {f2(released.reward.difference)} above the starting model on the same prompts, though that section finds they did not start from it.</>
                       : null;
                   })()}
                 </p>
@@ -1118,7 +1143,9 @@ export default function PolicyGradients() {
                       const t = m.critic!.trained, gaps = t.at.map(a => a.mean_value - t.mean_reward), shifted = t.at.map(a => levelled(t, a));
                       return (
                         <span key={m.name}> For {named(m)} the critic’s mean value is {signed(Math.min(...gaps), 2)} to {signed(Math.max(...gaps), 2)} away from the test’s mean reward of {signed(t.mean_reward, 2)}{m.logged_reward ? <>, where the run’s log averaged {signed(m.logged_reward.last_quarter, 2)} over its last {m.logged_reward.steps_in_a_quarter} steps</> : null}. With that level taken out it explains {pct(Math.min(...shifted))} to {pct(Math.max(...shifted))}.
-                          {m.never_ends && m.scored && m.scored.parts.length <= -0.499 ? <> Here the level is the whole story of the negative first row. The collapsed actor writes its one token to the cap, and every completion of the test is then longer than the length rule allows, which at the training cap it was not.</> : null}</span>
+                          {m.never_ends && m.scored && m.scored.variance_within_a_group === 0 && Math.max(...shifted) < 0.1
+                            ? <> Here the level is the whole of the negative first row, and nothing is left when it is taken out. The collapsed actor writes the same completion for every prompt, so its rewards differ only by what the reward model makes of that one non-answer to each prompt, and the critic does not predict that.</>
+                            : m.never_ends && m.scored && m.scored.parts.length <= -0.499 ? <> Here the level is the whole story of the negative first row. The collapsed actor writes its one token to the cap, and every completion of the test is then longer than the length rule allows, which at the training cap it was not.</> : null}</span>
                       );
                     })}
                   </p>
@@ -1255,9 +1282,9 @@ export default function PolicyGradients() {
               <Writers writers={writers} />
               {collapsed.length > 0 && (
                 <p>
-                  The mark � is what a decoder prints for bytes that do not make a character. What
+                  {collapsed.some(m => !m.never_ends!.decodes_by_itself_to_a_character) && <>The mark � is what a decoder prints for bytes that do not make a character. </>}What
                   {' '}{listed(collapsed.map(named))} wrote is the one token of the collapse described
-                  above, once for every position up to the limit.
+                  above{collapsed.every(m => m.never_ends!.bytes === '0a') ? ', a line break' : ''}, once for every position up to the limit.
                 </p>
               )}
             </>
