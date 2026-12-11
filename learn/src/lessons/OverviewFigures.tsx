@@ -428,8 +428,8 @@ const HOURS: Bar[] = [
   { name: '9 LoRA', detail: '8 runs', value: 1.69, shown: '1.7' },
   { name: '10 Distillation', detail: '7 runs', value: 3.40, shown: '3.4' },
   { name: '11 DPO', detail: '5 runs', value: 1.92, shown: '1.9' },
-  { name: '12 PPO and GRPO', detail: '7 runs', value: 5.27, shown: '5.3' },
-  { name: '13 Agentic RL', detail: '1 run', value: 3.71, shown: '3.7' },
+  { name: '12 PPO and GRPO', detail: '7 runs', value: 5.09, shown: '5.1' },
+  { name: '13 Agentic RL', detail: '1 run', value: 3.10, shown: '3.1' },
 ];
 const DOWNLOADS: Bar[] = [
   { name: 'Reward model', detail: 'lessons 12, 13', value: 3.40, shown: '3.40' },
@@ -458,7 +458,7 @@ function Bars({ title, total, rows }: { title: string; total: string; rows: Bar[
 export function Costs() {
   return (
     <Stage className="ov" title="What the course’s runs cost on this machine" label="Two bar charts: GPU hours of the training runs by lesson, and the size of each download in gigabytes.">
-      <Bars title="GPU hours of the training runs, by lesson" total="27.1 hours in all" rows={HOURS} />
+      <Bars title="GPU hours of the training runs, by lesson" total="26.3 hours in all" rows={HOURS} />
       <Bars title="Downloads, in GB" total="8.2 GB in all" rows={DOWNLOADS} />
     </Stage>
   );
