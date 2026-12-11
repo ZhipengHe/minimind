@@ -229,7 +229,7 @@ export function TokenFrequencies({ tokens, curve, topShare }: { tokens: number; 
     >
       <Panel>
         <Lines
-          x={{ title: 'Rank of the token, most frequent first', log: true, domain: [1, 10 ** Math.ceil(Math.log10(curve[curve.length - 1].rank))], format: n }}
+          x={{ title: 'Rank of the token, most frequent first', log: true, domain: [1, 10 ** Math.ceil(Math.log10(curve[curve.length - 1].rank))], format: v => (v >= 1000 && v % 1000 === 0 ? `${v / 1000}k` : n(v)) }}
           y={{ title: 'Times the token occurs', log: true, format: n }}
           series={[{ name: 'Times the token of that rank occurs', tone: 'blue', points: curve.map(p => ({ x: p.rank, y: p.count })) }]}
         />
