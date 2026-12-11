@@ -138,6 +138,8 @@ i.fig-key--dashed { background: repeating-linear-gradient(90deg, var(--tone) 0 5
   .fig-row--axis .fig-row__name, .fig-row--title .fig-row__name { display: none; }
   /* The plot is too narrow to name every grid line: the two ends give the scale. */
   .fig-tick:not(:first-child, :last-child) { display: none; }
+  .fig-tick:first-child { translate: 0 0; }
+  .fig-tick:last-child { translate: -100% 0; }
   .fig-heat { grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); font-size: 11.5px; }
   .fig-heat__corner { display: none; }
   .fig-heat__name { grid-column: 1 / -1; padding: 6px 0 1px; }
