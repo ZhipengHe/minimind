@@ -35,17 +35,28 @@ function App() {
   const lesson = lessons[index];
   const Page = lesson.page;
 
-  // The rail on the right lists the lesson's own h2 headings and marks the one in view.
+  // The rail on the right lists the lesson's own h2 headings and marks the section being read:
+  // the last heading that has passed under the bar, none above the first one, and the last one
+  // at the end of the page, where a short closing section can never reach the bar.
   useEffect(() => {
     document.title = `${index + 1}. ${lesson.title}: MiniMind Workbook`;
     const found = [...document.querySelectorAll<HTMLElement>('.article h2[id]')];
     setHeadings(found.map(h => ({ id: h.id, text: h.textContent ?? '' })));
-    const observer = new IntersectionObserver(
-      entries => { for (const e of entries) if (e.isIntersecting) setActive(e.target.id); },
-      { rootMargin: '-80px 0px -70% 0px' },
-    );
-    found.forEach(h => observer.observe(h));
-    return () => observer.disconnect();
+    const line = (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 88) + 8;
+    let frame = 0;
+    const mark = () => {
+      frame = 0;
+      let current = '';
+      for (const h of found) if (h.getBoundingClientRect().top <= line) current = h.id;
+      const atEnd = window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      if (atEnd && found.length > 0) current = found[found.length - 1].id;
+      setActive(current);
+    };
+    const onMove = () => { if (frame === 0) frame = requestAnimationFrame(mark); };
+    mark();
+    window.addEventListener('scroll', onMove, { passive: true });
+    window.addEventListener('resize', onMove);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('scroll', onMove); window.removeEventListener('resize', onMove); };
   }, [slug]);
 
   const previous = index > 0 ? lessons[index - 1] : null;
