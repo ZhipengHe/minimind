@@ -263,7 +263,7 @@ export default function Data() {
               positions={{ counted: d.shift.positions_counted, total: d.shift.positions_total }}
             />
             <p>
-              {d.shift.positions_counted.toLocaleString('en')} of the {d.shift.positions_total.toLocaleString('en')} positions
+              {d.shift.positions_counted.toLocaleString('en')} of the {d.shift.positions_total.toLocaleString('en')} pairs of token and target
               in these {d.shift.examples} examples are counted; the rest are padding. The correct loss is a perplexity
               of {d.shift.perplexity.toFixed(2)}. In lesson 1's unit it is {d.shift.bits_per_byte.toFixed(2)} bits per
               byte, over the {d.shift.text_bytes.toLocaleString('en')} bytes of text the model was graded on (the cost
@@ -446,7 +446,7 @@ export default function Data() {
             {
               name: 'Pretraining', maxLength: pre.max_length, median: pre.length_median, ninetieth: pre.length_p90, cut: pre.truncated_share, lines: pre.file_lines, sampled: pre.sample,
               parts: [
-                { name: 'real tokens, all of them graded', value: 1 - pre.padding_share, tone: 'blue' as const },
+                { name: 'real tokens, all graded but the first of each text', value: 1 - pre.padding_share, tone: 'blue' as const },
                 { name: 'padding', value: pre.padding_share, tone: 'soft' as const },
               ],
             },

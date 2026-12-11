@@ -210,7 +210,7 @@ export function ModelSizes({ sizes }: { sizes: ModelSize[] }) {
         <Bars names="14rem" format={millions} rows={sizes.map((m, i) => ({ name: name(m), detail: `of ${millions(m.total)}`, value: m.embedding, tone: step(i) }))} />
       </Panel>
       <Panel title="Share of the model’s parameters in the embedding table">
-        <Bars names="14rem" domain={[0, 1]} format={v => pct(v, 1)} rows={sizes.map((m, i) => ({ name: name(m), value: m.embedding_share, tone: step(i) }))} />
+        <Bars names="14rem" domain={[0, 1]} format={v => pct(v, 1)} rows={sizes.map((m, i) => ({ name: name(m), value: m.embedding / m.total, tone: step(i) }))} />
       </Panel>
     </Figure>
   );
@@ -288,10 +288,10 @@ export function CompressionByText({ texts, about }: { texts: TestText[]; about: 
       note={`${texts.map(t => `${t.name}: ${about[t.name] ?? t.lang}`).join('; ')}. Both charts share one scale.`}
     >
       <Panel title="Characters per token">
-        <Bars names="16rem" domain={[0, longest]} format={f2} rows={texts.map(t => ({ name: t.name, detail: `${n(t.chars)} characters, ${n(t.tokens)} tokens`, value: t.chars_per_token, tone: tone(t) }))} />
+        <Bars names="16rem" domain={[0, longest]} format={f2} rows={texts.map(t => ({ name: t.name, detail: `${n(t.chars)} characters, ${n(t.tokens)} tokens`, value: t.chars / t.tokens, tone: tone(t) }))} />
       </Panel>
       <Panel title="Bytes per token">
-        <Bars names="16rem" domain={[0, longest]} format={f2} rows={texts.map(t => ({ name: t.name, detail: `${n(t.bytes)} bytes, ${n(t.tokens)} tokens`, value: t.bytes_per_token, tone: tone(t) }))} />
+        <Bars names="16rem" domain={[0, longest]} format={f2} rows={texts.map(t => ({ name: t.name, detail: `${n(t.bytes)} bytes, ${n(t.tokens)} tokens`, value: t.bytes / t.tokens, tone: tone(t) }))} />
         <Key items={languages.map(l => ({ name: LANGUAGE[l].name, tone: LANGUAGE[l].tone }))} />
       </Panel>
     </Figure>

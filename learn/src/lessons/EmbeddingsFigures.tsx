@@ -161,7 +161,7 @@ export function StreamByDepth({ blocks, streamAtTheEnd }: { blocks: BlockOnTheSt
       <Panel>
         <Lines
           x={{ title: 'Block (0 is the embedding, before any block)', domain: [0, blocks.length], ticks: stream.map(p => p.x) }}
-          y={{ title: 'Root mean square', domain: [0, largest * 1.07], format: f2 }}
+          y={{ title: 'Root mean square', domain: [0, largest * 1.07], format: v => (v > 0 && v < 0.1 ? v.toFixed(3) : f2(v)) }}
           series={[
             { name: 'The stream after the block', tone: 'orange', points: stream },
             { name: 'What the block’s attention adds', tone: 'blue', points: blocks.map(b => ({ x: b.block, y: b.attentionAdds })) },

@@ -308,7 +308,7 @@ export function LossesByComputation({ examples, vocabulary, blindGuess, model, b
           ]}
         />
       </Panel>
-      <Panel title={`The positions of these ${n(examples)} examples`} total={n(positions.total)}>
+      <Panel title={`The pairs of token and target in these ${n(examples)} examples`} total={n(positions.total)}>
         <Shares
           format={n}
           parts={[

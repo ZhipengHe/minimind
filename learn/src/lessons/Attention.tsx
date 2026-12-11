@@ -768,7 +768,7 @@ export default function Attention() {
         </Predict>
       ) : <NeedsResult command={RUN} />}
       <p>
-        The second curve in that figure is the same model with one configuration flag set. The flag
+        The second curve in the figure that follows the prediction is the same model with one configuration flag set. The flag
         switches on a method called YaRN<Cite id="peng2024" />, which changes nothing but the 48 rotation
         speeds:
       </p>

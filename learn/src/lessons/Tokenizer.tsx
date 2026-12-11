@@ -538,9 +538,9 @@ export default function Tokenizer() {
       >
         <p>
           About the same: roughly 3.6 to 5 bytes per token for both. A Chinese character is three bytes, so
-          1.68 characters per token is 5.02 bytes per token. Characters per token mostly measures how many
+          1.67 characters per token is 5.02 bytes per token. Characters per token mostly measures how many
           bytes a script spends on each character, and most of the apparent gap is that. What is left
-          depends on the text. The second chart of the experiment below shows it on the pretraining file, where Chinese
+          depends on the text. The second figure of the experiment below shows it on the pretraining file, where Chinese
           comes out somewhat ahead, as you would expect from merges learned on mostly Chinese data.
         </p>
       </Predict>
@@ -652,10 +652,9 @@ export default function Tokenizer() {
         The model only ever continues a token sequence. A conversation is made into one by wrapping each
         turn in control tokens, a format called ChatML. The tokenizer carries a template that does the
         wrapping. It is one long Jinja string, stored under <code>chat_template</code> a few lines below
-        the ones shown here and too long to read comfortably in place; the experiment after the code shows
+        the ones shown here and too long to read comfortably in place; the drawing and the experiment after the code show
         what it produces. The lines shown name the tokens it relies on.
       </p>
-      {measured && <TurnWrapping chat={measured.chat} />}
       <Code
         source={trainTokenizer}
         file="trainer/train_tokenizer.py"
@@ -671,6 +670,7 @@ export default function Tokenizer() {
           { at: '"unk_token"', text: 'An unknown token is named, also id 0, but nothing can ever be mapped to it: every byte is in the vocabulary.' },
         ]}
       />
+      {measured && <TurnWrapping chat={measured.chat} />}
       <Experiment<TokenizerResult>
         command={RUN}
         result="tokenizer.json"

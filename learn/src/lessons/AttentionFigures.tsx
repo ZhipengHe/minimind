@@ -137,7 +137,7 @@ export function HeadsOverKeys({ hidden, layers, heads, keyHeads, headDim, weight
       <Panel title="Weights in the four projections of one block">
         <Bars names="14rem" format={n} rows={rows(weights)} />
       </Panel>
-      <Panel title="Numbers the cache holds for each token of context">
+      <Panel title={`Numbers the cache holds for each token of context, in all ${layers} blocks`}>
         <Bars names="14rem" format={n} rows={rows(cache)} />
       </Panel>
     </Figure>
@@ -218,7 +218,7 @@ export function PairTurned({ pairs, speed }: { pairs: number; speed: number }) {
         <Diagram
           width={640}
           height={256}
-          label={`The ${2 * pairs} numbers of a query or a key in one head are ${pairs} pairs: entry i, called a, with entry i plus ${pairs}, called b. Read as a point in the plane, the pair is turned by the angle theta once for every position, so at position m it has turned by m times theta. The pair drawn is pair 1, which turns ${speed.toFixed(2)} radian per token.`}
+          label={`The ${2 * pairs} numbers of a query or a key in one head are ${pairs} pairs: entry i, called a, with entry i plus ${pairs}, called b. Read as a point in the plane, the pair is turned by the angle theta once for every position, so at position m it has turned by m times theta. The point is drawn turning at the speed of pair 1, the fastest: ${speed.toFixed(2)} radian per token.`}
         >
           <Words x={20} y={22} strong>the {2 * pairs} numbers of a query or a key, in one head</Words>
           <Words x={20} y={46}>entries 1 to {pairs}</Words>
@@ -233,8 +233,8 @@ export function PairTurned({ pairs, speed }: { pairs: number; speed: number }) {
           <Words x={at + cell / 2 + 10} y={93}>one pair</Words>
           <Words x={20} y={170}>entry i is paired with entry i + {pairs},</Words>
           <Words x={20} y={186}>which makes {pairs} pairs, each with its own speed θ</Words>
-          <Words x={20} y={214}>drawn here: pair 1, the fastest,</Words>
-          <Words x={20} y={230}>θ = {speed.toFixed(2)} radian per token</Words>
+          <Words x={20} y={214}>the point is drawn at the speed of pair 1,</Words>
+          <Words x={20} y={230}>the fastest: θ = {speed.toFixed(2)} radian per token</Words>
           <Words x={320} y={81} anchor="middle">as a point</Words>
           <Wire d="M270 89H372" />
 
@@ -392,8 +392,9 @@ export function RotationChecks({ trials, lengthChange, smallMove, largeMove, sma
     <Figure
       title="The rotation, checked with the repository’s own function"
       label="A dot chart on a logarithmic axis of the largest change found by four checks: the length of a rotated vector, the score when both tokens move later by up to a small number of positions and by a large number, and the speeds in the table against the formula. The two checks with moved tokens are also shown with the angles computed in 64 bits."
+      note={`The first five rows are each the largest change over ${n(trials)} random trials. The last row is the largest relative difference over the pairs.`}
     >
-      <Panel title={`Largest change over ${n(trials)} random trials, with tokens moved later by a number of positions`}>
+      <Panel title="Largest change found by each check">
         <Dots
           log
           names="16rem"
@@ -563,13 +564,13 @@ export function StretchTakenApart({ rows, runs, passage }: { rows: PairTestRow[]
   return (
     <Figure
       title="The stretch, one group of pairs at a time"
-      label="Three charts for the model as trained, with only the partly slowed pairs changed, with only the fully slowed pairs changed and with the whole stretch: the loss on ordinary text, the highest probability of the end marker at any position, and the loss on each copy of the repeated passage."
+      label="Three charts for the model as trained, with only the partly slowed pairs changed, with only the fully slowed pairs changed and with the whole stretch: the loss on ordinary text, the highest probability of the end marker from position 200 on, and the loss on each copy of the repeated passage. The third chart adds a run with the slowest pairs stopped instead of slowed."
       note={copiesNote(passage)}
     >
       <Panel title="Loss on ordinary text">
         <Dots names="18rem" axis="loss per token" format={v => v.toFixed(3)} rows={rows.map(r => ({ name: r.name, value: r.lossOnOrdinaryText, tone: r.tone }))} />
       </Panel>
-      <Panel title="Highest probability of the end marker at any position, and the first position where it is more likely than not">
+      <Panel title="Highest probability of the end marker from position 200 on, and the first position where it is more likely than not">
         <Bars names="18rem" domain={[0, 1]} format={v => v.toFixed(2)} rows={rows.map(r => ({ name: r.name, detail: firstAbove(r.endMarkerFrom), value: r.endMarkerPeak, tone: r.tone }))} />
         <Key items={[changed[0], { name: 'one group of pairs changed', tone: SOME_PAIRS }, { name: 'the whole stretch', tone: STRETCHED }]} />
       </Panel>

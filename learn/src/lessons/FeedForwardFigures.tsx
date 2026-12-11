@@ -75,6 +75,7 @@ export function GatedLayerDrawing({ stream, inner }: { stream: number; inner: nu
   return (
     <Figure
       title="The gated feed-forward layer"
+      note="x is the stream after the block’s second norm."
       label={`A diagram of the gated feed-forward layer. The stream of ${n(stream)} numbers is read twice, by gate_proj and by up_proj, each giving ${n(inner)} numbers. The first reading goes through SiLU, the two are multiplied unit by unit, and down_proj takes the product back to ${n(stream)} numbers.`}
     >
       <Panel>
@@ -140,6 +141,11 @@ interface GateRow {
   top_tenth_share: number; hidden_rms: number; gate_up_correlation: number; energy_at_positive_first_reading: number;
 }
 const byBlock = <T extends { layer: number }>(rows: T[], value: (row: T) => number) => rows.map(r => ({ x: r.layer, y: value(r) }));
+/** The lowest and the highest value of a line over the blocks, in words, with the block of each. */
+const extremes = <T extends { layer: number }>(rows: T[], value: (row: T) => number, format: (v: number) => string) => {
+  const low = rows.reduce((a, b) => (value(b) < value(a) ? b : a)), high = rows.reduce((a, b) => (value(b) > value(a) ? b : a));
+  return `${format(value(low))} in block ${low.layer} to ${format(value(high))} in block ${high.layer}`;
+};
 
 /** What the two readings of a unit look like in every block. */
 export function ReadingsByBlock({ gate }: { gate: GateRow[] }) {
@@ -148,7 +154,7 @@ export function ReadingsByBlock({ gate }: { gate: GateRow[] }) {
       title="The two readings of a unit, block by block"
       label="Three line charts against the block: the share of units whose first reading is below zero, the mean of the first reading after SiLU, and the average size of the correlation between a unit's two readings."
     >
-      <Panel title="Units whose first reading is below zero">
+      <Panel title="Units whose first reading is below zero" total={extremes(gate, g => g.gate_below_zero, v => pct(v))}>
         <Lines height={150} x={BLOCK} y={shares('Share of the pairs of unit and position')} series={[{ name: 'First reading below zero', tone: 'blue', points: byBlock(gate, g => g.gate_below_zero) }]} />
       </Panel>
       <Panel title="Mean of SiLU(first reading)">
@@ -168,7 +174,7 @@ export function ActivationsByBlock({ gate }: { gate: GateRow[] }) {
       title="The activations of a layer, block by block"
       label="Two line charts against the block: the share of the squared activation that the strongest tenth of the units carry at a position, and the root mean square of the activations."
     >
-      <Panel title="Squared activation in the strongest tenth of the units">
+      <Panel title="Squared activation in the strongest tenth of the units" total={extremes(gate, g => g.top_tenth_share, v => pct(v))}>
         <Lines height={150} x={BLOCK} y={shares('Share of the squared activation at a position, mean')} series={[{ name: 'Strongest tenth of the units', tone: 'blue', points: byBlock(gate, g => g.top_tenth_share) }]} />
       </Panel>
       <Panel title="RMS of the activations">
@@ -325,6 +331,7 @@ export function MixtureDrawing({ experts, stream, inner }: { experts: number; st
   return (
     <Figure
       title="One token through the mixture of experts"
+      note="x is the stream after the block’s second norm."
       label={`A diagram of the mixture of experts for one token. The router turns the stream into ${experts} probabilities and the largest is picked. Only the expert it names runs on the token, and its output is multiplied by a weight of exactly 1. The other experts do not run. Which expert is picked can be changed.`}
     >
       <Controls>
@@ -445,7 +452,7 @@ export function SameTokenSameExpert({ routing, test }: { routing: RouteRow[]; te
     <Figure
       title="Same token, same expert"
       label={`A line chart against the block of the share of the occurrences of a frequent token that go to the expert that token most often goes to, beside the same share with the choices dealt out at random among the positions.`}
-      note={`Counted over the ${n(test.tokens)} tokens that occur at least ${test.minimum_occurrences} times. The dashed line is the mean of ${test.shuffles} shuffles.`}
+      note={`Counted over the ${n(test.tokens)} tokens that occur at least ${test.minimum_occurrences} times. The dashed line is the mean of ${test.shuffles} shuffles. As the router chose, the share runs from ${extremes(routing, r => r.same_token_same_expert, v => pct(v))}; shuffled, from ${extremes(routing, r => r.same_token_same_expert_if_shuffled, v => pct(v))}.`}
     >
       <Panel title="Occurrences of a token that go to its usual expert">
         <Lines
@@ -618,7 +625,7 @@ export function PaddedRouting({ layers, tokensEach }: { layers: PaddedRow[]; tok
       <Panel title="Share of the padding each expert receives">
         <Heat names="5rem" domain={[0, top]} rows={blockNames(layers)} columns={expertNames(experts)} values={layers.map(r => r.load_padding)} format={v => pct(v)} />
       </Panel>
-      <Panel title="Balance term of each block, N · Σ f·P">
+      <Panel title="Balance term of each block, N · Σ f·P" total={`lower with padding counted in ${layers.filter(r => r.balance_term_all_positions < r.balance_term_real_tokens).length} of the ${layers.length} blocks`}>
         <Lines
           height={180}
           x={BLOCK}
@@ -641,6 +648,7 @@ export function RouterGradientPaths() {
   return (
     <Figure
       title="Which loss reaches the router, and along which path"
+      note="x is the stream after the block’s second norm. The balance losses of later blocks depend on what this block writes to the stream, so their gradient comes back along the blue paths, together with the task loss’s."
       label="A diagram of the mixture layer with one expert per token. The router and its softmax run twice with the same weights. The first pass, on the stream as it is, gives the hard choice of expert and the probabilities of the balance loss. The second pass, on a detached copy of the stream, gives the weight on the chosen expert's output, whose value is exactly 1. The task loss's gradient travels back through the weight to the router and stops at the detached copy, and travels back through the chosen expert into the stream. The balance loss's gradient travels back through the first pass into the stream."
     >
       <Panel>
@@ -654,7 +662,7 @@ export function RouterGradientPaths() {
           <Box x={150} y={24} w={140} h={48} name="router, softmax" sub="on the stream as it is" />
           <Wire d="M290 48H496" tone="orange" />
           <Words x={393} y={38} anchor="middle">probabilities of every position</Words>
-          <Box x={500} y={24} w={140} h={48} tone="orange" name="balance loss" />
+          <Box x={500} y={24} w={140} h={48} tone="orange" name="balance loss" sub="of this block" />
           <Wire d="M220 72V120" dashed />
           <Words x={228} y={101}>which expert runs</Words>
 
@@ -677,7 +685,7 @@ export function RouterGradientPaths() {
         <Key
           items={[
             { name: 'the task loss’s gradient travels back along it', tone: 'blue', mark: 'line' },
-            { name: 'the balance loss’s gradient travels back along it', tone: 'orange', mark: 'line' },
+            { name: 'the gradient of this block’s balance loss travels back along it', tone: 'orange', mark: 'line' },
             { name: 'no gradient travels back along it', tone: 'soft', mark: 'dashed' },
           ]}
         />

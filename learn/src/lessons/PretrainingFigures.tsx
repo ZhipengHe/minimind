@@ -35,7 +35,7 @@ export function StepDrawing({ texts, window, accumulation, clip }: { texts: numb
         <Diagram
           width={656}
           height={292}
-          label={`One batch, ${texts} texts of ${window} tokens each, goes into the forward pass, which computes in 16-bit arithmetic from weights kept in 32 bits. The loss plus aux_loss is divided by ${accumulation} and the backward pass adds its gradient to the stored gradient. ${off ? 'On this step nothing else happens.' : `On this step the stored gradient is clipped to a length of at most ${clip}, AdamW moves the weights at the learning rate the schedule gives for this step, and the store is emptied.`}`}
+          label={`One batch, ${texts} texts of ${window} tokens each, goes into the forward pass, which computes in 16-bit arithmetic from weights kept in 32 bits. The loss plus aux_loss is divided by ${accumulation} and the backward pass adds its gradient to the stored gradient. ${off ? 'On this step the learning rate is set and nothing else happens.' : `On this step the stored gradient is clipped to a length of at most ${clip}, AdamW moves the weights at the learning rate the schedule gives for this step, and the store is emptied.`}`}
         >
           <Box x={10} y={34} w={112} h={44} name="one batch" sub={`${texts} texts`} />
           <Words x={66} y={93} anchor="middle">{window} tokens each</Words>
@@ -63,11 +63,11 @@ export function StepDrawing({ texts, window, accumulation, clip }: { texts: numb
           <Box x={138} y={150} w={112} h={44} tone="blue" name="weights" sub="kept in 32 bits" />
           <Wire d="M194 150V82" />
 
-          <Box x={266} y={238} w={112} h={44} name="learning rate" sub="from the schedule" dim={off} />
+          <Box x={266} y={238} w={112} h={44} name="learning rate" sub="from the schedule" />
           <Wire d="M322 238V198" dim={off} />
+          <Words x={388} y={256}>set at every step,</Words>
+          <Words x={388} y={271}>used only at an update</Words>
           <g opacity={off ? 0.4 : undefined}>
-            <Words x={388} y={256}>set at every step,</Words>
-            <Words x={388} y={271}>used only at an update</Words>
             <Words x={584} y={211} anchor="middle">emptied after</Words>
             <Words x={584} y={225} anchor="middle">the update</Words>
           </g>

@@ -137,7 +137,7 @@ export default function Pretraining() {
           { at: 'torch.nn.utils.clip_grad_norm_(model.parameters(), args.grad_clip)', text: 'The stored gradient, all 63.9 million numbers taken as one vector, is measured. If it is longer than 1.0 it is scaled down to length 1.0. Its direction is kept.' },
           { at: 'scaler.step(optimizer)', text: 'The update itself, by AdamW. The scaler is a pass-through here: it only does something for the float16 setting.' },
           { at: 'optimizer.zero_grad(set_to_none=True)', text: 'The store is emptied for the next group of eight.' },
-          { at: 'current_loss = loss.item() * args.accumulation_steps', text: 'The number in the log is the loss of this one batch, multiplied back by 8. It is not an average over the 100 steps since the last line, which is why the curve below is jagged.' },
+          { at: 'current_loss = loss.item() * args.accumulation_steps', text: 'The number in the log is the loss of this one batch, multiplied back by 8. It is not an average over the 100 steps since the last line, which is why the logged curve is jagged.' },
           { at: 'torch.save({k: v.half().cpu() for k, v in state_dict.items()}, ckp)', text: 'The weights are written in 16-bit floats, half the size of what was trained. The next line writes a second 16-bit copy and a file for resuming, with full precision and the optimizer’s state.' },
         ]}
       />
@@ -264,7 +264,7 @@ export default function Pretraining() {
         for this lesson on texts from the start of the run, and they are scored on the target tokens of the
         section on context below, which lie in texts from near the end of the run and at
         least {data ? data.context_test.cuts[data.context_test.cuts.length - 1] + 1 : 65} tokens into them. The curve and the dots
-        of the figure are averages over every position of a text, so the levels are a guide and not an exact
+        of the figure of the run, which follows the prediction below, are averages over every position of a text, so the levels are a guide and not an exact
         yardstick{data && <>: on the snapshots, the loss over the targets and the loss over all positions differ by up to {f2(Math.max(...data.snapshots.map(s => Math.abs(s.context.whole - s.loss_on_late_texts))))} nats</>}.
       </p>
       <p>
@@ -407,7 +407,8 @@ export default function Pretraining() {
           // the entry of a row that lies furthest from the whole context, and the widest interval in the three grids
           const entries = (['with_start_marker', 'earlier_tokens_from_another_text', 'earlier_tokens_shuffled'] as Entry[]).flatMap(w => cuts.map(k => [w, k] as [Entry, number]));
           const furthest = (s: Snapshot) => entries.reduce((a, b) => (Math.abs(differenceOf(s, ...b)) > Math.abs(differenceOf(s, ...a)) ? b : a));
-          const halfWidths = d.snapshots.flatMap(s => entries.map(e => intervalOf(s, ...e)).filter((i): i is [number, number] => !!i).map(i => (i[1] - i[0]) / 2));
+          // the grid of the shuffled test also draws the column with no token left in order
+          const halfWidths = d.snapshots.flatMap(s => [...entries, ['earlier_tokens_shuffled', 0] as [Entry, number]].map(e => intervalOf(s, ...e)).filter((i): i is [number, number] => !!i).map(i => (i[1] - i[0]) / 2));
           const z2 = (v: number) => (Math.abs(v) < 0.005 ? '0.00' : f2(v));
           // the save from which the loss without a start marker rises at every later save
           const bare = (s: Snapshot) => s.context.without_start_marker[k1];
@@ -427,7 +428,7 @@ export default function Pretraining() {
                     smaller than a mark below only when its whole interval is. The intervals say nothing about a second training run</>
                   : <>, and they come without standard errors</>}. The untrained model’s row gives a sense of the noise: its
                 cells should all be zero, and they differ from zero by up to {f2(noise)}. Up to
-                step {n(lastFlat.step)} the cells of a row stay within {(0.05).toFixed(2)} of zero: no amount of
+                step {n(lastFlat.step)} the means in a row stay within {(0.05).toFixed(2)} of zero: no amount of
                 the text’s own tokens changes the prediction.{afterFlat && (() => {
                   const i = intervalOf(afterFlat, ...furthest(afterFlat));
                   return <> At the next save, step {n(afterFlat.step)}, the largest difference is {f3(spread(afterFlat))}{i && <>, with an interval from {f3(i[0])} to {f3(i[1])}</>}, so where exactly the flat stretch ends is not settled to the step.</>;
@@ -435,7 +436,7 @@ export default function Pretraining() {
                 the loss on these targets is {f2(lastFlat.context.whole)}, and a table of how often each
                 token occurs scores {f2(d.baselines.unigram)}. After {n(lastFlat.updates_so_far)} updates
                 the model has learned which tokens are common and nothing about what follows what, and
-                what it writes in the figure above is one frequent token, over and over.
+                what it writes in the figure of the run is one frequent token, over and over.
               </p>
               {unordered.length > 0 && (
                 <p>

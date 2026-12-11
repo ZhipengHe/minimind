@@ -297,7 +297,8 @@ export default function Embeddings() {
             {Math.max(...data.residual.layers.flatMap(l => [l.attention_cosine, l.feed_forward_cosine])).toFixed(2)} across
             all the sub-layers, and for exactly perpendicular vectors (cosine 0) squared sizes add. Several cosines are clearly
             negative: the feed-forward layers of
-            blocks {listed(data.residual.layers.filter(l => l.feed_forward_cosine < -0.1).map(l => l.layer))} partly
+            blocks {listed(data.residual.layers.filter(l => l.feed_forward_cosine < -0.1).map(l => l.layer))}{data.residual.layers.some(l => l.attention_cosine < -0.1) && <>, and the attention
+            of block {listed(data.residual.layers.filter(l => l.attention_cosine < -0.1).map(l => l.layer))},</>} partly
             remove what is already there.
           </p>
           <p>
@@ -351,6 +352,7 @@ export default function Embeddings() {
         file="model/model_minimind.py"
         show={[{ from: 'class RMSNorm(torch.nn.Module):', to: 'return (self.weight * self.norm(x.float())).type_as(x)' }]}
         notes={[
+          { at: 'def __init__(self, dim: int, eps: float = 1e-5):', text: 'The default of 1e-5 is not the value the model runs with. Every norm of the model is built with rms_norm_eps from the config, which is 1e-6.' },
           { at: 'self.weight = nn.Parameter(torch.ones(dim))', text: 'The gain g: one learned multiplier per dimension, starting at 1. There is no bias.' },
           { at: 'return x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.eps)', text: 'Divide by the root mean square over the last dimension. After this every vector has RMS 1, whatever its size was.' },
           { at: 'return (self.weight * self.norm(x.float())).type_as(x)', text: 'The division is done in 32-bit floats and the result cast back. Training runs in 16-bit precision (lesson 7), where squaring and averaging 768 numbers would lose accuracy.' },

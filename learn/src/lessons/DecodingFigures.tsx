@@ -126,8 +126,8 @@ export function TemperatureOnThreePlaces({ places, vocabulary }: { places: { ent
   const flat = Math.log2(vocabulary);
   return (
     <Figure
-      title="The temperature on the model’s scores at three places in a reply"
-      label="Two line charts against the temperature, from 0.1 to 2, for three places in a greedy reply: the probability of the most probable token, which goes to 100% as the temperature goes to zero, and the uncertainty in bits, which rises with the temperature towards the value of equal chances for every token."
+      title="The temperature on the model’s scores at three places in two replies"
+      label="Two line charts against the temperature, from 0.1 to 2, for three places in two greedy replies: the probability of the most probable token, which goes to 100% as the temperature goes to zero, and the uncertainty in bits, which rises with the temperature towards the value of equal chances for every token."
       note="Each line is one place in a greedy reply, the three of the figure “From scores to one token” further down. The page divides the model’s scores at that place by the temperature and takes the softmax."
     >
       <Panel>

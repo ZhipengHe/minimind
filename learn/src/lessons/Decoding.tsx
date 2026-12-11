@@ -697,7 +697,7 @@ export default function Decoding() {
               </p>
               <p>
                 These {d.stopping.prompts} questions were picked because their reference reply is short, so
-                the second chart says whether a reply stops, and nothing about how long a reply ought to be.
+                the second figure says whether a reply stops, and nothing about how long a reply ought to be.
               </p>
             </>
           );

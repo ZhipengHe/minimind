@@ -195,7 +195,7 @@ export default function FeedForward() {
           { from: 'class FeedForward(nn.Module):', to: 'return self.down_proj(self.act_fn(self.gate_proj(x)) * self.up_proj(x))' },
         ]}
         notes={[
-          { at: 'self.intermediate_size = kwargs.get(', text: 'The inner width: 768 × π, rounded up to a multiple of 64, which is 2,432. The code gives no reason for π. It is wider than a gated layer matched to the classic one, as the chart above shows.' },
+          { at: 'self.intermediate_size = kwargs.get(', text: 'The inner width: 768 × π, rounded up to a multiple of 64, which is 2,432. The code gives no reason for π. It is wider than a gated layer matched to the classic one, as the chart that follows the prediction above shows.' },
           { at: 'self.gate_proj = nn.Linear(', text: 'The first reading. Its result goes through SiLU. No bias, like every linear layer of this model.' },
           { at: 'self.down_proj = nn.Linear(', text: 'The matrix that writes back to the stream. Each of its 2,432 columns is what one unit adds.' },
           { at: 'self.up_proj = nn.Linear(', text: 'The second reading, used as it is. The three names match those of the same layer in the Hugging Face Llama code; “up” and “gate” both go from 768 to 2,432.' },
