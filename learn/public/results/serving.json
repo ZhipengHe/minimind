@@ -1231,7 +1231,7 @@
   "address_used_here": "127.0.0.1",
   "values_stored_as": "float32",
   "threads": 6,
-  "processor_in_use_before_the_timings_percent": 9.8,
+  "processor_in_use_before_the_timings_percent": 6.9,
   "in_one_piece": {
    "status": 200,
    "keys": [
@@ -1247,10 +1247,10 @@
    ],
    "finish_reason": "stop",
    "content": "天空之所以呈现蓝色，主要是因为大气中的气体和微粒散射了太阳光中的蓝色光。以下是几个关键原因：\n\n1. **散射效应**：大气中的气体和微粒会散射太阳光中的蓝色光。当太阳光照射到大气层时，蓝色光被散射到各个方向，而红色光则被散射",
-   "seconds": 1.0776622999692336,
+   "seconds": 1.141002899967134,
    "new_tokens": 96,
    "prompt_tokens": 24,
-   "tokens_a_second": 96.61645161156518,
+   "tokens_a_second": 90.98226443620436,
    "question": "为什么天空是蓝色的",
    "token_cap": 96,
    "has_a_usage_count": false
@@ -1275,10 +1275,10 @@
     "choices"
    ],
    "ends_with_a_done_line": false,
-   "seconds_to_the_first_event": 0.03336390003096312,
-   "seconds": 1.099095799960196,
+   "seconds_to_the_first_event": 0.02698269998654723,
+   "seconds": 0.9936796000692993,
    "new_tokens": 96,
-   "tokens_a_second": 88.20426859105795,
+   "tokens_a_second": 97.63899750331605,
    "same_text_as_in_one_piece": true,
    "characters": 113
   },
@@ -1341,7 +1341,7 @@
         "delta": {
          "tool_calls": [
           {
-           "id": "call_1796971810_0",
+           "id": "call_1797005979_0",
            "type": "function",
            "function": {
             "name": "get_current_weather",
@@ -1364,7 +1364,7 @@
      "content": "",
      "tool_calls": [
       {
-       "id": "call_1796971810_0",
+       "id": "call_1797005979_0",
        "type": "function",
        "function": {
         "name": "get_current_weather",
@@ -1411,11 +1411,11 @@
    },
    "a_message_without_content": {
     "status": 200,
-    "body": "{\"id\":\"chatcmpl-1796971813\",\"object\":\"chat.completion\",\"created\":1796971813,\"model\":\"minimind\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"Hello! How can I assist you today?\"},\"finish_reason\":\"stop\"}]}"
+    "body": "{\"id\":\"chatcmpl-1797005981\",\"object\":\"chat.completion\",\"created\":1797005981,\"model\":\"minimind\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"Hello! How can I assist you today?\"},\"finish_reason\":\"stop\"}]}"
    },
    "a_role_the_template_does_not_know": {
     "status": 200,
-    "body": "{\"id\":\"chatcmpl-1796971813\",\"object\":\"chat.completion\",\"created\":1796971813,\"model\":\"minimind\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"1. **Definition**: The statement is a\"},\"finish_reason\":\"stop\"}]}"
+    "body": "{\"id\":\"chatcmpl-1797005981\",\"object\":\"chat.completion\",\"created\":1797005981,\"model\":\"minimind\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"1. **Definition**: The statement is a\"},\"finish_reason\":\"stop\"}]}"
    },
    "any_model_name": "minimind"
   },
@@ -1423,44 +1423,44 @@
    "question": "请写一篇关于春天的长文章",
    "token_cap": 300,
    "events_read": 1,
-   "seconds_until_the_client_left": 0.036283699912019074,
-   "seconds_the_model_kept_running_after": 3.3192181000486016,
+   "seconds_until_the_client_left": 0.02609569998458028,
+   "seconds_the_model_kept_running_after": 3.3455561000155285,
    "new_tokens": 300,
    "default_token_cap": 8192
   },
   "clients_at_once": [
    {
     "clients": 1,
-    "seconds": 1.08282190002501,
+    "seconds": 0.9623392999637872,
     "new_tokens": 96,
-    "tokens_a_second_each": 89.69394185082528,
-    "tokens_a_second_in_total": 88.65723901389755
+    "tokens_a_second_each": 100.88258601163368,
+    "tokens_a_second_in_total": 99.75691526222869
    },
    {
     "clients": 2,
-    "seconds": 1.5235533999511972,
+    "seconds": 1.549351800000295,
     "new_tokens": 192,
-    "tokens_a_second_each": 63.57329180245581,
-    "tokens_a_second_in_total": 126.02118180179978
+    "tokens_a_second_each": 62.61707481423646,
+    "tokens_a_second_in_total": 123.922791453796
    },
    {
     "clients": 4,
-    "seconds": 2.865379200084135,
+    "seconds": 2.7083633000729606,
     "new_tokens": 384,
-    "tokens_a_second_each": 33.813386523860295,
-    "tokens_a_second_in_total": 134.01367609171058
+    "tokens_a_second_each": 35.767438631906096,
+    "tokens_a_second_in_total": 141.7830466059171
    }
   ],
   "tokens_a_second_on_this_processor": {
-   "16_bit": 96.20415483476087,
-   "32_bit": 100.04893018026881
+   "16_bit": 93.59427156012168,
+   "32_bit": 96.31720143284267
   },
   "seconds_to_score_a_question": {
    "questions": 100,
-   "16_bit": 0.10361559999990277,
-   "32_bit": 0.0877066839998588
+   "16_bit": 0.10202530899900011,
+   "32_bit": 0.07630207700072787
   },
-  "processor_in_use_after_the_timings_percent": 5.6
+  "processor_in_use_after_the_timings_percent": 2.0
  },
  "history": {
   "readme_rows": {

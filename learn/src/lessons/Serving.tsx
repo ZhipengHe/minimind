@@ -985,7 +985,11 @@ export default function Serving() {
               </div>
               <ReplyArrival first={st.seconds_to_the_first_event} last={st.seconds} whole={one.seconds} />
               <p>
-                Streaming does not make the reply arrive sooner. It makes the first words arrive sooner:
+                Streaming does not make the reply arrive sooner: the same {one.token_cap} tokens are computed either way,
+                {s.clients_at_once[0]?.clients === 1 && s.clients_at_once[0].new_tokens === one.token_cap
+                  ? <> and a third request of that length, timed further down, took {s.clients_at_once[0].seconds.toFixed(2)} s, so the two ends in the chart differ by what one request differs from the next.</>
+                  : <> and the two ends in the chart differ by what one request differs from the next.</>}
+                {' '}It makes the first words arrive sooner:
                 after {st.seconds_to_the_first_event.toFixed(2)} s in place of {one.seconds.toFixed(2)} s for the whole reply.
                 {cut && one.finish_reason === 'stop' && <> The reply was cut by the cap of {one.token_cap} tokens in the middle of a sentence, and the server still reports the finish reason “stop”. The code has two reasons, “stop” and “tool_calls”, and no way to say that a reply ran out of room.</>}
                 {' '}The server sends less than the API it imitates: {st.keys_of_an_event.length === 1 ? 'an event carries only its piece of text, with no id' : 'an event carries few fields'}, there is no closing line and no token count.
@@ -1142,10 +1146,8 @@ export default function Serving() {
                 Both scripts cast the weights to 16 bits only on a graphics card, so on a processor they compute in 32 bits. The harness computes in 16 bits there when its command says <code>dtype=auto</code>.
                 {forward && (forward['16_bit'] > 1.5 * forward['32_bit']
                   ? <> Scoring whole sequences is {f1(forward['16_bit'] / forward['32_bit'])} times slower in 16 bits here, which is most of the time the harness takes on a processor.</>
-                  : <> For scoring whole sequences the two take about the same time on this machine.</>)}
-                {Math.abs(speed['16_bit'] - speed['32_bit']) < 0.15 * speed['32_bit']
-                  ? <> For generating one token at a time the two are close as well.</>
-                  : <> Generation runs at {f1(speed['16_bit'])} tokens a second in 16 bits and {f1(speed['32_bit'])} in 32.</>}
+                  : <> Scoring a question takes {(forward['16_bit'] * 1000).toFixed(0)} ms in 16 bits and {(forward['32_bit'] * 1000).toFixed(0)} ms in 32 bits on this machine.</>)}
+                {' '}Generation runs at {f1(speed['16_bit'])} tokens a second in 16 bits and {f1(speed['32_bit'])} in 32.
                 {' '}On a graphics card the cast halves the memory the weights take. What 16 bits do to the time on a processor is in the chart.
               </p>
             </>
