@@ -22,9 +22,13 @@ interface DataResult {
     examples: number; examples_truncated: number; model_loss: number; by_hand_loss: number; no_shift_loss: number;
     random_target_loss: number; padding_counted_loss: number; padding_only_loss: number; per_example_mean_loss: number;
     prediction_entropy: number; end_marker_loss: { after_a_cut: number; at_a_real_ending: number };
+    /** At the last place of the window, on cut rows; the second set of weights is absent until lesson 7's run exists. */
+    label_after_a_cut: { lines: number; rows_cut: number; released_weights: AtTheLimit | null; weights_pretrained_on_this_machine: AtTheLimit | null };
     positions_total: number; positions_counted: number; perplexity: number; text_bytes: number; bits_per_byte: number; uniform_loss: number;
   };
 }
+
+interface AtTheLimit { end_marker_loss: number; next_token_of_the_text_loss: number; rows_where_the_end_marker_is_the_top_prediction: number }
 
 const RUN = 'uv run --python .venv python learn/lab/data.py';
 const { Cite, Sources } = makeReferences(pickReferences([
@@ -44,6 +48,8 @@ const GLOSS = [
 
 export default function Data() {
   const data = useResult<DataResult>('data.json');
+  const local = data?.shift.label_after_a_cut.weights_pretrained_on_this_machine;
+  const released = data?.shift.label_after_a_cut.released_weights;
   return (
     <>
       <header className="head">
@@ -55,9 +61,9 @@ export default function Data() {
         </div>
       </header>
       <p className="lede">
-        Every training stage up to lesson 10 minimises the same quantity: how surprised the model is by the
+        Every training stage up to lesson 9 minimises the same quantity: how surprised the model is by the
         next token. What changes from stage to stage is which text it sees and which positions are
-        counted. This lesson follows one line of a data file until it becomes a number in the loss.
+        counted. Lesson 10 keeps that quantity and adds a second term to it. This lesson follows one line of a data file until it becomes a number in the loss.
       </p>
 
       <h2 id="objective">One objective: predict the next token</h2>
@@ -378,7 +384,7 @@ export default function Data() {
         >
           <p>
             {pct(data.pretraining.padding_share)}%, measured on {data.pretraining.sample.toLocaleString('en')} random
-            lines. At the same setting {pct(data.pretraining.truncated_share)}% of the examples are longer than
+            lines. At the same setting {pct(data.pretraining.truncated_share)}% of the examples are longer than{' '}
             {data.pretraining.max_length} tokens and are cut. Both costs are being paid at once, which is what a fixed length does to a
             wide length distribution. The explorer below lets you move the limit.
           </p>
@@ -423,8 +429,30 @@ export default function Data() {
           ends in an end marker it did not earn. In the batch from the earlier experiment,{' '}
           {data.shift.examples_truncated} of the {data.shift.examples} examples were cut, and predicting the end
           marker cost {data.shift.end_marker_loss.after_a_cut.toFixed(1)} nats on those against{' '}
-          {data.shift.end_marker_loss.at_a_real_ending.toFixed(1)} at a real ending. The model is right to be
-          surprised by an ending in mid-sentence, and training on that label teaches it something false.
+          {data.shift.end_marker_loss.at_a_real_ending.toFixed(1)} at a real ending. Those are the released
+          weights, and they are right to be surprised by an ending in mid-sentence. Training on that label
+          teaches something false, and what it teaches is a position.
+          {local && (
+            <>
+              {' '}The pretraining run of lesson 7 on this machine used this dataset code, and its weights have
+              learned the label completely. On the {data.shift.label_after_a_cut.rows_cut} cut rows among the
+              first {data.shift.label_after_a_cut.lines} sampled lines they give the end marker{' '}
+              {local.end_marker_loss.toFixed(2)} nats at the last place of the window (it is their first choice
+              in {local.rows_where_the_end_marker_is_the_top_prediction} of
+              the {data.shift.label_after_a_cut.rows_cut}) and the token the text
+              really continues with {local.next_token_of_the_text_loss.toFixed(1)}. That model ends a long text
+              at its {data.pretraining.max_length}th token whatever the text says.
+            </>
+          )}
+          {released && (
+            <>
+              {' '}The released weights show no such habit on the same rows
+              ({released.end_marker_loss.toFixed(1)} nats for the end marker and{' '}
+              {released.next_token_of_the_text_loss.toFixed(1)} for the true token), so they were probably not
+              trained on rows cut at this length. How they were trained could not be checked here.
+            </>
+          )}
+          {' '}Lesson 8 meets the habit again, because it fine-tunes from the weights of lesson 7.
         </p>
       )}
       <p>
@@ -460,7 +488,8 @@ export default function Data() {
         </table>
       </div>
       <p>
-        From lesson 11 on, the loss itself changes. Until then, when a loss curve moves, the two questions to
+        Lesson 10 adds a term to this loss and from lesson 11 on the loss itself changes. Until then, when a
+        loss curve moves, the two questions to
         ask are the ones from this lesson: what text was it, and which positions were counted.
       </p>
 

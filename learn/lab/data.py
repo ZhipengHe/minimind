@@ -208,7 +208,37 @@ def main():
     is_end = targets == tok.eos_token_id
     end_loss = lambda rows: per_position[rows][is_end[rows]].mean().item()  # noqa: E731
 
+    # What training on that label teaches. On the cut rows among the first 400 sampled lines, the
+    # cost at the last place of the window of the end marker (the label) and of the token the text
+    # really continues with: for the released weights and, when the pretraining run of lesson 7 has
+    # been made on this machine with this dataset code, for the weights it produced.
+    cut_rows = [i for i in range(400) if raw_len[i] > PRETRAIN_LEN]
+    cut_ids = torch.stack([pre[i][0] for i in cut_rows])
+    continues_with = torch.tensor([tok(texts[i], add_special_tokens=False).input_ids[PRETRAIN_LEN - 2] for i in cut_rows])
+    assert (cut_ids[:, -1] == tok.eos_token_id).all()
+
+    def at_the_limit(weights):
+        if not weights.exists():
+            return None
+        net = MiniMindForCausalLM(MiniMindConfig())
+        net.load_state_dict({k: v.float() for k, v in torch.load(weights, map_location="cpu", weights_only=True).items()}, strict=False)
+        net.eval()
+        with torch.no_grad():
+            last = torch.cat([net(rows).logits[:, -2] for rows in cut_ids.split(16)])
+        end = F.cross_entropy(last, cut_ids[:, -1], reduction="none")
+        true = F.cross_entropy(last, continues_with, reduction="none")
+        return {"end_marker_loss": round(end.mean().item(), 2), "next_token_of_the_text_loss": round(true.mean().item(), 2),
+                "rows_where_the_end_marker_is_the_top_prediction": int((last.argmax(-1) == tok.eos_token_id).sum())}
+
+    label_after_a_cut = {
+        "lines": 400,
+        "rows_cut": len(cut_rows),
+        "released_weights": at_the_limit(REPO / "out" / "pretrain_768.pth"),
+        "weights_pretrained_on_this_machine": at_the_limit(REPO / "out" / "local_pretrain_768.pth"),
+    }
+
     shift = {
+        "label_after_a_cut": label_after_a_cut,
         "examples": 16,
         "examples_truncated": int(cut.sum()),
         "model_loss": round(out.loss.item(), 4),
@@ -239,6 +269,7 @@ def main():
     print(f"loss on 16 examples: model {shift['model_loss']}, by hand {shift['by_hand_loss']}, "
           f"without the shift {shift['no_shift_loss']}, counting padding {shift['padding_counted_loss']}")
     print({k: v for k, v in shift.items()})
+    print(label_after_a_cut)
     print(f"pretraining tokens lost to truncation: {pretrain['tokens_lost_share']:.1%}")
     print(f"wrote {OUT.relative_to(REPO)}")
 

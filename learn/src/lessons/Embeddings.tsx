@@ -14,14 +14,18 @@ interface ResidualResult {
   initial: { entry_std: number; mean_row_norm: number };
   residual: {
     texts: number; positions: number; final_stream_rms: number; final_start_marker_stream_rms: number;
-    layers: (StreamRow & { mean_share: number; attention_cosine: number; feed_forward_cosine: number; start_marker_stream_rms: number })[];
+    layers: (StreamRow & { stream_after_attention_rms: number; mean_share: number; attention_cosine: number; feed_forward_cosine: number; start_marker_stream_rms: number })[];
   };
   lens: LensPrompt[];
-  lens_all_positions: { positions: number; by_depth: { after_block: number; agrees_with_final: number; mean_log_prob_of_final: number }[] };
+  lens_all_positions: {
+    positions: number; share_of_positions_where_final_never_fell: number;
+    by_depth: { after_block: number; agrees_with_final: number; mean_log_prob_of_final: number; share_of_positions_where_final_fell: number | null }[];
+  };
   norms: { scale_up_change: number; scale_down_change: number; tiny_scale_change: number; shift_change: number; layer_norm_shift_change: number; unit_gain_output_rms: number; eps: number; gains: { name: string; mean: number; min: number; max: number }[] };
   embedding: {
     rows: number; width: number; lines_counted: number; tokens_counted: number; never_seen: number; mean_norm: number; norm_frequency_spearman: number;
     norm_frequency_spearman_all_tokens: number; shortest_row_norm: number; never_seen_mean_norm: number;
+    bytes_no_valid_text_contains: { tokens: number; mean_norm: number; shortest: number; longest: number };
     most_frequent: { piece: string; occurrences: number; row_norm: number }[];
     depth_zero: { tokens_returning_themselves: number; lowest_self_probability: number };
     bands: { ranks: [number, number]; tokens: number; mean_norm: number; occurrences_min: number; occurrences_max: number }[];
@@ -47,6 +51,11 @@ const listed = (items: (string | number)[]) => (items.length < 2 ? items.join(''
 export default function Embeddings() {
   const data = useResult<ResidualResult>('residual.json');
   const finalGain = data?.norms.gains.find(g => g.name === 'norm')?.mean;
+  const last = data?.residual.layers[data.residual.layers.length - 1];
+  // The last feed-forward update against the stream that layer reads, which is the stream after attention.
+  const lastWrites = last ? last.feed_forward_update_rms / last.stream_after_attention_rms : NaN;
+  // From block 2 on, the share of positions where a block lowered the final choice's log-probability.
+  const fell = data?.lens_all_positions.by_depth.slice(2).map(d => d.share_of_positions_where_final_fell ?? 0) ?? [];
   const share = (group: string) => data?.parameters.groups.find(g => g.name.startsWith(group))?.share ?? 0;
   return (
     <>
@@ -142,9 +151,10 @@ export default function Embeddings() {
       <p>
         Read the rows one by one when you load the table. The Chinese tokens and the numerals behave as the
         claim says: their neighbours are related words. Not every row is that good. The neighbours of the English
-        word “ cat” are unrelated fragments at low similarity, although other English words in the table do
-        well. A row can only be as good as the contexts its token was seen in, and English is a small
-        minority of this model's training text.
+        word “ cat” are unrelated fragments, although other English words in the table do well. The table
+        does not show why: the cosines of that row are in the same range as those of rows that read well.
+        English is a small minority of this model's training text, which may be part of it, but it does not
+        separate this row from the English rows that came out better.
       </p>
       <p>
         Lesson 1 argued that rare tokens receive little informative training signal. It is tempting to look
@@ -177,9 +187,14 @@ export default function Embeddings() {
               Before training every entry is drawn with a standard deviation of {d.initial.entry_std.toFixed(2)} (the
               transformers library's default, applied when the model calls <code>post_init()</code>), which
               makes every row about {d.initial.mean_row_norm.toFixed(2)} long. No row is still there. The shortest
-              is {d.embedding.shortest_row_norm.toFixed(2)}, and the {d.embedding.never_seen.toLocaleString('en')} tokens
-              that never occur in {d.embedding.tokens_counted.toLocaleString('en')} tokens of text
-              average {d.embedding.never_seen_mean_norm.toFixed(2)}, about twice their starting length.
+              is {d.embedding.shortest_row_norm.toFixed(2)}. Even
+              the {d.embedding.bytes_no_valid_text_contains.tokens} single-byte tokens that no text can contain
+              (byte values that valid UTF-8 never uses) have rows{' '}
+              {d.embedding.bytes_no_valid_text_contains.mean_norm.toFixed(2)} long on average,
+              about {(d.embedding.bytes_no_valid_text_contains.mean_norm / d.initial.mean_row_norm).toFixed(1)} times
+              their starting length. The {d.embedding.never_seen.toLocaleString('en')} tokens absent from
+              the {d.embedding.tokens_counted.toLocaleString('en')} tokens of text counted here, most of them
+              merely rare, average {d.embedding.never_seen_mean_norm.toFixed(2)}.
             </p>
             <p>
               The reason is the tied matrix. In its output role every row receives a gradient at every
@@ -188,7 +203,7 @@ export default function Embeddings() {
               of {d.embedding.norm_frequency_spearman.toFixed(2)} over the tokens that occur, but not in a simple
               way: the two most frequent tokens of all,{' '}
               {d.embedding.most_frequent.slice(0, 2).map((t, i) => <span key={i}>{i > 0 && ' and '}“{t.piece}” ({t.row_norm.toFixed(2)})</span>)},
-              have rows as short as the never-seen ones. Row length, then, is not a measure of how
+              have rows as short as those of the tokens absent from the sample. Row length, then, is not a measure of how
               well a token has been learned. What a rare row lacks is not movement but informative
               movement: it is pushed at every position and pulled towards its own contexts only on the few
               occasions its token occurs.
@@ -244,7 +259,8 @@ export default function Embeddings() {
           <p>
             Read the figure from the top once it is open. The embedding is a small vector. By the last block
             the stream is about {Math.round(data.residual.layers[data.residual.layers.length - 1].stream_rms / data.residual.layers[0].stream_rms)} times
-            larger, and the final feed-forward layer writes an update larger than the stream it reads. The
+            larger, and the final feed-forward layer writes an update about as large as the stream it reads
+            ({lastWrites.toFixed(2)} times its size). The
             numbers are root mean squares over {data.residual.positions.toLocaleString('en')} positions
             of {data.residual.texts} real texts. The first position of each text is left out: it always holds the
             start marker, and its stream behaves differently, growing
@@ -263,10 +279,12 @@ export default function Embeddings() {
           <p>
             And why do the updates themselves grow with depth? Every reader of the stream looks at a
             normalised copy, so an update matters to later readers only in proportion to the stream's
-            current size. In a stream that has grown, a block must write more to be heard. Measured against
-            the stream it reads, each feed-forward layer after the first writes
-            between {Math.min(...data.residual.layers.slice(1).map(l => l.feed_forward_update_rms / l.stream_rms)).toFixed(1)} and{' '}
-            {Math.max(...data.residual.layers.slice(1).map(l => l.feed_forward_update_rms / l.stream_rms)).toFixed(1)} times
+            current size. One reading is that in a stream that has grown, a block must write more to be
+            heard. The measurement shows only that the updates keep pace with the stream, not why. Measured
+            against the stream it reads, which is the stream after attention has written to it, each
+            feed-forward layer after the first writes
+            between {Math.min(...data.residual.layers.slice(1).map(l => l.feed_forward_update_rms / l.stream_after_attention_rms)).toFixed(1)} and{' '}
+            {Math.max(...data.residual.layers.slice(1).map(l => l.feed_forward_update_rms / l.stream_after_attention_rms)).toFixed(1)} times
             its size.
           </p>
         </>
@@ -468,8 +486,12 @@ export default function Embeddings() {
           <p>
             Both readings hold at once. The final choice becomes the lens's favourite late: two blocks
             before the end it leads at only {(data.lens_all_positions.by_depth[data.lens_all_positions.by_depth.length - 3].agrees_with_final * 100).toFixed(0)}%
-            of positions. Yet its log-probability rises at every single block, so the answer is being
-            assembled all the way through.
+            of positions. Yet its average log-probability rises at every block, so on average the answer is
+            being assembled all the way through. A single position does not climb that smoothly. From block 2
+            on, each block lowers the log-probability of the final choice
+            at {(Math.min(...fell) * 100).toFixed(0)}% to {(Math.max(...fell) * 100).toFixed(0)}% of the positions,
+            and at only {(data.lens_all_positions.share_of_positions_where_final_never_fell * 100).toFixed(0)}% of
+            them does it never fall.
           </p>
         </>
       )}

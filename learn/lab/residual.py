@@ -92,11 +92,15 @@ def main():
         texts = [json.loads(line)["text"] for line in islice(f, 5000)]
     # Position 0 always holds the start marker and behaves unlike every other position (its
     # stream grows several times larger), so it is measured apart from the rest.
-    keys = ("stream", "attention", "feed_forward", "mean_share", "attention_cosine", "feed_forward_cosine", "start_marker_stream")
+    keys = ("stream", "stream_after_attention", "attention", "feed_forward", "mean_share", "attention_cosine",
+            "feed_forward_cosine", "start_marker_stream")
     sums = [{k: 0.0 for k in keys} for _ in layers]
     final_sq, final_start, positions, n_texts = 0.0, 0.0, 0, 32
     lens_agree = [0] * (len(layers) + 1)
     lens_logp = [0.0] * (len(layers) + 1)
+    # The averages hide single positions: count where the final choice loses probability at a block.
+    lens_falls = [0] * (len(layers) + 1)
+    lens_never_falls = 0
     captured = {}
 
     def before(i):
@@ -120,6 +124,8 @@ def main():
             h, attn, mlp = captured[("in", i)][0], captured[("attn", i)][0], captured[("mlp", i)][0]
             rest, a_rest, m_rest = h[1:], attn[1:], mlp[1:]
             sums[i]["stream"] += rest.pow(2).sum().item()
+            # the stream the feed-forward layer reads: after attention has written to it
+            sums[i]["stream_after_attention"] += (rest + a_rest).pow(2).sum().item()
             sums[i]["attention"] += a_rest.pow(2).sum().item()
             sums[i]["feed_forward"] += m_rest.pow(2).sum().item()
             # how much of a hidden vector's squared size is its mean over the 768 dimensions
@@ -134,11 +140,18 @@ def main():
         # The output layer applied to the stream after every block, at every position.
         final_top = final_logits.argmax(-1)
         states = [captured[("in", i)][0][1:] for i in range(len(layers))] + [final[1:]]
+        earlier, never_fell = None, torch.ones(n, dtype=torch.bool)
         for depth, state in enumerate(states):
             with torch.no_grad():
                 log_p = F.log_softmax(model.lm_head(model.model.norm(state)), -1)
             lens_agree[depth] += int((log_p.argmax(-1) == final_top).sum())
-            lens_logp[depth] += log_p.gather(1, final_top[:, None]).sum().item()
+            of_final = log_p.gather(1, final_top[:, None])[:, 0]
+            lens_logp[depth] += of_final.sum().item()
+            if earlier is not None:
+                lens_falls[depth] += int((of_final < earlier).sum())
+                never_fell &= of_final >= earlier
+            earlier = of_final
+        lens_never_falls += int(never_fell.sum())
     for h in hooks:
         h.remove()
     width = model.config.hidden_size
@@ -148,6 +161,7 @@ def main():
         "layers": [{
             "layer": i + 1,
             "stream_rms": math.sqrt(sums[i]["stream"] / (positions * width)),
+            "stream_after_attention_rms": math.sqrt(sums[i]["stream_after_attention"] / (positions * width)),
             "attention_update_rms": math.sqrt(sums[i]["attention"] / (positions * width)),
             "feed_forward_update_rms": math.sqrt(sums[i]["feed_forward"] / (positions * width)),
             "mean_share": sums[i]["mean_share"] / positions,
@@ -161,7 +175,11 @@ def main():
     lens_all = {
         "positions": positions,
         "by_depth": [{"after_block": d, "agrees_with_final": lens_agree[d] / positions,
-                      "mean_log_prob_of_final": lens_logp[d] / positions} for d in range(len(layers) + 1)],
+                      "mean_log_prob_of_final": lens_logp[d] / positions,
+                      # Share of positions where this block lowered the log-probability of the final choice.
+                      "share_of_positions_where_final_fell": lens_falls[d] / positions if d else None}
+                     for d in range(len(layers) + 1)],
+        "share_of_positions_where_final_never_fell": lens_never_falls / positions,
     }
 
     # ---- reading the stream early: the output layer applied after every block -----------
@@ -268,6 +286,10 @@ def main():
         return torch.corrcoef(torch.stack([rank([counts[i] for i in ids]), rank(row_norm[ids].tolist())]))[0, 1].item()
 
     spearman = spearman_over(seen)
+    # Rows whose token cannot occur at all: the 13 byte values that valid UTF-8 never contains
+    # (0xC0, 0xC1 and 0xF5 to 0xFF). Most tokens absent from a sample of text are only rare.
+    impossible = [tok.convert_tokens_to_ids(chr(b)) for b in (0xC0, 0xC1, *range(0xF5, 0x100))]
+    assert len(set(impossible)) == 13 and tok.unk_token_id not in impossible and not any(counts[i] for i in impossible)
     # At depth zero the output layer is applied to an embedding row. Does every token come back?
     with torch.no_grad():
         zero = F.log_softmax(model.lm_head(model.model.norm(emb)), -1)
@@ -277,6 +299,8 @@ def main():
         "never_seen": len(unseen), "mean_norm": row_norm.mean().item(),
         "norm_frequency_spearman": spearman, "norm_frequency_spearman_all_tokens": spearman_over(list(range(emb.size(0)))),
         "shortest_row_norm": row_norm.min().item(), "never_seen_mean_norm": row_norm[unseen].mean().item(),
+        "bytes_no_valid_text_contains": {"tokens": len(impossible), "mean_norm": row_norm[impossible].mean().item(),
+                                         "shortest": row_norm[impossible].min().item(), "longest": row_norm[impossible].max().item()},
         "most_frequent": [{"piece": tok.decode([i]), "occurrences": counts[i], "row_norm": row_norm[i].item()} for i in order[:5]],
         "depth_zero": {"tokens_returning_themselves": int((zero.argmax(-1) == torch.arange(emb.size(0))).sum()),
                        "lowest_self_probability": self_p.min().item()},
@@ -299,6 +323,8 @@ def main():
         print(f"block {row['layer']}: cosines {row['attention_cosine']:+.2f} {row['feed_forward_cosine']:+.2f}, "
               f"start marker stream {row['start_marker_stream_rms']:.2f}")
     print("lens over all positions:", [(round(d["agrees_with_final"], 2), round(d["mean_log_prob_of_final"], 1)) for d in lens_all["by_depth"]])
+    print("falls:", [d["share_of_positions_where_final_fell"] for d in lens_all["by_depth"]], lens_all["share_of_positions_where_final_never_fell"])
+    print("stream after attention:", [round(r["stream_after_attention_rms"], 4) for r in residual["layers"]], embedding["bytes_no_valid_text_contains"])
     print("initial:", initial, "| shortest row", embedding["shortest_row_norm"], "| never seen", embedding["never_seen_mean_norm"])
     print("most frequent:", embedding["most_frequent"])
     print("depth zero:", embedding["depth_zero"], "| spearman all", embedding["norm_frequency_spearman_all_tokens"])

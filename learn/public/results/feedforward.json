@@ -131,7 +131,19 @@
      "either_sign_next_in_promoted": 0.006496710702776909,
      "either_sign_shuffled_next_is_top_promoted": 0.00019736842077691107,
      "either_sign_shuffled_next_in_promoted": 0.002064144762698561,
-     "largest_activations_that_are_negative": 0.5045230388641357
+     "largest_activations_that_are_negative": 0.5045230388641357,
+     "either_sign_by_sign": {
+      "positive": {
+       "kept_activations": 6025,
+       "next_is_top_promoted": 0.0009958506561815739,
+       "next_in_promoted": 0.006141078658401966
+      },
+      "negative": {
+       "kept_activations": 6135,
+       "next_is_top_promoted": 0.0014669926604256034,
+       "next_in_promoted": 0.0068459659814834595
+      }
+     }
     },
     {
      "layer": 2,
@@ -143,7 +155,19 @@
      "either_sign_next_in_promoted": 0.006003289483487606,
      "either_sign_shuffled_next_is_top_promoted": 0.00032072369067464023,
      "either_sign_shuffled_next_in_promoted": 0.0026398026384413242,
-     "largest_activations_that_are_negative": 0.49991777539253235
+     "largest_activations_that_are_negative": 0.49991777539253235,
+     "either_sign_by_sign": {
+      "positive": {
+       "kept_activations": 6081,
+       "next_is_top_promoted": 0.0004933399031870067,
+       "next_in_promoted": 0.006577865686267614
+      },
+      "negative": {
+       "kept_activations": 6079,
+       "next_is_top_promoted": 0.0004935022443532944,
+       "next_in_promoted": 0.005428524222224951
+      }
+     }
     },
     {
      "layer": 3,
@@ -155,7 +179,19 @@
      "either_sign_next_in_promoted": 0.008717105723917484,
      "either_sign_shuffled_next_is_top_promoted": 0.0001891447405796498,
      "either_sign_shuffled_next_in_promoted": 0.0027960526407696308,
-     "largest_activations_that_are_negative": 0.49177631735801697
+     "largest_activations_that_are_negative": 0.49177631735801697,
+     "either_sign_by_sign": {
+      "positive": {
+       "kept_activations": 6180,
+       "next_is_top_promoted": 0.0006472491659224033,
+       "next_in_promoted": 0.007281553465873003
+      },
+      "negative": {
+       "kept_activations": 5980,
+       "next_is_top_promoted": 0.0015050166985020041,
+       "next_in_promoted": 0.010200669057667255
+      }
+     }
     },
     {
      "layer": 4,
@@ -167,7 +203,19 @@
      "either_sign_next_in_promoted": 0.008717105723917484,
      "either_sign_shuffled_next_is_top_promoted": 0.0003125000002910383,
      "either_sign_shuffled_next_in_promoted": 0.002754934201948345,
-     "largest_activations_that_are_negative": 0.5005756616592407
+     "largest_activations_that_are_negative": 0.5005756616592407,
+     "either_sign_by_sign": {
+      "positive": {
+       "kept_activations": 6073,
+       "next_is_top_promoted": 0.0004939897917211056,
+       "next_in_promoted": 0.01020912267267704
+      },
+      "negative": {
+       "kept_activations": 6087,
+       "next_is_top_promoted": 0.00032856909092515707,
+       "next_in_promoted": 0.007228519767522812
+      }
+     }
     },
     {
      "layer": 5,
@@ -179,7 +227,19 @@
      "either_sign_next_in_promoted": 0.014144737273454666,
      "either_sign_shuffled_next_is_top_promoted": 0.0003371710539795458,
      "either_sign_shuffled_next_in_promoted": 0.0025986842112615703,
-     "largest_activations_that_are_negative": 0.5044407844543457
+     "largest_activations_that_are_negative": 0.5044407844543457,
+     "either_sign_by_sign": {
+      "positive": {
+       "kept_activations": 6026,
+       "next_is_top_promoted": 0.002489213366061449,
+       "next_in_promoted": 0.014271490275859833
+      },
+      "negative": {
+       "kept_activations": 6134,
+       "next_is_top_promoted": 0.0021193348802626133,
+       "next_in_promoted": 0.014020214788615704
+      }
+     }
     },
     {
      "layer": 6,
@@ -191,7 +251,19 @@
      "either_sign_next_in_promoted": 0.02187499962747097,
      "either_sign_shuffled_next_is_top_promoted": 0.0002960526297101751,
      "either_sign_shuffled_next_in_promoted": 0.00282894738484174,
-     "largest_activations_that_are_negative": 0.4935855269432068
+     "largest_activations_that_are_negative": 0.4935855269432068,
+     "either_sign_by_sign": {
+      "positive": {
+       "kept_activations": 6158,
+       "next_is_top_promoted": 0.002598246093839407,
+       "next_in_promoted": 0.020623579621315002
+      },
+      "negative": {
+       "kept_activations": 6002,
+       "next_is_top_promoted": 0.004665111657232046,
+       "next_in_promoted": 0.023158947005867958
+      }
+     }
     },
     {
      "layer": 7,
@@ -203,7 +275,19 @@
      "either_sign_next_in_promoted": 0.03009868413209915,
      "either_sign_shuffled_next_is_top_promoted": 0.0002302631619386375,
      "either_sign_shuffled_next_in_promoted": 0.0029605263378471138,
-     "largest_activations_that_are_negative": 0.49580591917037964
+     "largest_activations_that_are_negative": 0.49580591917037964,
+     "either_sign_by_sign": {
+      "positive": {
+       "kept_activations": 6131,
+       "next_is_top_promoted": 0.007339749019593,
+       "next_in_promoted": 0.02805415168404579
+      },
+      "negative": {
+       "kept_activations": 6029,
+       "next_is_top_promoted": 0.008956708945333958,
+       "next_in_promoted": 0.03217780590057373
+      }
+     }
     },
     {
      "layer": 8,
@@ -215,7 +299,19 @@
      "either_sign_next_in_promoted": 0.04514802619814873,
      "either_sign_shuffled_next_is_top_promoted": 0.0002960526384413242,
      "either_sign_shuffled_next_in_promoted": 0.0023355263285338877,
-     "largest_activations_that_are_negative": 0.49514803290367126
+     "largest_activations_that_are_negative": 0.49514803290367126,
+     "either_sign_by_sign": {
+      "positive": {
+       "kept_activations": 6139,
+       "next_is_top_promoted": 0.013031437993049622,
+       "next_in_promoted": 0.04479556903243065
+      },
+      "negative": {
+       "kept_activations": 6021,
+       "next_is_top_promoted": 0.015279853716492653,
+       "next_in_promoted": 0.045507390052080154
+      }
+     }
     }
    ]
   },
@@ -3919,7 +4015,9 @@
   "overrides": {
    "as_routed": 1.3017545938491821,
    "second_choice_everywhere": 6.910765647888184,
-   "random_expert_everywhere": 6.847204208374023,
+   "third_choice_everywhere": 7.859068870544434,
+   "last_choice_everywhere": 8.87794017791748,
+   "another_expert_everywhere": 7.966938495635986,
    "second_choice_in_one_block": [
     3.3725197315216064,
     2.4115278720855713,
@@ -3929,6 +4027,36 @@
     1.8795956373214722,
     1.5985714197158813,
     1.8918421268463135
+   ],
+   "third_choice_in_one_block": [
+    4.5607404708862305,
+    2.569309711456299,
+    2.2446768283843994,
+    2.2174010276794434,
+    2.159580707550049,
+    1.9686602354049683,
+    1.7510420083999634,
+    2.0125062465667725
+   ],
+   "last_choice_in_one_block": [
+    5.862697124481201,
+    3.8006508350372314,
+    2.4512529373168945,
+    2.2858691215515137,
+    2.190554618835449,
+    1.9937301874160767,
+    1.9095736742019653,
+    2.152968406677246
+   ],
+   "another_expert_in_one_block": [
+    4.9656219482421875,
+    2.8539528846740723,
+    2.2298357486724854,
+    2.1867213249206543,
+    2.1207940578460693,
+    1.9507067203521729,
+    1.7466881275177002,
+    2.0219571590423584
    ],
    "output_removed_everywhere": 10.19914722442627,
    "output_averaged_everywhere": 10.782899856567383,
@@ -4154,7 +4282,23 @@
    "balance_loss_if_even": 0.004,
    "balance_loss_if_one_expert": 0.016,
    "router_gradient_from_task_loss": 0.33680468797683716,
-   "router_gradient_from_balance_loss": 0.0002612470125313848
+   "router_gradient_from_balance_loss": 0.0002612470125313848,
+   "over_batches": {
+    "batches": 8,
+    "ratio_lowest": 283.9720153808594,
+    "ratio_highest": 1409.536865234375,
+    "ratio_of_the_averaged_gradients": 495.58197021484375,
+    "cosine_between_batches_task": {
+     "mean": 0.018169153980644687,
+     "lowest": -0.1694297343492508,
+     "highest": 0.4364311397075653
+    },
+    "cosine_between_batches_balance": {
+     "mean": 0.2334897801546114,
+     "lowest": -0.6950302124023438,
+     "highest": 0.9194596409797668
+    }
+   }
   },
   "example": {
    "gloss": "User: Introduce Beijing in one sentence. Assistant: Beijing is the capital of China, and a famous cultural city with more than three thousand years of history.",

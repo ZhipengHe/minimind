@@ -121,30 +121,51 @@ def main():
     pretrain_file = REPO / "dataset" / "pretrain_t2t_mini.jsonl"
     if pretrain_file.exists():
         counts = Counter()
-        groups = {"mostly_chinese": [0, 0, 0], "mostly_ascii": [0, 0, 0]}
+        # The same counts over four times as much text, to see which figures depend on the sample's size.
+        larger_counts, larger_records = Counter(), 0
+        # The mostly-ASCII records are split again by the accented letters of French and Spanish:
+        # translations into those languages are ASCII by bytes but are not English.
+        groups = {"mostly_chinese": [0, 0, 0], "mostly_ascii": [0, 0, 0],
+                  "mostly_ascii_with_accented_letters": [0, 0, 0], "mostly_ascii_without_accented_letters": [0, 0, 0]}
+        accented = set("àâçéèêëîïôûùüÿœáíóúñ¿¡")
         records = 0
         with pretrain_file.open(encoding="utf-8") as f:
             for line in f:
-                if records >= 30000:
+                if larger_records >= 120000:
                     break
                 text = json.loads(line)["text"]
                 ids_ = tok.encode(text)
+                larger_counts.update(ids_)
+                larger_records += 1
+                if records >= 30000:
+                    continue
                 counts.update(ids_)
                 data = text.encode("utf-8")
                 ascii_share = sum(b < 128 for b in data) / max(1, len(data))
                 key = "mostly_chinese" if ascii_share < 0.1 else "mostly_ascii" if ascii_share > 0.9 else None
-                if key:
+                keys = [key] if key else []
+                if key == "mostly_ascii":
+                    # At least one accented letter in 200 characters.
+                    often = sum(c in accented for c in text.lower()) * 200 >= len(text)
+                    keys.append("mostly_ascii_with_accented_letters" if often else "mostly_ascii_without_accented_letters")
+                for key in keys:
                     groups[key][0] += 1
                     groups[key][1] += len(data)
                     groups[key][2] += len(ids_)
                 records += 1
         ranked = sorted(counts.values(), reverse=True)
         total = sum(ranked)
-        # Least-squares slope of log frequency on log rank, over ranks 10 to 3000.
-        xs = [math.log(r) for r in range(10, 3001)]
-        ys = [math.log(ranked[r - 1]) for r in range(10, 3001)]
-        mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
-        slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)
+
+        # Least-squares slope of log frequency on log rank between two ranks.
+        def fitted_slope(first, last):
+            xs = [math.log(r) for r in range(first, last + 1)]
+            ys = [math.log(ranked[r - 1]) for r in range(first, last + 1)]
+            mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+            return sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)
+
+        slope = fitted_slope(10, 3000)
+        control = {t["id"] for t in raw["added_tokens"]}
+        larger_ranked = list(larger_counts.values())
         curve_ranks = sorted({min(len(ranked), round(10 ** (k / 8))) for k in range(0, 31)})
         corpus = {
             "file": "dataset/pretrain_t2t_mini.jsonl",
@@ -152,9 +173,20 @@ def main():
             "tokens": total,
             "distinct_tokens": len(ranked),
             "never_seen": len(vocab_ids(raw)) - len(ranked),
+            "never_seen_control_tokens": len(control - set(counts)),
             "slope": round(slope, 3),
+            "slope_ranks_10_to_1000": round(fitted_slope(10, 1000), 3),
+            "slope_ranks_1000_to_3000": round(fitted_slope(1000, 3000), 3),
             "top_share": {str(k): round(sum(ranked[:k]) / total, 4) for k in (10, 100, 1000)},
             "seen_under_100_times": sum(c < 100 for c in ranked),
+            "share_of_the_file": round(records / sum(1 for _ in pretrain_file.open(encoding="utf-8")), 4),
+            "larger_sample": {
+                "records": larger_records,
+                "tokens": sum(larger_ranked),
+                "never_seen": len(vocab_ids(raw)) - len(larger_ranked),
+                "never_seen_control_tokens": len(control - set(larger_counts)),
+                "seen_under_100_times": sum(c < 100 for c in larger_ranked),
+            },
             "curve": [{"rank": r, "count": ranked[r - 1]} for r in curve_ranks],
             "bytes_per_token": {k: {"records": v[0], "bytes_per_token": round(v[1] / max(1, v[2]), 3)} for k, v in groups.items()},
         }

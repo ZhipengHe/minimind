@@ -861,6 +861,11 @@ export default function Attention() {
           const edgeCopy = Math.ceil(windowOf(d.window_edge.models[0]) / r.passage_tokens);
           const copy = (p: PairTest, c: number) => (p.key === 'as_trained' ? r.loss_off : p.loss_per_copy)?.[c - 1];
           const shown = (v: number | undefined) => (v === undefined ? 'not run' : v.toFixed(2));
+          const gain = (key: string, c: number) => (copy(t('as_trained'), c) ?? NaN) - (copy(t(key), c) ?? NaN);
+          const copies = Array.from({ length: r.copies }, (_, i) => i + 1);
+          // The first copy from which the fully slowed pairs alone gain more than the partly slowed ones on every later copy.
+          const fullLeadsFrom = copies.find(c => copies.filter(k => k >= c).every(k => gain('stretch_full_only', k) > gain('stretch_ramp_only', k)));
+          const slowedBeatsStopped = (copy(t('stretch_full_only'), r.copies) ?? NaN) < (copy(t('slow_pairs_still'), r.copies) ?? NaN);
           const slowed = 1 - d.yarn.pair_test_settings.speed_when_slowed;
           const still = d.rope.pairs - d.rope.pairs_turning_fully_in_pretraining_window;
           const ramp = d.rope.pairs - d.yarn.pairs_unchanged - d.yarn.pairs_fully_stretched;
@@ -930,13 +935,17 @@ export default function Attention() {
               </p>
               <p>
                 So the argument for the method holds here only in part. The slow pairs do cause harm far past
-                the window, and slowing them removes part of it. But slowing them {d.yarn.settings.factor} times is no
-                better than stopping them ({shown(copy(t('stretch_full_only'), r.copies))} against{' '}
-                {shown(copy(t('slow_pairs_still'), r.copies))} on copy {r.copies}): the model was not using what they
-                encode, so there was no distance information to preserve. And the largest effects of the flag,
-                good and bad, come from the partly slowed pairs, which the model does rely on inside its
-                window (the difference between rows 2 and 3 is made up of such pairs). Why changing their
-                speed helps on a repeated passage, this lesson does not establish.
+                the window, and slowing them removes part of it. But slowing them {d.yarn.settings.factor} times
+                is {slowedBeatsStopped ? 'hardly' : 'no'} better than stopping them
+                ({shown(copy(t('stretch_full_only'), r.copies))} against{' '}
+                {shown(copy(t('slow_pairs_still'), r.copies))} on copy {r.copies}): the model was hardly using what
+                they encode, so there was little distance information to preserve. And the flag’s cost on
+                ordinary text, the loss of the end-of-window cue and its gain on the copies just past the
+                window come from the partly slowed pairs, which the model does rely on inside its
+                window (the difference between rows 2 and 3 is made up of such pairs).
+                {fullLeadsFrom === undefined ? null : <> Only from copy {fullLeadsFrom} on do the fully slowed
+                pairs alone give the larger gain.</>} Why changing the speed of the partly slowed pairs helps
+                on a repeated passage, this lesson does not establish.
               </p>
               <p>
                 Some details of this implementation are worth knowing before relying on it.
@@ -947,7 +956,9 @@ export default function Attention() {
                 where the paper’s is a straight line in the number of turns a pair completes. The paper also
                 multiplies the scores by a factor that grows with the stretch
                 (by its rule, {((0.1 * Math.log(d.yarn.settings.factor) + 1) ** 2).toFixed(2)} for a stretch
-                of {d.yarn.settings.factor}); here that multiplier, <code>attention_factor</code>, is left
+                of {d.yarn.settings.factor}). The setting for it here, <code>attention_factor</code>, multiplies
+                the queries and the keys alike and so enters the scores squared: the paper’s rule corresponds
+                to a value of {(0.1 * Math.log(d.yarn.settings.factor) + 1).toFixed(2)}, and it is left
                 at {d.yarn.settings.attention_factor.toFixed(1)}. The paper reports the method both with a short
                 fine-tune at the longer length and without any, and for use without fine-tuning it proposes
                 a stretch that is recomputed as the input grows. This repository applies one fixed stretch to

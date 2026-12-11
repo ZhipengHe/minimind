@@ -387,13 +387,24 @@
     "tokens": 6131864,
     "distinct_tokens": 6174,
     "never_seen": 226,
+    "never_seen_control_tokens": 36,
     "slope": -0.913,
+    "slope_ranks_10_to_1000": -0.671,
+    "slope_ranks_1000_to_3000": -1.486,
     "top_share": {
       "10": 0.1522,
       "100": 0.32,
       "1000": 0.7359
     },
     "seen_under_100_times": 2256,
+    "share_of_the_file": 0.0236,
+    "larger_sample": {
+      "records": 120000,
+      "tokens": 23380728,
+      "never_seen": 120,
+      "never_seen_control_tokens": 36,
+      "seen_under_100_times": 1245
+    },
     "curve": [
       {
         "rank": 1,
@@ -520,6 +531,14 @@
       "mostly_ascii": {
         "records": 22,
         "bytes_per_token": 2.875
+      },
+      "mostly_ascii_with_accented_letters": {
+        "records": 7,
+        "bytes_per_token": 2.193
+      },
+      "mostly_ascii_without_accented_letters": {
+        "records": 15,
+        "bytes_per_token": 3.269
       }
     }
   }

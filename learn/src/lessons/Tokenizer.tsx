@@ -27,11 +27,20 @@ interface TokenizerResult {
     tokens: number;
     distinct_tokens: number;
     never_seen: number;
+    never_seen_control_tokens: number;
     slope: number;
+    slope_ranks_10_to_1000: number;
+    slope_ranks_1000_to_3000: number;
     top_share: Record<string, number>;
     seen_under_100_times: number;
+    share_of_the_file: number;
+    /** The same counts over four times as many records. */
+    larger_sample: { records: number; tokens: number; never_seen: number; never_seen_control_tokens: number; seen_under_100_times: number };
     curve: { rank: number; count: number }[];
-    bytes_per_token: Record<'mostly_chinese' | 'mostly_ascii', { records: number; bytes_per_token: number }>;
+    bytes_per_token: Record<
+      'mostly_chinese' | 'mostly_ascii' | 'mostly_ascii_with_accented_letters' | 'mostly_ascii_without_accented_letters',
+      { records: number; bytes_per_token: number }
+    >;
   };
 }
 
@@ -42,10 +51,14 @@ const { Cite, Sources } = makeReferences(pickReferences([
   'zouhar2023', 'bostrom2020', 'xue2022',
 ]));
 
+const minus = (v: number) => v.toFixed(2).replace('-', '−');
+/** Share of the vocabulary's rows, in percent, that a sample saw fewer than 100 times or not at all. */
+const rare = (c: { seen_under_100_times: number; never_seen: number }, rows: number) =>
+  Math.round(((c.seen_under_100_times + c.never_seen) / rows) * 100);
 const visible = (piece: string) => piece.replace(/\n/g, '↵').replace(/ /g, '␣');
 
 /** Token counts against rank, both on log axes: a straight line is a power law. */
-function RankCurve({ curve, slope }: { curve: { rank: number; count: number }[]; slope: number }) {
+function RankCurve({ curve, head, tail }: { curve: { rank: number; count: number }[]; head: number; tail: number }) {
   const W = 560, H = 220, L = 46, B = 30, T = 10, R = 12;
   const maxRank = Math.log10(curve[curve.length - 1].rank);
   const maxCount = Math.log10(curve[0].count);
@@ -53,7 +66,7 @@ function RankCurve({ curve, slope }: { curve: { rank: number; count: number }[];
   const y = (count: number) => T + (1 - Math.log10(count) / maxCount) * (H - T - B);
   const decades = (top: number) => Array.from({ length: Math.floor(top) + 1 }, (_, k) => 10 ** k);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Token count against rank on log axes, falling with a slope of ${slope.toFixed(2)}`} style={{ maxInlineSize: W, inlineSize: '100%', blockSize: 'auto' }}>
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Token count against rank on log axes, falling with a slope of ${head.toFixed(2)} up to rank 1,000 and ${tail.toFixed(2)} beyond it`} style={{ maxInlineSize: W, inlineSize: '100%', blockSize: 'auto' }}>
       {decades(maxCount).map(c => (
         <g key={`c${c}`}>
           <line x1={L} x2={W - R} y1={y(c)} y2={y(c)} stroke="var(--line)" />
@@ -447,7 +460,7 @@ export default function Tokenizer() {
         <p>
           Two of the three scale with how often the token occurs. Frequencies in natural text are heavily
           skewed. Zipf's law, stated for words, says the <Tex>r</Tex>-th most common one occurs roughly in
-          proportion to <Tex>{'1/r'}</Tex>; tokens are not words, so the second table of the experiment
+          proportion to <Tex>{'1/r'}</Tex>; tokens are not words, so the chart in the experiment
           below measures the curve for this tokenizer instead of assuming it. With a vocabulary of 50,000
           and a small corpus, a large share of the rows would get very few pulls. A 6,400-token vocabulary
           keeps far more of its rows busy.
@@ -492,18 +505,28 @@ export default function Tokenizer() {
             <>
               <p>
                 How often each token occurs in {(data.corpus.tokens / 1e6).toFixed(1)} million tokens of pretraining
-                text, against its rank. On these log axes a power law is a straight line. The middle of the curve
-                is close to one: the fitted slope over ranks 10 to 3,000 is {data.corpus.slope.toFixed(2).replace('-', '−')},
-                a little flatter than the −1 of Zipf's law. The rarest tokens fall away much faster.
+                text, against its rank. On these log axes a power law is a straight line, and this curve is not
+                one. Up to rank 1,000 the fitted slope is {minus(data.corpus.slope_ranks_10_to_1000)}, flatter than
+                the −1 of Zipf's law, and from rank 1,000 to 3,000 it is {minus(data.corpus.slope_ranks_1000_to_3000)},
+                steeper. One line fitted over ranks 10 to 3,000 gives {minus(data.corpus.slope)}, which looks close
+                to Zipf's law only because it averages the two.
               </p>
-              <RankCurve curve={data.corpus.curve} slope={data.corpus.slope} />
+              <RankCurve curve={data.corpus.curve} head={data.corpus.slope_ranks_10_to_1000} tail={data.corpus.slope_ranks_1000_to_3000} />
               <p>
                 The 10 most frequent tokens account for {(data.corpus.top_share['10'] * 100).toFixed(0)}% of the
                 text and the top 1,000 for {(data.corpus.top_share['1000'] * 100).toFixed(0)}%. At the other
-                end, {data.corpus.seen_under_100_times.toLocaleString('en')} tokens occur fewer than 100 times
-                and {data.corpus.never_seen} of the {data.vocab_size.toLocaleString('en')} never occur at all. Together
-                that is {Math.round(((data.corpus.seen_under_100_times + data.corpus.never_seen) / data.vocab_size) * 100)}%
-                of the rows living on scraps, even at this vocabulary size.
+                end, {data.corpus.seen_under_100_times.toLocaleString('en')} tokens occur fewer than 100 times in
+                this sample, in which the most frequent one occurs {data.corpus.curve[0].count.toLocaleString('en')} times,
+                and {data.corpus.never_seen} of the {data.vocab_size.toLocaleString('en')} do not occur in it.
+                Together that is {rare(data.corpus, data.vocab_size)}% of the rows, but the figure measures the
+                sample as much as the rows. The {data.corpus.records.toLocaleString('en')} records
+                are {(data.corpus.share_of_the_file * 100).toFixed(1)}% of the file, so a token seen 99 times here
+                is expected about {(Math.round(99 / data.corpus.share_of_the_file / 100) * 100).toLocaleString('en')} times
+                in one pass over all of it. In {data.corpus.larger_sample.records.toLocaleString('en')} records the
+                same two counts are {data.corpus.larger_sample.seen_under_100_times.toLocaleString('en')} and{' '}
+                {data.corpus.larger_sample.never_seen}, or {rare(data.corpus.larger_sample, data.vocab_size)}% of the
+                rows. And {data.corpus.larger_sample.never_seen_control_tokens} of the absent tokens are control
+                tokens, which plain text cannot contain.
               </p>
             </>
           )}
@@ -527,8 +550,8 @@ export default function Tokenizer() {
           About the same: roughly 3.6 to 5 bytes per token for both. A Chinese character is three bytes, so
           1.68 characters per token is 5.02 bytes per token. Characters per token mostly measures how many
           bytes a script spends on each character, and most of the apparent gap is that. What is left
-          depends on the text. The line under the table shows it on the pretraining file, where Chinese
-          comes out ahead, as you would expect from merges learned on mostly Chinese data.
+          depends on the text. The lines under the table show it on the pretraining file, where Chinese
+          comes out somewhat ahead, as you would expect from merges learned on mostly Chinese data.
         </p>
       </Predict>
       <Experiment<TokenizerResult>
@@ -563,8 +586,14 @@ export default function Tokenizer() {
               {data.corpus.bytes_per_token.mostly_chinese.records.toLocaleString('en')} that are almost entirely
               Chinese average {data.corpus.bytes_per_token.mostly_chinese.bytes_per_token.toFixed(2)} bytes per
               token, and the {data.corpus.bytes_per_token.mostly_ascii.records} that are almost entirely ASCII
-              average {data.corpus.bytes_per_token.mostly_ascii.bytes_per_token.toFixed(2)}. (The second group
-              is small; read its figure as rough.)
+              average {data.corpus.bytes_per_token.mostly_ascii.bytes_per_token.toFixed(2)}. The second group is
+              small and mixed. {data.corpus.bytes_per_token.mostly_ascii_with_accented_letters.records} of its
+              records carry the accented letters of French or Spanish (they are translation exercises), and
+              this vocabulary compresses those worst,
+              at {data.corpus.bytes_per_token.mostly_ascii_with_accented_letters.bytes_per_token.toFixed(2)} bytes
+              per token. The other {data.corpus.bytes_per_token.mostly_ascii_without_accented_letters.records},
+              mostly English, average {data.corpus.bytes_per_token.mostly_ascii_without_accented_letters.bytes_per_token.toFixed(2)}.
+              Read the figures of groups this small as rough.
             </p>
           )}
           </>

@@ -1764,6 +1764,20 @@
     }
   },
   "shift": {
+    "label_after_a_cut": {
+      "lines": 400,
+      "rows_cut": 71,
+      "released_weights": {
+        "end_marker_loss": 13.67,
+        "next_token_of_the_text_loss": 1.5,
+        "rows_where_the_end_marker_is_the_top_prediction": 1
+      },
+      "weights_pretrained_on_this_machine": {
+        "end_marker_loss": 0.0,
+        "next_token_of_the_text_loss": 12.85,
+        "rows_where_the_end_marker_is_the_top_prediction": 71
+      }
+    },
     "examples": 16,
     "examples_truncated": 6,
     "model_loss": 1.7477,

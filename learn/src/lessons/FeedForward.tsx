@@ -16,7 +16,10 @@ interface MemoryRow {
   either_sign_next_is_top_promoted: number; either_sign_next_in_promoted: number;
   either_sign_shuffled_next_is_top_promoted: number; either_sign_shuffled_next_in_promoted: number;
   largest_activations_that_are_negative: number;
+  /** The either-sign test again, with the kept activations divided by their sign. */
+  either_sign_by_sign: Record<'positive' | 'negative', { kept_activations: number; next_is_top_promoted: number; next_in_promoted: number }>;
 }
+interface Spread { mean: number; lowest: number; highest: number }
 interface Tracked { group: string; piece: string; expert: number; share: number }
 interface PaddedRow {
   layer: number; load_real_tokens: number[]; load_padding: number[]; load_all_positions: number[];
@@ -49,7 +52,9 @@ interface FeedForwardResult {
     routing: RouteRow[];
     same_token_test: { minimum_occurrences: number; tokens: number; distinct_tokens: number; share_of_positions: number; shuffles: number };
     overrides: {
-      as_routed: number; second_choice_everywhere: number; random_expert_everywhere: number; second_choice_in_one_block: number[];
+      as_routed: number; second_choice_everywhere: number; third_choice_everywhere: number; last_choice_everywhere: number;
+      another_expert_everywhere: number; second_choice_in_one_block: number[]; third_choice_in_one_block: number[];
+      last_choice_in_one_block: number[]; another_expert_in_one_block: number[];
       output_removed_everywhere: number; output_averaged_everywhere: number; output_removed_in_one_block: number[]; output_averaged_in_one_block: number[];
       loss_from_token_frequencies_alone: number; loss_of_a_uniform_guess: number;
     };
@@ -57,6 +62,11 @@ interface FeedForwardResult {
     training: {
       conversations: number; tokens_each: number; balance_loss: number; task_loss: number; balance_loss_if_even: number; balance_loss_if_one_expert: number;
       router_gradient_from_task_loss: number; router_gradient_from_balance_loss: number;
+      /** The same two gradients on several batches of the same size, the first being the batch above. */
+      over_batches: {
+        batches: number; ratio_lowest: number; ratio_highest: number; ratio_of_the_averaged_gradients: number;
+        cosine_between_batches_task: Spread; cosine_between_batches_balance: Spread;
+      };
     };
     example: RouteExample;
   };
@@ -319,6 +329,11 @@ export default function FeedForward() {
         {d => {
           const rows = d.dense.memory.layers;
           const last = rows[rows.length - 1];
+          // The either-sign test divided by sign: the gap between the two rates and its standard error.
+          const sign = last.either_sign_by_sign;
+          const signGap = sign.negative.next_is_top_promoted - sign.positive.next_is_top_promoted;
+          const signError = Math.sqrt((['positive', 'negative'] as const).reduce(
+            (s, k) => s + (sign[k].next_is_top_promoted * (1 - sign[k].next_is_top_promoted)) / sign[k].kept_activations, 0));
           const early = rows.slice(0, Math.floor(rows.length / 2));
           return (
             <>
@@ -358,8 +373,18 @@ export default function FeedForward() {
                 at {pct(last.either_sign_next_is_top_promoted, 2)} of positions in block {last.layer} (control {pct(last.either_sign_shuffled_next_is_top_promoted, 2)})
                 and among the {d.dense.memory.promoted_tokens_per_unit} most raised
                 at {pct(last.either_sign_next_in_promoted, 1)} (control {pct(last.either_sign_shuffled_next_in_promoted, 2)}).
-                Counting the negative activations as well raises the rate. The test pools the two signs, so it does not
-                say how the agreement divides between them.
+                Counting the negative activations as well raises the rate, and the split by sign shows why.
+                Of the {n(sign.positive.kept_activations + sign.negative.kept_activations)} activations this test
+                keeps in block {last.layer}, {n(sign.positive.kept_activations)} are positive
+                and {n(sign.negative.kept_activations)} negative, and the next token is the most raised one
+                at {pct(sign.positive.next_is_top_promoted, 2)} of the first and {pct(sign.negative.next_is_top_promoted, 2)} of
+                the second. The two signs differ by {(Math.abs(signGap) * 100).toFixed(2)} points with a standard
+                error of {(signError * 100).toFixed(2)}, so {Math.abs(signGap) < 2 * signError
+                  ? 'neither can be said to agree more often than the other'
+                  : `the ${signGap > 0 ? 'negative' : 'positive'} side agrees somewhat more often`}. The rate is
+                higher than in the positive-only rows ({pct(last.next_is_top_promoted, 2)}) because the two tests
+                keep different positions: here a unit’s weaker positive activations give way to stronger
+                negative ones. The agreement sits in a unit’s largest activations of whichever sign.
               </p>
             </>
           );
@@ -641,7 +666,7 @@ export default function FeedForward() {
                 the {d.moe.padding.layers.length} blocks the balance term is lower over all positions than over
                 the real tokens alone. What the loss kept near even during training was the split of real
                 tokens and padding together, and part of that evenness is supplied by padding, whose output
-                no later position reads and no loss grades. This is a small sample, shown to make the point
+                no graded position reads and no loss grades. This is a small sample, shown to make the point
                 and not to size it.
               </p>
             </>
@@ -712,9 +737,12 @@ export default function FeedForward() {
       <Experiment<FeedForwardResult>
         command={RUN}
         result="feedforward.json"
-        what={`Two checks on the released MoE model. In evaluation mode, the layer’s output is compared with the chosen expert’s output computed separately and not multiplied by anything. In training mode, on ${data?.moe.training.conversations ?? 'a few'} conversations of ${data?.moe.training.tokens_each ?? 'some'} tokens, the gradient that reaches the first block’s router is computed separately for the task loss and for the balance loss.`}
+        what={`Two checks on the released MoE model. In evaluation mode, the layer’s output is compared with the chosen expert’s output computed separately and not multiplied by anything. In training mode, on ${data?.moe.training.conversations ?? 'a few'} conversations of ${data?.moe.training.tokens_each ?? 'some'} tokens, the gradient that reaches the first block’s router is computed separately for the task loss and for the balance loss, on that batch and on ${data ? data.moe.training.over_batches.batches - 1 : 'several'} more of the same size.`}
       >
-        {d => (
+        {d => {
+          const b = d.moe.training.over_batches;
+          const signed = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2);
+          return (
           <>
             <div className="table-wrap">
               <table className="data">
@@ -730,14 +758,25 @@ export default function FeedForward() {
               The weight is exactly 1, as the line promises. And in this finished model, on this one small
               batch, the gradient that the task loss sends to the first block’s router is
               about {n(Math.round(d.moe.training.router_gradient_from_task_loss / d.moe.training.router_gradient_from_balance_loss / 100) * 100)} times
-              the size of the one the balance loss sends. The ratio overstates the task loss’s pull over many
-              steps: much of a single batch’s task gradient is noise that averages out, while the balance
-              gradient points the same way every time, and the optimizer rescales both. It is also a statement
-              about the end of training. It does not say what the balance loss did early on, when an uneven
+              the size of the one the balance loss sends. That is one batch. Over {b.batches} batches of this
+              size the ratio runs from about {n(Math.round(b.ratio_lowest / 10) * 10)} to
+              about {n(Math.round(b.ratio_highest / 10) * 10)}, and for the two gradients averaged over all of them
+              it is about {n(Math.round(b.ratio_of_the_averaged_gradients / 10) * 10)}. Neither gradient keeps its
+              direction from one batch to the next. Between two batches the cosine of the task gradient
+              averages {signed(b.cosine_between_batches_task.mean)}, and that of the balance gradient
+              averages {signed(b.cosine_between_batches_balance.mean)} and runs
+              from {signed(b.cosine_between_batches_balance.lowest)} to {signed(b.cosine_between_batches_balance.highest)}.
+              So in this finished model the balance loss is not a steady pull that adds up while the task
+              gradient cancels: averaging over batches shrinks both. What the ratio would be over many steps
+              was not measured. The optimizer does not change it, because the trainer adds the two losses
+              before the backward pass, so the optimizer sees one gradient and rescales both parts of it by
+              the same numbers. The ratio is also a
+              statement about the end of training. It does not say what the balance loss did early on, when an uneven
               start is most dangerous and the measurement cannot be repeated on released weights.
             </p>
           </>
-        )}
+          );
+        }}
       </Experiment>
 
       <h2 id="different">Can one expert stand in for another?</h2>
@@ -763,40 +802,59 @@ export default function FeedForward() {
       <Experiment<FeedForwardResult>
         command={RUN}
         result="feedforward.json"
-        what="A hook rewrites the router’s scores before the repository’s own code uses them, so that every token goes to its second-choice expert, or to an expert drawn at random, in all blocks or in one block only. Two controls take the layer away instead: its output is set to zero, or replaced by its average over the sample. The loss is measured on the replies of the same conversations."
+        what="A hook rewrites the router’s scores before the repository’s own code uses them, so that every token goes to the router’s second choice, to its third, to its last, or to one of the three experts it did not choose, drawn evenly, in all blocks or in one block only. Two controls take the layer away instead: its output is set to zero, or replaced by its average over the sample. The loss is measured on the replies of the same conversations."
       >
         {d => {
           const o = d.moe.overrides;
           const one = o.second_choice_in_one_block;
           const worst = one.indexOf(Math.max(...one)), mildest = one.indexOf(Math.min(...one));
           const p = d.moe.paired;
-          // how much better a wrong expert is than the milder of the two ways of taking the layer away
-          const margin = one.map((v, i) => Math.min(o.output_removed_in_one_block[i], o.output_averaged_in_one_block[i]) - v);
-          const better = margin.filter(m => m > 0.1).length, worse = margin.filter(m => m < -0.1).length;
+          // The milder of the two ways of taking the layer away, and in how many blocks a wrong expert is
+          // better or worse than it by more than 0.1 in loss.
+          const noLayer = one.map((_, i) => Math.min(o.output_removed_in_one_block[i], o.output_averaged_in_one_block[i]));
+          const tally = (column: number[]) => {
+            const margin = column.map((v, i) => noLayer[i] - v);
+            const better = margin.filter(m => m > 0.1).length, worse = margin.filter(m => m < -0.1).length;
+            return { better, worse, close: column.length - better - worse };
+          };
+          const { better, worse, close } = tally(one);
+          const drawn = tally(o.another_expert_in_one_block), lowest = tally(o.last_choice_in_one_block);
+          // The share of what the layer is worth (the loss it saves over the milder control) that the second choice keeps.
+          const kept = one.map((v, i) => (noLayer[i] - v) / (noLayer[i] - o.as_routed));
+          const mostKept = kept.indexOf(Math.max(...kept));
           return (
             <>
               <div className="table-wrap">
                 <table className="data data--long">
-                  <thead><tr><th>Where</th><th>Second-choice expert</th><th>Random expert</th><th>Output set to zero</th><th>Output replaced by its average</th></tr></thead>
+                  <thead><tr><th>Where</th><th>Second choice</th><th>Third choice</th><th>Last choice</th><th>One of the other three, drawn</th><th>Output set to zero</th><th>Output replaced by its average</th></tr></thead>
                   <tbody>
-                    <tr><td>Nowhere: as the router decides</td><td colSpan={4}>{o.as_routed.toFixed(2)}</td></tr>
-                    <tr><td>In every block</td><td>{o.second_choice_everywhere.toFixed(2)}</td><td>{o.random_expert_everywhere.toFixed(2)}</td><td>{o.output_removed_everywhere.toFixed(2)}</td><td>{o.output_averaged_everywhere.toFixed(2)}</td></tr>
+                    <tr><td>Nowhere: as the router decides</td><td colSpan={6}>{o.as_routed.toFixed(2)}</td></tr>
+                    <tr><td>In every block</td><td>{o.second_choice_everywhere.toFixed(2)}</td><td>{o.third_choice_everywhere.toFixed(2)}</td><td>{o.last_choice_everywhere.toFixed(2)}</td><td>{o.another_expert_everywhere.toFixed(2)}</td><td>{o.output_removed_everywhere.toFixed(2)}</td><td>{o.output_averaged_everywhere.toFixed(2)}</td></tr>
                     {one.map((v, i) => (
-                      <tr key={i}><td>In block {i + 1} only</td><td>{v.toFixed(2)}</td><td>not run</td><td>{o.output_removed_in_one_block[i].toFixed(2)}</td><td>{o.output_averaged_in_one_block[i].toFixed(2)}</td></tr>
+                      <tr key={i}><td>In block {i + 1} only</td><td>{v.toFixed(2)}</td><td>{o.third_choice_in_one_block[i].toFixed(2)}</td><td>{o.last_choice_in_one_block[i].toFixed(2)}</td><td>{o.another_expert_in_one_block[i].toFixed(2)}</td><td>{o.output_removed_in_one_block[i].toFixed(2)}</td><td>{o.output_averaged_in_one_block[i].toFixed(2)}</td></tr>
                     ))}
                   </tbody>
                 </table>
               </div>
               <p>
-                Overruling a single block is enough to do real damage, most in
-                block {worst + 1} ({one[worst].toFixed(2)}) and least in
+                Overruling a single block is enough to do real damage even with the router’s second choice,
+                most in block {worst + 1} ({one[worst].toFixed(2)}) and least in
                 block {mildest + 1} ({one[mildest].toFixed(2)}). So the experts cannot replace each other at
-                no cost. But a wrong expert is not noise either. In {better} of the {one.length} blocks it is
-                better than taking the layer away by either control, by more than 0.1 in loss;
-                in {one.length - better - worse} the difference is within 0.1{worse > 0 ? `, and in ${worse} it is worse by more than that` : ''}.
-                Each number is one pass over one sample and comes without an error bar, so only the larger
-                gaps should be read. A second-choice expert still does part of the job: part of what an
-                expert learned on its own tokens carries over to the tokens of another.
+                no cost. What a wrong expert is still worth depends on which one it is. The router’s second
+                choice is better than taking the layer away by either control, by more than 0.1 in loss,
+                in {better} of the {one.length} blocks; in {close} the difference is within
+                0.1{worse > 0 ? `, and in ${worse} it is worse by more than that` : ''}. An expert drawn evenly from
+                the three the router did not choose is better in {drawn.better || 'none'}, within 0.1 in {drawn.close} and
+                worse in {drawn.worse}, and the router’s last choice is better in {lowest.better || 'none'} and worse
+                in {lowest.worse}.{drawn.better <= drawn.worse && lowest.worse > lowest.better
+                  ? ' So a typical wrong expert is about as bad as no layer, and the one the router rates lowest is worse than none.'
+                  : ''} Even
+                the second choice keeps at most {pct(kept[mostKept])} of what the layer is worth, counted as the
+                loss the layer saves over the milder control (that is block {mostKept + 1}). Each number is one
+                pass over one sample and comes without an error bar, and the drawn column is one draw, so only
+                the larger gaps should be read. A second-choice expert still does part of the job: part of
+                what an expert learned on its own tokens carries over to the tokens of the expert the router
+                ranks next to it.
               </p>
               <p>
                 The rows for every block at once say less than they seem to. Errors made in one block are
@@ -872,7 +930,9 @@ export default function FeedForward() {
           Because the test cannot tell specialisation from separate training. An expert has only ever been
           trained on the inputs routed to it, and those differ in kind from the inputs of the others, so it
           does worse on theirs whatever it learned on its own. The controls add a second caution: in most
-          blocks a wrong expert still beats no layer at all, so much of what the experts do is shared. To
+          blocks the router’s second choice still beats no layer at all, so part of what an expert does is
+          shared with the one ranked next to it, while an expert drawn from the other three is about as bad
+          as no layer. To
           show specialisation one would need to say what each expert does that the others could not have
           learned, and the routing here mostly follows the identity of the token.
         </p>

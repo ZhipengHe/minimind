@@ -212,6 +212,11 @@ def main():
             anywhere = (follows_large[:, :, None] == sets).any(-1).float().mean().item()
             return first, anywhere
         real_either = agreement_either(promoted.indices, lowered)
+        # The same count apart for the kept activations of each sign.
+        own_sets = torch.where(negative[:, :, None], lowered[:, None, :], promoted.indices[:, None, :])
+        hit_first, hit_any = follows_large == own_sets[:, :, 0], (follows_large[:, :, None] == own_sets).any(-1)
+        by_sign = {name: {"kept_activations": int(mask.sum()), "next_is_top_promoted": hit_first[mask].float().mean().item(), "next_in_promoted": hit_any[mask].float().mean().item()}
+                   for name, mask in (("positive", ~negative), ("negative", negative))}
         shuffled_either = []
         for _ in range(10):
             order = torch.randperm(width, generator=g_either)
@@ -225,6 +230,7 @@ def main():
             "either_sign_shuffled_next_is_top_promoted": sum(s[0] for s in shuffled_either) / len(shuffled_either),
             "either_sign_shuffled_next_in_promoted": sum(s[1] for s in shuffled_either) / len(shuffled_either),
             "largest_activations_that_are_negative": negative.float().mean().item(),
+            "either_sign_by_sign": by_sign,
         })
 
     # A few units of the last block for the explorer: the eight that fit the picture best among
@@ -392,18 +398,24 @@ def main():
         def second(mod, args, out):
             return out.masked_fill(F.one_hot(out.argmax(-1), experts).bool(), float("-inf"))
 
-        def anyone(mod, args, out):
-            pick = torch.randint(0, experts, out.shape[:-1], generator=g)
-            return F.one_hot(pick, experts).float() * 50.0
-        hook_fn = second if kind == "second" else anyone
+        def ranked(rank):
+            """Every token to the expert the router rates in this place, counted from 0 for its own choice."""
+            return lambda mod, args, out: F.one_hot(out.argsort(-1, descending=True)[..., rank], experts).float() * 50.0
+
+        def another(mod, args, out):
+            """Every token to one of the experts the router did not choose, each as likely as the others."""
+            rank = torch.randint(1, experts, out.shape[:-1], generator=g)
+            return F.one_hot(out.argsort(-1, descending=True).gather(-1, rank[..., None]).squeeze(-1), experts).float() * 50.0
+
+        hook_fn = {"second": second, "third": ranked(2), "last": ranked(experts - 1), "another": another}[kind]
         hs = [layer.mlp.gate.register_forward_hook(hook_fn) for i, layer in enumerate(mlayers) if only is None or i == only]
-        if kind == "random":  # the code calls the router twice per pass; both calls must agree
+        if kind == "another":  # the code calls the router twice per pass; both calls must agree
             cache = {}
 
             def consistent(mod, args, out):
                 key = (id(mod), out.shape)
                 if key not in cache:
-                    cache[key] = anyone(mod, args, out)
+                    cache[key] = hook_fn(mod, args, out)
                 return cache[key]
             for h in hs:
                 h.remove()
@@ -427,8 +439,14 @@ def main():
     overrides = {
         "as_routed": base_loss,
         "second_choice_everywhere": override("second"),
-        "random_expert_everywhere": override("random"),
+        "third_choice_everywhere": override("third"),
+        "last_choice_everywhere": override("last"),
+        "another_expert_everywhere": override("another"),
         "second_choice_in_one_block": [override("second", only=i) for i in range(len(mlayers))],
+        # The second choice is the expert the router itself rates next best. Three other wrong experts for comparison.
+        "third_choice_in_one_block": [override("third", only=i) for i in range(len(mlayers))],
+        "last_choice_in_one_block": [override("last", only=i) for i in range(len(mlayers))],
+        "another_expert_in_one_block": [override("another", only=i) for i in range(len(mlayers))],
         "output_removed_everywhere": without_layer("zero"),
         "output_averaged_everywhere": without_layer("average"),
         "output_removed_in_one_block": [without_layer("zero", only=i) for i in range(len(mlayers))],
@@ -477,6 +495,24 @@ def main():
         "balance_loss_if_even": len(mlayers) * mcfg.router_aux_loss_coef,
         "balance_loss_if_one_expert": len(mlayers) * mcfg.router_aux_loss_coef * experts,
         "router_gradient_from_task_loss": from_task, "router_gradient_from_balance_loss": from_balance,
+    }
+    # One batch says little about many steps. The same two gradients for every batch of this size in the
+    # sample: how their sizes compare from batch to batch, whether each keeps its direction, and how the
+    # two compare once they are averaged over the batches.
+    task_gradients, balance_gradients = [], []
+    for start in range(0, CHATS - GRADIENT_CHATS + 1, GRADIENT_CHATS):
+        out = moe(chat_ids[start:start + GRADIENT_CHATS, :GRADIENT_TOKENS], labels=chat_labels[start:start + GRADIENT_CHATS, :GRADIENT_TOKENS])
+        task_gradients.append(torch.autograd.grad(out.loss, router, retain_graph=True)[0].flatten())
+        balance_gradients.append(torch.autograd.grad(out.aux_loss, router)[0].flatten())
+
+    def between_batches(gradients):
+        cosines = [F.cosine_similarity(a, b, dim=0).item() for i, a in enumerate(gradients) for b in gradients[i + 1:]]
+        return {"mean": sum(cosines) / len(cosines), "lowest": min(cosines), "highest": max(cosines)}
+    ratios = [(a.norm() / b.norm()).item() for a, b in zip(task_gradients, balance_gradients)]
+    training["over_batches"] = {
+        "batches": len(ratios), "ratio_lowest": min(ratios), "ratio_highest": max(ratios),
+        "ratio_of_the_averaged_gradients": (torch.stack(task_gradients).mean(0).norm() / torch.stack(balance_gradients).mean(0).norm()).item(),
+        "cosine_between_batches_task": between_batches(task_gradients), "cosine_between_batches_balance": between_batches(balance_gradients),
     }
     moe.eval()
 
