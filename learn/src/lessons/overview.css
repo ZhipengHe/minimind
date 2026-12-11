@@ -66,6 +66,10 @@
 .lab.ov a.ov-card { display: grid; gap: 6px; padding: 13px 16px 14px; border-radius: 10px; background: var(--tile); text-decoration: none; transition: background-color 0.16s, transform 0.12s var(--ease-out); }
 .lab.ov a.ov-card:active { transform: scale(0.985); }
 @media (hover: hover) and (pointer: fine) { .lab.ov a.ov-card:hover { background: color-mix(in oklab, var(--paper) 7%, var(--tile)); } }
+.ov .ov-card--here { display: grid; gap: 6px; padding: 13px 16px 14px; border-radius: 10px; background: var(--tile); box-shadow: inset 0 0 0 1.5px var(--paper); }
+.lab.ov a.ov-card--brief { padding-block: 9px; background: none; box-shadow: inset 0 0 0 1px var(--rule); }
+.ov-card--brief .ov-card__head b { font-weight: 400; font-size: 14.5px; color: var(--ov-text); }
+.ov-part--other:not([aria-pressed="true"]) { opacity: 0.5; }
 .ov-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .ov-card__head b { font: 500 16px/1.3 var(--font-display); }
 .ov-card__head span, .ov-card__writes { font-size: 12.5px; color: var(--soft); }
@@ -134,3 +138,6 @@
   .article .ov-branches { padding-inline-start: 40px; }
   .ov-handover { padding-inline-start: 10px; flex-wrap: wrap; }
 }
+/* inside a lesson the other stages are one line high, so their stubs sit higher */
+.ov-branches li:has(.ov-card--brief)::before { inset-block-start: 19px; }
+.ov-branches li:has(.ov-card--brief):last-child::after { block-size: 30px; }

@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useContext, useState, type CSSProperties, type ReactNode } from 'react';
 import { Stage } from '../stage';
 import { lessonList } from './list';
 
@@ -74,15 +74,21 @@ const BUDGET: { part: PartId; group: Group; name: string; millions: string; shar
   { part: 'embedding', group: 'table', name: 'Embedding table, used again by the output layer', millions: '4.9', share: 0.077 },
 ];
 
-export function ModelMap() {
-  const [selected, setSelected] = useState<PartId | null>(null);
+/**
+ * The model, drawn. On the overview every part can be selected and nothing is marked. Given a
+ * lesson's number, the parts that lesson covers are marked, the first of them is selected, and
+ * the parameter bar is left out.
+ */
+export function ModelMap({ lesson }: { lesson?: number }) {
+  const own = (Object.keys(PARTS) as PartId[]).filter(id => PARTS[id].lesson === lesson);
+  const [selected, setSelected] = useState<PartId | null>(own[0] ?? null);
   const part = selected ? PARTS[selected] : null;
 
   /** A part of the drawing that can be selected with the pointer or the keyboard. */
   const pick = (id: PartId, key: string, children: ReactNode) => (
     <g
       key={key}
-      className={`ov-part${PARTS[id].group ? ` ov-part--${PARTS[id].group}` : ''}`}
+      className={`ov-part${PARTS[id].group ? ` ov-part--${PARTS[id].group}` : ''}${lesson !== undefined && PARTS[id].lesson !== lesson ? ' ov-part--other' : ''}`}
       role="button"
       tabIndex={0}
       aria-pressed={selected === id}
@@ -116,7 +122,7 @@ export function ModelMap() {
   ));
 
   return (
-    <Stage className="ov" title="One pass through the model" label="A diagram of the model: tokenizer, embedding, eight blocks of attention and feed-forward, and the output layer. Each part can be selected.">
+    <Stage className="ov" title={lesson === undefined ? 'One pass through the model' : 'This lesson’s place in the model'} label={`A diagram of the model: tokenizer, embedding, eight blocks of attention and feed-forward, and the output layer. Each part can be selected.${own.length ? ` This lesson covers ${own.map(id => PARTS[id].name).join(', ')}.` : ''}`}>
       <div className="ov-map">
         <svg className="ov-map__drawing" viewBox="0 0 360 604" role="group" aria-label="The parts of the model, from text at the top to scores at the bottom">
           <defs>
@@ -180,11 +186,11 @@ export function ModelMap() {
             <dt>Comes out</dt><dd>{part ? part.comesOut : '6,400 scores per position'}</dd>
             <dt>Parameters</dt><dd>{part ? part.parameters : '63.9 million'}</dd>
           </dl>
-          {part && <a href={to(part.lesson)}>Open lesson {part.lesson}</a>}
+          {part && part.lesson !== lesson && <a href={to(part.lesson)}>Open lesson {part.lesson}</a>}
         </div>
       </div>
 
-      <div className="ov-budget">
+      {lesson === undefined && <div className="ov-budget">
         <h4>Where the 63.9 million parameters sit</h4>
         <div className="ov-budget__bar">
           {BUDGET.map(b => (
@@ -206,7 +212,7 @@ export function ModelMap() {
             <li key={b.part}><i className={`ov-key ov-key--${b.group}`} />{b.name}, {b.millions} million</li>
           ))}
         </ul>
-      </div>
+      </div>}
     </Stage>
   );
 }
@@ -217,6 +223,20 @@ const MOST_LINES = 1_270_238;
 
 /** One training stage: what it does, and how much data its trainer reads by default. */
 function StageCard({ lesson, name, lines, data, writes, children }: { lesson: number; name: string; lines: number; data: string; writes?: ReactNode; children: ReactNode }) {
+  const here = useContext(Here);
+  // Inside a lesson, the other stages keep their name only, and the lesson's own stage is not a link to itself.
+  if (here !== undefined && here !== lesson) {
+    return <a className="ov-card ov-card--brief" href={to(lesson)}><span className="ov-card__head"><b>{name}</b><span>Lesson {lesson}</span></span></a>;
+  }
+  if (here === lesson) {
+    return (
+      <div className="ov-card ov-card--here">
+        <span className="ov-card__head"><b>{name}</b><span>This lesson</span></span>
+        <span className="ov-card__does">{children}</span>
+        <span className="ov-card__writes">Reads {data} by default{writes && <>, and writes {writes}</>}</span>
+      </div>
+    );
+  }
   return (
     <a className="ov-card" href={to(lesson)}>
       <span className="ov-card__head"><b>{name}</b><span>Lesson {lesson}</span></span>
@@ -241,9 +261,17 @@ function Handover({ file, children }: { file?: string; children: ReactNode }) {
   );
 }
 
-export function TrainingPath() {
+/** The lesson a training path is drawn inside, when it is not the overview's. */
+const Here = createContext<number | undefined>(undefined);
+
+/**
+ * The order of training. On the overview every stage is described. Given a lesson's number, that
+ * lesson's stage is described and the others are named only.
+ */
+export function TrainingPath({ lesson }: { lesson?: number }) {
   return (
-    <Stage className="ov" title="The order of training, and the file each stage hands on" label="A diagram of the training stages: random numbers, pretraining, fine-tuning, then five stages that each start from the fine-tuned chat model.">
+    <Stage className="ov" title={lesson === undefined ? 'The order of training, and the file each stage hands on' : 'This lesson’s place in training'} label="A diagram of the training stages: random numbers, pretraining, fine-tuning, then five stages that each start from the fine-tuned chat model.">
+      <Here.Provider value={lesson}>
       <div className="ov-path">
         <div className="ov-start">Random numbers</div>
         <Handover>no file is loaded</Handover>
@@ -284,7 +312,8 @@ export function TrainingPath() {
           </li>
         </ul>
       </div>
-      <p className="ov-foot">Each bar is the number of lines in the data file the trainer reads by default, on one scale. File names are the trainers’ defaults.</p>
+      </Here.Provider>
+      {lesson === undefined && <p className="ov-foot">Each bar is the number of lines in the data file the trainer reads by default, on one scale. File names are the trainers’ defaults.</p>}
     </Stage>
   );
 }

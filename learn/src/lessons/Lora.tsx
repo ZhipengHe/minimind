@@ -4,6 +4,8 @@ import { Check, Code, Experiment, NeedsResult, Predict, Tex, useResult } from '.
 import { pickReferences } from '../references';
 import { Deeper, makeReferences } from '../theory';
 import { englishFor, type Scores, type SetName } from './LoraDemos';
+import { AdapterDrawing, AdaptersByRank, ChangeBySpectrum, CutsAndAdapters, FileSizes, IdentityAndTheRest, MatrixShapes, OverlapBySide, RunsAtTheEnd, rankTone } from './LoraFigures';
+import { TrainingPath } from './OverviewFigures';
 import { RunLines, type RunLine } from './RunLines';
 import './pretraining.css';
 
@@ -122,6 +124,16 @@ const WRITERS: Record<string, string> = {
   local_lora_medical_rank16: 'Adapter trained here on the medical file, rank 16',
   local_full_medical: 'Every weight trained here on the medical file',
 };
+/** The same weights named in fewer words, for the rows of a chart. */
+const WRITERS_IN_SHORT: Record<string, string> = {
+  'the weights every run starts from': 'The released chat model',
+  local_lora_identity_10_epochs: 'Identity adapter trained here, 10 epochs',
+  local_lora_identity_50_epochs: 'Identity adapter trained here, 50 epochs',
+  'released identity adapter': 'Released identity adapter',
+  'released medical adapter': 'Released medical adapter',
+  local_lora_medical_rank16: 'Medical adapter trained here, rank 16',
+  local_full_medical: 'Every weight trained here, medical file',
+};
 const writerName = (w: Writer) => WRITERS[w.name] ?? w.name;
 
 export default function Lora() {
@@ -146,6 +158,7 @@ export default function Lora() {
         the two claims the method rests on: that so few weights are enough, and that they are enough
         because what fine-tuning changes is low in rank.
       </p>
+      <TrainingPath lesson={9} />
 
       <h2 id="idea">A second matrix beside the first</h2>
       <p>
@@ -165,18 +178,7 @@ export default function Lora() {
         most <Tex>{String.raw`r`}</Tex> directions. The number <Tex>{String.raw`r`}</Tex> is the rank
         that gives the method its name, and <Tex>{String.raw`\alpha / r`}</Tex> is a fixed scale.
       </p>
-      {square ? (
-        <div className="table-wrap">
-          <table className="data">
-            <thead><tr><th>Rank</th><th>Numbers in A and B together</th><th>Against the {n(square.shape[0] * square.shape[1])} of the matrix beside them</th></tr></thead>
-            <tbody>
-              {[1, 4, 16, 64, square.shape[0] / 2, square.shape[0]].map(r => (
-                <tr key={r}><td>{n(r)}</td><td>{n(2 * r * square.shape[0])}</td><td>{pct((2 * r * square.shape[0]) / (square.shape[0] * square.shape[1]), r < 16 ? 2 : 1)}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : <NeedsResult command={RUN} />}
+      {square ? <AdapterDrawing size={square.shape[0]} /> : <NeedsResult command={RUN} />}
       <p>
         Why should a difference of so low a rank be enough? The paper does not prove that it is. It
         states a hypothesis, and names where the hypothesis came from: “We take inspiration from Li et
@@ -236,6 +238,7 @@ export default function Lora() {
         command={RUN}
         result="lora.json"
         what={<>The released chat model with fresh adapters of rank {data ? data.defaults.rank : ''} on it, before any training, compared with the same model without them on one batch of training conversations.</>}
+        hold
       >
         {d => (
           <>
@@ -289,14 +292,7 @@ export default function Lora() {
           const logged = d.runs.find(r => r.rank === d.defaults.rank)?.adapter_weights_in_millions_as_logged;
           return (
             <>
-              <div className="table-wrap">
-                <table className="data data--text">
-                  <thead><tr><th>Layer</th><th>Matrix, output × input</th><th>How many</th><th>Adapter</th></tr></thead>
-                  <tbody>
-                    {kinds.map(k => <tr key={k.layer}><td><code>{k.layer}</code></td><td>{k.shape[0]} × {k.shape[1]}</td><td>{k.count}</td><td>{k.gets_an_adapter ? 'yes' : 'no'}</td></tr>)}
-                  </tbody>
-                </table>
-              </div>
+              <MatrixShapes kinds={kinds} rank={d.defaults.rank} modelWeights={d.adapted.model_weights} adapterWeights={d.adapted.adapter_weights_at_the_default_rank} />
               <p>
                 {n(d.adapted.layers.length)} layers get an adapter: {listing(chosen.map(k => `the ${k.count} called ${k.layer}`))}.
                 At rank {d.defaults.rank} that is {n(d.adapted.adapter_weights_at_the_default_rank)} trainable
@@ -427,8 +423,8 @@ export default function Lora() {
             Rank {ranked(data)[0].rank} changed the loss by {signed(end(ranked(data)[0]).held_out_medical.change)} and
             rank {ranked(data)[ranked(data).length - 1].rank} by {signed(end(ranked(data)[ranked(data).length - 1]).held_out_medical.change)},
             which is {f2(end(ranked(data)[ranked(data).length - 1]).held_out_medical.change / end(ranked(data)[0]).held_out_medical.change)} times
-            as much. The table below has every rank, with the differences measured conversation by
-            conversation.
+            as much. The chart below has every rank, and the text under it gives the differences
+            measured conversation by conversation.
           </p>
         </Predict>
       ) : null}
@@ -462,7 +458,7 @@ export default function Lora() {
       >
         {d => {
           const ranks = ranked(d), full = fullRun(d), second = d.runs.find(isRerun), noise = d.rerun_of_the_default_rank;
-          const rows = [...ranks, ...(second ? [second] : []), ...(full ? [full] : [])];
+          const rows = [...ranks.flatMap(r => (second && r.rank === second.rank ? [r, second] : [r])), ...(full ? [full] : [])];
           const steps = ranks.slice(1).map((r, i) => ({ from: ranks[i], to: r, gap: paired(r.held_out_loss_by_conversation, ranks[i].held_out_loss_by_conversation) }));
           const top = ranks[ranks.length - 1];
           const againstFull = full ? paired(top.held_out_loss_by_conversation, full.held_out_loss_by_conversation) : null;
@@ -479,21 +475,22 @@ export default function Lora() {
           const untouched = sized.filter(r => Math.abs(end(r).pretraining_texts.change) <= 2 * end(r).pretraining_texts.change_standard_error);
           return (
             <>
-              <div className="table-wrap">
-                <table className="data data--long">
-                  <thead><tr><th>Run</th><th>Numbers trained</th><th>Learning rate</th><th>Held-back medical questions</th><th>General conversations</th><th>Pretraining text</th></tr></thead>
-                  <tbody>
-                    <tr><td>The released chat model, loss</td><td>—</td><td>—</td><td>{f3(d.base.held_out_medical.loss)}</td><td>{f3(d.base.general_conversations.loss)}</td><td>{f3(d.base.pretraining_texts.loss)}</td></tr>
-                    {rows.map(r => (
-                      <tr key={r.name}>
-                        <td>{label(r)}, step {end(r).step}</td><td>{n(r.trained_weights)}</td><td>{r.learning_rate}</td>
-                        {(['held_out_medical', 'general_conversations', 'pretraining_texts'] as const).map(set => <td key={set}>{signed(end(r)[set].change)} ± {f3(end(r)[set].change_standard_error)}</td>)}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <RunsAtTheEnd
+                sets={[
+                  { name: 'Held-back medical questions', startingLoss: d.base.held_out_medical.loss },
+                  { name: 'General conversations', startingLoss: d.base.general_conversations.loss },
+                  { name: 'Pretraining text', startingLoss: d.base.pretraining_texts.loss },
+                ]}
+                runs={rows.map(r => ({
+                  name: r.kind === 'every weight' ? 'every weight' : `rank ${r.rank}${isRerun(r) ? ', second run' : ''}`,
+                  detail: `${n(r.trained_weights)} numbers`,
+                  tone: r.kind === 'every weight' ? 'orange' : rankTone(ranks.findIndex(x => x.rank === r.rank)),
+                  changes: (['held_out_medical', 'general_conversations', 'pretraining_texts'] as const).map(set => ({ value: end(r)[set].change, error: end(r)[set].change_standard_error })),
+                }))}
+              />
               <p>
+                Every run was scored at its last saved step, step {end(rows[0]).step}. The adapters
+                trained at a learning rate of {ranks[0].learning_rate}{full ? <> and the run on every weight at {full.learning_rate}</> : null}.
                 Each ± above is the standard error of a run’s mean change against the released chat
                 model, taken text by text. Two runs scored on the same {n(d.data.held_out_scored)} questions
                 can be compared with each other in the same way, question by question, and that
@@ -538,7 +535,7 @@ export default function Lora() {
                     the rate along a cosine to a tenth of where it began, so the last steps of every
                     run are small ones, and a curve that flattens at its end shows the schedule ending
                     as much as a run reaching its limit. More passes, or another rate, could move any
-                    row of the table.
+                    row of the chart.
                   </p>
                   {costs.length > 0 && (
                     <p>
@@ -597,27 +594,7 @@ export default function Lora() {
           const againstRandom = s.layers.map(l => l.energy_in_top_directions[at(16)] / l.random_matrix_of_the_same_shape[at(16)]);
           return (
             <>
-              <div className="table-wrap">
-                <table className="data data--text">
-                  <thead>
-                    <tr>
-                      <th>Matrix</th><th>Shape</th><th>Adapter</th><th>Change, against its own size</th><th>Share of all the change</th>
-                      {shown.map(k => <th key={k}>In its top {k} directions</th>)}
-                      {shown.map(k => <th key={k}>Random matrix, top {k}</th>)}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {s.layers.map(l => (
-                      <tr key={l.layer}>
-                        <td><code>{l.layer}</code></td><td>{l.shape[0]} × {l.shape[1]}</td><td>{l.gets_an_adapter ? 'yes' : 'no'}</td>
-                        <td>{pct(l.relative_change, 2)}</td><td>{pct(l.share_of_all_change, 1)}</td>
-                        {shown.map(k => <td key={k}>{pct(l.energy_in_top_directions[at(k)], 1)}</td>)}
-                        {shown.map(k => <td key={k}>{pct(l.random_matrix_of_the_same_shape[at(k)], 1)}</td>)}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ChangeBySpectrum directions={s.directions} layers={s.layers} />
               <p>
                 The matrices that get an adapter hold {pct(s.share_of_all_change_in_adapted_layers, 1)} of
                 everything full fine-tuning changed. In them, the top 16 directions
@@ -629,7 +606,7 @@ export default function Lora() {
                 The largest share of the change, {pct(biggest.share_of_all_change, 1)}, is
                 in <code>{biggest.layer}</code>{biggest.gets_an_adapter ? '' : ', which gets no adapter'},
                 and {pct(biggest.energy_in_top_directions[at(16)], 1)} of the change there lies in 16
-                directions{at(1) >= 0 ? <>, {pct(biggest.energy_in_top_directions[at(1)], 1)} in one</> : null}. {biggest.layer === 'embed_tokens' ? <>This is the table of token vectors, and the same matrix is the output layer: the first table of this lesson lists it as <code>lm_head</code>. </> : null}Why
+                directions{at(1) >= 0 ? <>, {pct(biggest.energy_in_top_directions[at(1)], 1)} in one</> : null}. {biggest.layer === 'embed_tokens' ? <>This is the table of token vectors, and the same matrix is the output layer: the drawing of the layers above names it <code>lm_head</code>. </> : null}Why
                 that matrix moved the most, and along so few directions, was not measured here. In every kind of matrix the top 16 directions hold more of the change
                 than they would of random numbers, by a factor
                 of {f1(Math.min(...againstRandom))} to {f1(Math.max(...againstRandom))}. {others.every(l => l.energy_in_top_directions[at(16)] < 0.5)
@@ -683,27 +660,12 @@ export default function Lora() {
           const mostOverlap = Math.max(...adapters.map(a => a.overlap_with_the_full_run));
           return (
             <>
-              <div className="table-wrap">
-                <table className="data">
-                  <thead><tr><th>Directions kept in every matrix</th><th>Full fine-tuning’s change, cut to that many</th><th>Adapter trained at that rank, on two kinds of matrix</th></tr></thead>
-                  <tbody>
-                    {s.full_update_cut_to_its_top_directions.map(row => {
-                      const adapter = trained(row.directions_kept);
-                      return (
-                        <tr key={String(row.directions_kept)}>
-                          <td>{row.directions_kept === null ? 'all of them' : n(row.directions_kept)}</td>
-                          <td>{signed(row.change)} ± {f3(row.change_standard_error)}</td>
-                          <td>{adapter ? <>{signed(end(adapter).held_out_medical.change)} ± {f3(end(adapter).held_out_medical.change_standard_error)}</> : '—'}</td>
-                        </tr>
-                      );
-                    })}
-                    <tr>
-                      <td>all of them, in the adapted matrices only</td>
-                      <td>{signed(s.full_update_in_the_adapted_layers_only.change)} ± {f3(s.full_update_in_the_adapted_layers_only.change_standard_error)}</td><td>—</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+              <CutsAndAdapters
+                all={d.adapted.kinds_of_linear_layer.find(k => k.gets_an_adapter)?.shape[0] ?? 768}
+                cuts={s.full_update_cut_to_its_top_directions.map(row => ({ kept: row.directions_kept, change: row.change, error: row.change_standard_error }))}
+                adapters={ranks.map(r => ({ kept: r.rank ?? null, change: end(r).held_out_medical.change, error: end(r).held_out_medical.change_standard_error }))}
+                adaptedOnly={{ kept: null, change: inAdapted.change, error: inAdapted.change_standard_error }}
+              />
               {whole && (
                 <>
                   <p>
@@ -718,8 +680,8 @@ export default function Lora() {
                     {cut16 ? <>Its small directions are not idle: those beyond the top 16 of each matrix carry {pct(1 - cut16.change / whole.change)} of the gain. </> : null}
                     That describes one solution. It does not show that the task needs so many
                     directions, because nothing in full fine-tuning asks for a change of low rank.
-                    The paper’s claim is about what is enough, and the test of that is the third
-                    column. The two columns are not like for like: a cut to r directions keeps r in
+                    The paper’s claim is about what is enough, and the test of that is the blue
+                    line. The two lines are not like for like: a cut to r directions keeps r in
                     each of the model’s {matrices} matrices, and an adapter of rank r has r in {adaptedMatrices} of
                     them.
                     {side('ahead').length > 0 && <> At {ranksNamed(side('ahead'))} the trained adapter lowered the loss more than the cut of the same size.</>}
@@ -727,28 +689,16 @@ export default function Lora() {
                     {side('level').length > 0 && <> At {ranksNamed(side('level'))} the two are within twice their standard errors of each other.</>}
                     {versus.some(v => !v.paired) && <> The errors of the two are combined here as if they were independent. Both are changes on the same questions, and if they rise and fall together from question to question the true error is smaller.</>}
                     {beyond.length > 0 && <> {beyond.length === ranks.length ? 'Every adapter' : `The adapters of ${ranksNamed(beyond.map(r => r.rank))}`} also
-                      did more than the last row, which is all of full fine-tuning’s change to the same two kinds of
-                      matrix. That row is therefore no ceiling for an adapter. Full fine-tuning spread
+                      did more than the dashed level ({signed(inAdapted.change)} ± {f3(inAdapted.change_standard_error)}), which is all of full fine-tuning’s change to the same two kinds of
+                      matrix. That level is therefore no ceiling for an adapter. Full fine-tuning spread
                       its work over every matrix, and an adapter, trained with the rest frozen, has to
                       do all of its work in those two kinds.</>}
                   </p>
                 </>
               )}
-              <div className="table-wrap">
-                <table className="data">
-                  <thead><tr><th>Adapter</th><th>Share of its change in its single largest direction</th><th>Its change, against the size of the matrix</th><th>Against the size of full fine-tuning’s change there</th><th>Overlap with full fine-tuning’s top directions</th><th>Overlap of random directions</th></tr></thead>
-                  <tbody>
-                    {adapters.map(a => (
-                      <tr key={a.name}>
-                        <td>rank {a.rank}</td><td>{pct(a.energy_in_the_top_direction, 1)}</td><td>{pct(a.relative_change, 2)}</td>
-                        <td>{f2(a.size_against_the_full_run)} times</td><td>{pct(a.overlap_with_the_full_run, 1)}</td><td>{pct(a.overlap_by_chance, 1)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <AdaptersByRank adapters={adapters} />
               <p>
-                The last two columns ask whether an adapter found the directions full fine-tuning
+                The third chart asks whether an adapter found the directions full fine-tuning
                 found. For an adapter of rank r, the overlap is the share of its r output directions
                 that lies inside the top r output directions of full fine-tuning’s change to the same
                 matrix. Directions chosen at random would share r parts in {d.adapted.kinds_of_linear_layer.find(k => k.gets_an_adapter)?.shape[0]}.
@@ -766,22 +716,10 @@ export default function Lora() {
                     How far “inside” an adapter lies depends on where the line is drawn, and on
                     which side of the matrix is looked at. A matrix has output directions and input
                     directions, and for an adapter the input directions are the rows of A. The next
-                    table repeats the measure on the input side, and against one fixed line for every
+                    figure repeats the measure on the input side, and against one fixed line for every
                     rank: the top {shared.fixed} directions of full fine-tuning’s change.
                   </p>
-                  <div className="table-wrap">
-                    <table className="data">
-                      <thead><tr><th>Adapter</th><th>Output directions inside the top r</th><th>Input directions inside the top r</th><th>By chance</th><th>Output directions inside the top {shared.fixed}</th><th>Input directions inside the top {shared.fixed}</th><th>By chance</th></tr></thead>
-                      <tbody>
-                        {shared.adapters.map(a => (
-                          <tr key={a.rank}>
-                            <td>rank {a.rank}</td><td>{pct(a.output_side, 1)}</td><td>{pct(a.input_side, 1)}</td><td>{pct(a.by_chance, 1)}</td>
-                            <td>{pct(a.output_side_inside_the_top_64, 1)}</td><td>{pct(a.input_side_inside_the_top_64, 1)}</td><td>{pct(a.by_chance_inside_the_top_64, 1)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <OverlapBySide fixed={shared.fixed} adapters={shared.adapters} />
                   <p>
                     Against the fixed line, the output directions of the adapters
                     are {pct(Math.min(...shared.adapters.map(a => a.output_side_inside_the_top_64)))} to {pct(Math.max(...shared.adapters.map(a => a.output_side_inside_the_top_64)))} inside.
@@ -793,7 +731,7 @@ export default function Lora() {
                 </>
               )}
               <p>
-                The first column shows whether an adapter uses the rank it is given. {climbs(adapters.map(a => -a.energy_in_the_top_direction))
+                The first chart shows whether an adapter uses the rank it is given. {climbs(adapters.map(a => -a.energy_in_the_top_direction))
                   ? <>The share of its change in one direction falls at every step in rank, to {pct(adapters[adapters.length - 1].energy_in_the_top_direction, 1)} at rank {adapters[adapters.length - 1].rank}. A higher rank is used, though not evenly: an even spread over {adapters[adapters.length - 1].rank} directions would put {pct(1 / adapters[adapters.length - 1].rank, 1)} in each.</>
                   : <>The share of its change in one direction does not fall at every step in rank.</>}
                 {' '}The adapters also differ in size as well as in rank. {climbs(adapters.map(a => a.relative_change))
@@ -884,6 +822,7 @@ export default function Lora() {
           const released = d.writers.filter(w => w.keys_in_the_file !== undefined);
           return (
             <>
+              <FileSizes adapter={c.adapter_file_bytes} model={c.whole_model_file_bytes} merged={c.merged_file_bytes} rank={d.defaults.rank} />
               <div className="table-wrap">
                 <table className="data data--text">
                   <thead><tr><th>Compared</th><th>Largest difference in a score</th></tr></thead>
@@ -902,7 +841,7 @@ export default function Lora() {
                 the model: {Math.round(c.whole_model_file_bytes / c.adapter_file_bytes)} adapters fit in the
                 space of one copy. The merged file is {megabytes(c.merged_file_bytes)}, a whole model
                 again. On the held-back questions the loss per token is {c.held_out_loss.base.toFixed(4)} for
-                the base model (an average over all tokens, as a trainer averages a batch; the tables
+                the base model (an average over all tokens, as a trainer averages a batch; the charts
                 above average over questions, which gives {f3(d.base.held_out_medical.loss)}), {c.held_out_loss.base_with_adapter.toFixed(4)} with the adapter loaded
                 and {c.held_out_loss.merged.toFixed(4)} after merging.
               </p>
@@ -943,7 +882,7 @@ export default function Lora() {
       <Experiment<LoraResult>
         command={RUN}
         result="lora.json"
-        what={<>Each set of weights completes the same questions, taking the most probable token at every step. The loss on the identity file is a training loss for every adapter trained on that file, and the released medical adapter was presumably trained on the whole medical file, which includes this lesson’s held-back questions. Those cells are marked.</>}
+        what={<>Each set of weights completes the same questions, taking the most probable token at every step. The loss on the identity file is a training loss for every adapter trained on that file, and the released medical adapter was presumably trained on the whole medical file, which includes this lesson’s held-back questions.</>}
       >
         {d => {
           const inFile = new Set(d.data.questions_in_the_identity_file);
@@ -962,22 +901,17 @@ export default function Lora() {
           const weights = d.identity_adapters_compared;
           return (
             <>
-              <div className="table-wrap">
-                <table className="data data--long">
-                  <thead><tr><th>Weights</th><th>Loss on the identity file</th><th>Held-back medical questions, change</th><th>General conversations, change</th><th>Pretraining text, change</th></tr></thead>
-                  <tbody>
-                    {writers.map(w => (
-                      <tr key={w.name}>
-                        <td>{writerName(w)}</td>
-                        <td>{f2(w.identity_file_loss)}{seenIdentity(w) ? ' (trained on it)' : ''}</td>
-                        <td>{w.held_out_medical ? <>{signed(w.held_out_medical.change)}{w.name === 'released medical adapter' ? ' (probably trained on them)' : ''}</> : <>a loss of {f3(d.base.held_out_medical.loss)}</>}</td>
-                        <td>{w.general_conversations ? signed(w.general_conversations.change) : <>a loss of {f3(d.base.general_conversations.loss)}</>}</td>
-                        <td>{w.pretraining_texts ? signed(w.pretraining_texts.change) : <>a loss of {f3(d.base.pretraining_texts.loss)}</>}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <IdentityAndTheRest
+                start={start.identity_file_loss}
+                sets={['Held-back medical questions', 'General conversations', 'Pretraining text']}
+                marked="The released medical adapter was probably trained on the held-back medical questions."
+                writers={writers.map(w => ({
+                  name: WRITERS_IN_SHORT[w.name] ?? w.name,
+                  trainedOnIt: seenIdentity(w),
+                  identityLoss: w.identity_file_loss,
+                  changes: [w.held_out_medical, w.general_conversations, w.pretraining_texts].map(c => (c ? c.change : null)),
+                }))}
+              />
               <div className="replies">
                 {questions.map((question, i) => (
                   <div className="replies__group" key={question}>
@@ -1038,7 +972,7 @@ export default function Lora() {
                     {medical?.held_out_medical && medical.general_conversations
                       ? <> The released medical adapter is the far end of the same trade: {signed(medical.held_out_medical.change)} on the held-back questions, which it probably trained on, for {signed(medical.general_conversations.change)} on general conversations. Its replies to the questions about identity are printed above.</> : null}
                     {' '}Each reply is one completion of one question, taking the most probable token
-                    every time. The replies illustrate the losses in the table and measure nothing by
+                    every time. The replies illustrate the losses in the figure and measure nothing by
                     themselves.
                   </p>
                 </>
@@ -1053,7 +987,7 @@ export default function Lora() {
           The paper’s headline numbers are about cost at a scale this model does not have: “LoRA can
           reduce the number of trainable parameters by 10,000 times and the GPU memory requirement
           by 3 times”<Cite id="hu2022" />. Neither was measured here. The first depends on the size
-          of the model, and for this one the tables above give the ratio directly. The second is a
+          of the model, and for this one the figures above give the ratio directly. The second is a
           property of the optimizer’s state and of the gradients that need not be stored, and would
           need a memory measurement this lesson did not make.
         </p>
@@ -1061,7 +995,7 @@ export default function Lora() {
           The paper also asked what an adapter’s change looks like against the matrix it stands
           beside, and found that the adapter strengthens directions that the pretrained matrix
           barely uses: “the amplification factor is rather huge: 21.5 ≈ 6.91/0.32 for
-          r = 4”<Cite id="hu2022" />. The overlap table above asks a neighbouring question, how an
+          r = 4”<Cite id="hu2022" />. The overlap figure above asks a neighbouring question, how an
           adapter’s directions relate to full fine-tuning’s, and is not a repetition of that
           analysis.
         </p>
@@ -1115,7 +1049,7 @@ export default function Lora() {
           Because the hypothesis is about what the task needs, and a spectrum shows what the
           optimizer did. The size of an Adam step does not follow the size of the gradient, so the
           optimizer can spread a change over directions the loss hardly depends on. A closer test is
-          to remove directions and score the model, which is the second table of that section. Even
+          to remove directions and score the model, which is the line chart of that section. Even
           that describes one solution, found by a method that was never asked for a low rank. The
           direct test is to train under the limit, which is what an adapter does.
         </p>

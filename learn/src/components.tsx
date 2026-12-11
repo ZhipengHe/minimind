@@ -278,14 +278,19 @@ interface ExperimentProps<T> {
   /** The JSON file the script writes, under learn/public/results/. */
   result: string;
   what: ReactNode;
+  /** Keep the result closed until the reader asks for it. Only for a result that gives away the answer to a prediction on the page. */
+  hold?: boolean;
   children: (data: T) => ReactNode;
 }
 
-/** A script you run in the terminal; the page reads the JSON it writes. */
-export function Experiment<T>({ command, result, what, children }: ExperimentProps<T>) {
+/**
+ * A script you run in the terminal; the page reads the JSON it writes. The result this machine's
+ * run wrote is shown when the page opens, unless it would answer a prediction (`hold`).
+ */
+export function Experiment<T>({ command, result, what, hold = false, children }: ExperimentProps<T>) {
   experimentFiles.add(result);
   const [data, setData] = useState<T | null>(null);
-  const [state, setState] = useState<'idle' | 'loading' | 'missing' | 'ready'>('idle');
+  const [state, setState] = useState<'idle' | 'loading' | 'missing' | 'ready'>(hold ? 'idle' : 'loading');
   const [copied, setCopied] = useState(false);
   const load = () => {
     setState('loading');
@@ -294,6 +299,8 @@ export function Experiment<T>({ command, result, what, children }: ExperimentPro
       .then((d: T) => { setData(d); setState('ready'); })
       .catch(() => setState('missing'));
   };
+  // The file is read once when the block appears; `load` is the same request made again by hand.
+  useEffect(() => { if (!hold) load(); }, [result, hold]);
   return (
     <section className="block" aria-label="Experiment">
       <div className="block__head">
