@@ -67,11 +67,11 @@ function Home() {
           <dl>
             <div>
               <dt>Downloads</dt>
-              <dd>None for lesson 1. From lesson 2 you need the two training files, 1.2 GB and 1.7 GB, and the released weights. Lessons 12 and 13 also need a 3.4 GB reward model.</dd>
+              <dd>None for lesson 1. From lesson 2 you need the two training files, 1.2 GB and 1.7 GB, and the released weights. Later lessons add five small data files, under 0.1 GB each, and lessons 12 and 13 a 3.4 GB reward model.</dd>
             </div>
             <div>
               <dt>GPU and time</dt>
-              <dd>One GPU is enough, and lesson 1 needs none. The repository estimates 1.2 hours of pretraining and 1.1 hours of fine-tuning on an RTX 3090. On this setup&rsquo;s RTX 4500 Ada, pretraining took 2.3 hours.</dd>
+              <dd>One GPU is enough, and lesson 1 needs none. The repository estimates 1.2 hours of pretraining and 1.1 hours of fine-tuning on an RTX 3090. On this setup&rsquo;s RTX 4500 Ada, pretraining took 2.3 hours and fine-tuning 8.7 on a shared card.</dd>
             </div>
             <div>
               <dt>Left out</dt>
