@@ -390,7 +390,7 @@ export default function FineTuning() {
                       is {f3(zero.graded_loss_per_token_before_the_edge)} before
                       the {ordinal(at)} token and {f3(zero.graded_loss_per_token_from_the_edge_on)} from it
                       on.
-                      {zero.graded_loss_per_token_from_the_edge_on > zero.graded_loss_per_token_before_the_edge ? <> The later places cost more: nothing the model was trained on reached them.{zero.reply_in_two_forms.parts_of_the_difference?.at_the_costly_distance_from_the_reply_s_start_marker ? <> They also hold the same habit a second time. The section on the run finds that the model expects a text to end as many tokens after a later start marker as after the first, and the template writes one for every turn.</> : null}</> : null}
+                      {zero.graded_loss_per_token_from_the_edge_on > zero.graded_loss_per_token_before_the_edge ? <> The later places cost more: nothing the model was trained on reached them.{zero.reply_in_two_forms.parts_of_the_difference?.at_the_costly_distance_from_the_reply_s_start_marker ? <> They may also hold the same habit a second time. In conversations of one question and one answer, the section on the run finds the same spike as many tokens after the start marker that opens the assistant’s turn as after the first, and the template writes a start marker for every turn. Whether later markers do the same was not measured.</> : null}</> : null}
                       {' '}So part of what fine-tuning has to do has nothing to do with conversations. The
                       section on the run keeps the two sides apart where it matters.
                     </p>

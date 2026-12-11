@@ -659,7 +659,10 @@ export default function Distillation() {
                   {' '}Lesson 12 meets trainers whose second run repeats the first to the last bit. This
                   one does not. The data are not the reason: the trainer’s loader, built twice with
                   its seed, yields the same batches, token for token (the first 120 were compared). So the difference arises in the
-                  computation, and where in it was not traced. On the
+                  computation. Where in it was not traced for this trainer. Lesson 11 finds a place
+                  for its own: on this card the backward pass of PyTorch’s fused attention function
+                  does not repeat in 16 bits, and this trainer calls the model the same way, with no
+                  padding mask. On the
                   held-back conversations the two runs differ
                   by {signed(d.rerun.held_out_difference, 4)} ± {d.rerun.held_out_difference_standard_error.toFixed(4)},
                   which is the floor under every comparison in this table that comes from running a
