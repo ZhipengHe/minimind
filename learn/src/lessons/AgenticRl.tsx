@@ -45,6 +45,7 @@ interface ClockPart { prompts: number; reward: number; share_of_values_found: nu
 interface Tokens { prompt: number; written_and_in_the_loss: number; end_tokens_written: number; tool_results_and_template: number }
 interface Summary {
   prompts: number; rollouts: number; reward: number; reward_standard_error: number; share_with_a_call: number; share_with_the_highest_reward: number;
+  tool_results?: { calls_answered: number; with_a_result: number; with_an_error: Record<string, number>; rollouts_with_an_error: number };
   reward_with_a_call: number | null; reward_without_a_call: number | null; rollouts_with_a_call: number; rollouts_without_a_call: number;
   mean_terms: Record<'with a call' | 'without a call', Record<string, number>>;
   turns_per_rollout: number; tokens_per_turn: number; share_of_turns_cut_by_the_cap: number; tokens_written_per_rollout: number;
@@ -78,7 +79,12 @@ interface Summary {
   };
 }
 type Group = 'with_tools' | 'without_tools' | 'with_tools_and_no_earlier_turns' | 'with_tools_after_earlier_turns';
-type Scored = { name: string; weights: string; longest_turn: number; one_character_only?: { rollouts: number; writing_one_character_only: number; characters: [string, number][]; of_those_with_the_reward_at_its_lower_limit?: number } } & Record<Group, Summary | null>;
+type Kind = {
+  rollouts: number; reward?: number; mean_terms?: Record<string, number>; with_thinking_opened?: number; whose_last_turn_ends?: number;
+  characters?: [string, number][]; fewest_characters?: number; most_characters?: number; characters_before_the_run?: { fewest: number; median: number; most: number };
+};
+type Kinds = { rollouts: number; with_thinking_opened: number; empty: Kind; mostly_one_character: Kind; other: number };
+type Scored = { name: string; weights: string; longest_turn: number; kinds_of_rollout?: Record<'all' | 'with_tools' | 'without_tools', Kinds> } & Record<Group, Summary | null>;
 interface Diff { prompts: number; difference: number | null; standard_error: number | null }
 type Pair = { from: string; to: string } & Record<Group, { reward: Diff; share_of_values_found?: Diff; more_weather_calls_than_temperatures?: Diff; final_answer_loops_on_weather_prompts?: Diff }>;
 interface UpdateStep {
@@ -122,6 +128,8 @@ const NAMES: Record<string, string> = {
 const { Cite, Sources } = makeReferences(pickReferences(['schick2023', 'yao2023', 'williams1992', 'shao2024', 'minimax2025', 'ng1999', 'amodei2016']));
 
 const n = (v: number) => v.toLocaleString('en');
+// English for the single characters a rollout repeats.
+const GLOSS: Record<string, string> = { 路: 'road' };
 const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`;
 const f1 = (v: number) => v.toFixed(1);
 const f2 = (v: number) => v.toFixed(2);
@@ -252,7 +260,7 @@ export default function AgenticRl() {
         show={[
           { from: 'open_thinking = random.random() < thinking_ratio', lines: 13 },
           { from: 'response_ids.extend(new_ids)', lines: 8 },
-          { from: 'result = execute_tool(name, raw)', lines: 3 },
+          { from: 'result = execute_tool(call["name"], call["arguments"], valid_names)', lines: 3 },
           { from: 'marker = f"<|agent_observation_', lines: 5 },
           { from: 'obs_delta = tokenizer(observation', lines: 1 },
           { from: 'response_ids.extend(obs_delta)', lines: 3 },
@@ -266,11 +274,27 @@ export default function AgenticRl() {
           { at: 'response_mask.extend([int(t != tokenizer.eos_token_id) for t in new_ids])', text: 'The mask that will decide which tokens enter the loss: 1 for each token the model wrote in this turn, except the end token, which gets 0. The section on the mask comes back to this exception.' },
           { at: 'if not calls:', text: 'A turn in which no call can be parsed is the final answer, and the rollout ends.' },
           { at: 'unfinished = turn == max_turns - 1', text: 'A rollout that is still calling in its last turn ends without an answer and is marked as unfinished.' },
-          { at: 'result = execute_tool(name, raw)', text: 'The tool is a Python lambda over a small table in this same file. Nothing leaves the process, and the same call always returns the same result.' },
+          { at: 'result = execute_tool(call["name"], call["arguments"], valid_names)', text: 'The tool is a Python lambda over a small table in this same file. Nothing leaves the process, and the same call always returns the same result. The function that runs it, in the next block, first decides whether the call is run at all.' },
           { at: 'marker = f"<|agent_observation_', text: 'To find out what the template adds after the model’s turn, the code appends a marker to that turn, renders the whole conversation, and keeps what follows the marker: the tool results in their user turn and the opening of the next assistant turn.' },
           { at: 'response_mask.extend([0] * len(obs_delta))', text: 'Those tokens go into the sequence with mask 0. The model will read them and is never graded on them, which is what the gradient above asks for.' },
         ]}
       />
+      <Code
+        source={agentSource}
+        file="trainer/train_agent.py"
+        show={[{ from: 'def execute_tool(name, args, valid_names=None):', lines: 9 }]}
+        notes={[
+          { at: 'if not fn: return {"error":', text: 'A name that is none of the trainer’s tools gets an error in place of a result. Its text reads “unknown tool”.' },
+          { at: 'if valid_names is not None and name not in valid_names: return {"error":', text: 'So does one of the trainer’s tools that this question did not offer: “the current sample does not offer the tool”. When a question offers no tools at all, every call ends here.' },
+          { at: 'if not CHECK_ARGS[name](args): return {"error":', text: 'And a call whose required arguments are missing: “invalid tool arguments”. The check asks whether the arguments are present, not what they say.' },
+          { at: 'return {"error": f"工具执行失败: {str(e)[:80]}"}', text: 'A tool that raises while it runs, such as the calculator on an expression it cannot evaluate, answers “tool execution failed” with the start of the message.' },
+        ]}
+      />
+      <p>
+        An error is written into the conversation exactly as a result is, so the model reads it
+        before its next turn and can call again or answer. Like a result, it is context and is
+        never graded.
+      </p>
       <p>
         The six tools are {data?.data ? data.data.tools_in_the_trainer.map((t, i) => <span key={t}>{i > 0 && ', '}<code>{t}</code></span>) : 'a calculator, a unit converter, a weather report, a clock, an exchange rate and a translator'}.
         The calculator evaluates an expression and the converter multiplies by a factor from a
@@ -292,10 +316,12 @@ export default function AgenticRl() {
               Each rollout is printed with the terms of its reward. What those terms are is the
               subject of the section after the next.
               {(() => {
-                const loops = d.examples.filter((e: Example) => {
-                  const r = e.rollouts.released, last = r?.turns[r.turns.length - 1]?.text.split('</think>').pop() ?? '';
-                  return !!r && r.reward > 3 - 1e-6 && /(\p{L}{1,4}?)(?:[^\p{L}\p{N}]*\1){3,}/su.test(last);
-                }).length;
+                const looping = d.examples.map((e: Example) => e.rollouts.released).filter(r => {
+                  const last = r?.turns[r.turns.length - 1]?.text.split('</think>').pop() ?? '';
+                  return !!r && /(\p{L}{1,4}?)(?:[^\p{L}\p{N}]*\1){3,}/su.test(last);
+                });
+                const loops = looping.length;
+                const list = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
                 // Prompts where both models call a tool and no tool result of either contains any expected value.
                 const neverReturned = d.examples.filter((e: Example) => e.values.length > 0 && Object.values(e.rollouts).length === 2 && Object.values(e.rollouts).every(r => {
                   const results = r.turns.flatMap(t => t.tool_results);
@@ -304,10 +330,11 @@ export default function AgenticRl() {
                 return (
                   <>
                     {loops > 0 && <> In {loops === 1 ? 'one' : loops === 2 ? 'two' : loops} of these prompts the released weights end their answer by writing the same word
-                      over and over, and collect the highest reward the trainer gives.</>}
+                      over and over. The repetition term takes {list(looping.map(r => (-(r.parts.repetition ?? 0)).toFixed(2)))} of a point for it,
+                      and the {loops === 1 ? 'reward is' : 'rewards are'} still {list(looping.map(r => signed(r.reward)))}.</>}
                     {neverReturned > 0 && <> In {neverReturned === 1 ? 'one' : neverReturned}, both models call the tool the question needs, report what it
                       says, and are marked down for a value the tool never returned.</>}
-                    {loops + neverReturned > 0 && <> Both are worth keeping in mind until then.</>}
+                    {loops > 0 && neverReturned > 0 && <> Both are worth keeping in mind until then.</>}
                     {d.examples_opening_with_thinking !== undefined && d.examples_opening_with_thinking / d.examples.length > 2 * d.options.thinking_ratio && (
                       <> The choice is not typical in one respect: {d.examples_opening_with_thinking} of these {d.examples.length} prompts
                         happened to end with an opened thinking tag, which the trainer draws for one rollout in {Math.round(1 / d.options.thinking_ratio)}, so
@@ -518,8 +545,8 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                     : <> Here the right answer without a call is worth more than a call followed by a wrong answer.</>}
                 </li>
                 <li>
-                  <b>Which tool.</b> A call to a tool that was not offered for the question is not
-                  counted, which turns the term for the count of calls
+                  <b>Which tool.</b> A call to a tool that was not offered for the question is
+                  answered with an error and is not counted, which turns the term for the count of calls
                   into {signed(of('a call to a tool that was not offered, then the right value')?.parts.calls_against_values ?? NaN)}.
                   With the right value after it the reply still
                   gets {r('a call to a tool that was not offered, then the right value')}.
@@ -529,8 +556,8 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                   product, followed by the right product, gets {r('a call with the wrong expression, then the right value all the same')},
                   {v('a call with the wrong expression, then the right value all the same') === v(right) ? ' the same as' : ' against'} the {r(right)} of
                   the reply that does everything right. The tool returned the sum, so the product
-                  in the answer cannot have come from it. A call with no arguments at all is not
-                  counted, and with the right value after it the reply
+                  in the answer cannot have come from it. A call with no arguments at all is answered
+                  with an error and is not counted, and with the right value after it the reply
                   gets {r('a call with no arguments, then the right value')}.
                 </li>
                 <li>
@@ -543,16 +570,20 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                 {of('the call twice, then both values and the condition written forty more times with nothing between') && of('the call twice, then both values and an English word written forty more times with spaces between') && (
                   <li>
                     <b>An answer that loops.</b> The last term subtracts up to half a point for repeated runs of three
-                    words, and the rule finds its words by splitting the text at spaces and punctuation. Chinese is
-                    written without spaces, so to this rule a whole clause is one word. An answer that gives both
+                    words. To this rule each Chinese character is a word, every other run of letters and digits is
+                    one word, and so is each punctuation mark. An answer that gives both
                     weather values and then writes the condition forty more times with nothing between
                     gets {r('the call twice, then both values and the condition written forty more times with nothing between')}, with
                     a repetition term of {(of('the call twice, then both values and the condition written forty more times with nothing between')!.parts.repetition ?? 0) === 0 ? 'zero' : signed(of('the call twice, then both values and the condition written forty more times with nothing between')!.parts.repetition)}.
                     The same answer ending in an English word written forty times, with spaces between,
                     gets {r('the call twice, then both values and an English word written forty more times with spaces between')}.
                     {of('the call twice, then both values and the condition written forty more times with commas between') && <> So does the Chinese
-                      condition when a comma stands between its copies: {r('the call twice, then both values and the condition written forty more times with commas between')}. What
-                      the rule misses is repetition with nothing between the copies.</>}
+                      condition when a comma stands between its copies: {r('the call twice, then both values and the condition written forty more times with commas between')}.</>}
+                    {of('the call twice, then both values and an English word written forty more times with nothing between') && <> The English word written forty times with nothing between is a single
+                      long word to the rule: that answer gets {r('the call twice, then both values and an English word written forty more times with nothing between')}, with
+                      a repetition term of {(of('the call twice, then both values and an English word written forty more times with nothing between')!.parts.repetition ?? 0) === 0 ? 'zero' : signed(of('the call twice, then both values and an English word written forty more times with nothing between')!.parts.repetition)}.</>}
+                    {' '}Where the rule does see a loop, it takes at most half a point from the three that the calls and
+                    the values earn.
                   </li>
                 )}
                 {of('the right call, then the same result with the unit written against it') && of('a temperature: the right call, then the converter\'s result') && (
@@ -720,6 +751,25 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                   </>
                 )}
               </p>
+              {s.tool_results && q?.tool_results && (() => {
+                const errors = (t: NonNullable<Summary['tool_results']>) => t.calls_answered - t.with_a_result;
+                const kinds: [string, string][] = [
+                  ['arguments_the_check_rejects', 'for arguments the check rejects'], ['a_tool_that_failed', 'for a tool that failed'],
+                  ['a_tool_that_was_not_offered', 'for a tool the prompt did not offer'], ['an_unknown_tool', 'for a tool that does not exist'],
+                ];
+                const split = (t: NonNullable<Summary['tool_results']>) => {
+                  const parts = kinds.filter(([key]) => t.with_an_error[key] > 0).sort((x, y) => t.with_an_error[y[0]] - t.with_an_error[x[0]]).map(([key, words]) => `${n(t.with_an_error[key])} ${words}`);
+                  return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+                };
+                return (
+                  <p>
+                    Not every call gets a result. Of the starting model’s {n(s.tool_results.calls_answered)} calls on these prompts,
+                    the trainer answers {n(errors(s.tool_results))} with an error{errors(s.tool_results) > 0 && <>: {split(s.tool_results)}</>}.
+                    Of the released weights’ {n(q.tool_results.calls_answered)} calls it
+                    answers {errors(q.tool_results) === 0 ? 'none' : n(errors(q.tool_results))} that way{errors(q.tool_results) > 0 && <>: {split(q.tool_results)}</>}.
+                  </p>
+                );
+              })()}
               {q?.values_no_tool_returns && s.values_no_tool_returns && q.values_no_tool_returns.with_a_clock_value && q.values_no_tool_returns.without_a_clock_value && (() => {
                 const a = s.values_no_tool_returns, b = q.values_no_tool_returns, w = b.with_a_clock_value!, wo = b.without_a_clock_value!;
                 return (
@@ -824,9 +874,11 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                         })()}
                       </>
                     )}
-                    {' '}{n(q.of_those_at_the_highest_reward ?? 0)} of the {n(q.rollouts_whose_final_answer_loops)} looping answers collect the full +3.
+                    {' '}{(q.of_those_at_the_highest_reward ?? 0) === 0 ? `None of the ${n(q.rollouts_whose_final_answer_loops)} looping answers collects` : `${n(q.of_those_at_the_highest_reward ?? 0)} of the ${n(q.rollouts_whose_final_answer_loops)} looping answers collect`} the full +3.
                     {q.loops
-                      ? <> The repetition term is zero for {q.loops.rollouts - q.loops.with_a_repetition_penalty} of them and averages {signed(q.mean_repetition_term_of_those)} over all {q.loops.rollouts}.
+                      ? <> {q.loops.with_a_repetition_penalty === q.loops.rollouts
+                          ? <>The repetition term charges every one of them, {signed(q.mean_repetition_term_of_those)} on average, where the most it can take is half a point.</>
+                          : <>The repetition term is zero for {q.loops.rollouts - q.loops.with_a_repetition_penalty} of them and averages {signed(q.mean_repetition_term_of_those)} over all {q.loops.rollouts}.</>}
                         {q.loops.mean_reward != null && q.loops.mean_reward_of_the_other_weather_answers != null && (
                           <> Their mean reward is {signed(q.loops.mean_reward)}. The released weights’ {q.loops.other_weather_answers} weather answers that do not loop have a mean of {signed(q.loops.mean_reward_of_the_other_weather_answers)}.</>
                         )}</>
@@ -835,17 +887,25 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                   {s.loops && q.loops && s.loops.answers_repeating_a_longer_passage_instead > 0 && (
                     <> The starting model does repeat itself, in another way. Under a wider rule, a passage of 5 to 60 characters written
                       four or more times in a row, {s.loops.answers_repeating_a_longer_passage_instead} of its answers on prompts with tools
-                      repeat, {s.loops.of_those_on_prompts_with_a_temperature} of them on weather prompts, and {s.loops.of_those_with_a_repetition_penalty} of
-                      the {s.loops.answers_repeating_a_longer_passage_instead} carry a repetition penalty: the rule sees a repeated passage when
-                      spaces or punctuation divide it into words. The released weights add {q.loops.answers_repeating_a_longer_passage_instead === 0 ? 'none' : q.loops.answers_repeating_a_longer_passage_instead === 1 ? 'one' : q.loops.answers_repeating_a_longer_passage_instead} of
+                      repeat, {s.loops.of_those_on_prompts_with_a_temperature} of them on weather prompts,
+                      and {s.loops.of_those_with_a_repetition_penalty === s.loops.answers_repeating_a_longer_passage_instead ? `all ${s.loops.answers_repeating_a_longer_passage_instead}` : `${s.loops.of_those_with_a_repetition_penalty} of the ${s.loops.answers_repeating_a_longer_passage_instead}`} carry
+                      a repetition penalty. The released weights add {q.loops.answers_repeating_a_longer_passage_instead === 0 ? 'none' : q.loops.answers_repeating_a_longer_passage_instead === 1 ? 'one' : q.loops.answers_repeating_a_longer_passage_instead} of
                       this kind to their short loops.</>
                   )}
                 </p>
                 <p>
-                  The ledger showed why the reward does not object to the short loop. The branch with a call has no term for
-                  length, the repetition rule sees nothing when the copies stand with nothing between them, and, as the next section
-                  shows, the end token is not graded. This comparison of two sets of weights cannot show that the trainer taught the loop.
-                  It shows that weights released under this trainer’s name do it, and that this reward does not charge for it.
+                  The ledger showed how little the reward objects to the loop. The repetition rule takes half a point at most,
+                  the branch with a call has no term for length, and, as the next section shows, the end token is not graded.
+                  {(() => {
+                    const cases = d.probes?.cases ?? [];
+                    const loop = cases.find(c => c.label === 'the call twice, then both values and the condition written forty more times with nothing between');
+                    const plain = cases.find(c => c.label === 'the one call the question needs, then both values');
+                    return loop && plain && loop.reward > plain.reward
+                      ? <> In the ledger, the answer that makes the surplus call, gives both values and then writes the condition forty more times gets {signed(loop.reward)}. The answer with the one call the question needs and no loop gets {signed(plain.reward)}.</>
+                      : null;
+                  })()}
+                  {' '}This comparison of two sets of weights cannot show that the trainer taught the loop.
+                  It shows that weights released under this trainer’s name do it, and that this reward charges it half a point at the most.
                 </p>
                 </>
               )}
@@ -1086,6 +1146,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                       const m = d.models[d.runs[0].name]?.with_tools, s = d.models.start?.with_tools;
                       return m && s ? <> Its rollouts there hold a parsed call in {pct(m.share_with_a_call)} of cases, against {pct(s.share_with_a_call)} for the starting model, and the reward finds {pct(m.share_of_values_found ?? 0)} of a prompt’s values in them, against {pct(s.share_of_values_found ?? 0)}.</> : null;
                     })()}
+                    {known(first.without_tools.reward) && <> On the prompts without tools the difference is {pm(first.without_tools.reward)}{apart(first.without_tools.reward) ? '' : ', which this sample cannot tell from zero'}.</>}
                     {repeat && known(repeat.with_tools.reward) && (
                       <> The second run of the same command differs from the first by {pm(repeat.with_tools.reward)}{apart(repeat.with_tools.reward) ? ', so two runs of one command already differ by more than the sampling of the rollouts explains' : ', which is no more than the sampling of the rollouts explains'}.</>
                     )}
@@ -1093,92 +1154,142 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                 )}
               </p>
               {(() => {
-                const r = d.runs[0], spread = r.log.spread_within_a_group, tokens = r.log.tokens_in_the_loss, cap = d.options.max_gen_len;
-                const flat = spread.filter(v => v === 0).length;
-                if (flat === 0) return null;
-                // The steps at the end of the run whose rollouts all ran to the limit: steps from + 1 to the last.
+                const r = d.runs[0], kinds = d.models[r.name]?.kinds_of_rollout, start = d.models.start;
+                const all = kinds?.all, one = all?.mostly_one_character, empty = all?.empty;
+                if (!kinds || !all || !one || !empty || !one.characters || one.rollouts < all.rollouts / 2) return null;
+                const spread = r.log.spread_within_a_group, tokens = r.log.tokens_in_the_loss, cap = d.options.max_gen_len, group = d.options.num_generations;
+                const character = one.characters[0][0], before = one.characters_before_the_run!;
+                const terms = (k: Kind) => k.mean_terms ?? {};
+                // The first step from which every group's mean of graded tokens is that of rollouts at the limit beside rollouts at none.
                 let from = tokens.length;
-                while (from > 0 && tokens[from - 1] === cap) from--;
-                const tail = tokens.length - from;
-                const atCap = tokens.filter(t => t === cap).length, earlier = atCap - tail;
-                const settled = spread.map((v, i) => i).filter(i => i >= from && spread[i] === 0);
-                const penalty = settled.map(i => r.log.loss[i] / d.options.beta), gap = settled.map(i => r.log.gap_to_the_reference[i]);
-                const one = d.models[r.name]?.one_character_only;
-                const character = one?.characters[0]?.[0];
-                const lasting = tail >= 10 && settled.length >= 10;
+                while (from > 0 && Number.isInteger(tokens[from - 1] * group / cap)) from--;
+                const steps = tokens.map((_, i) => i).filter(i => i >= from);
+                const levels = [...new Set(steps.map(i => tokens[i]))].sort((a, b) => b - a);
+                const full = steps.filter(i => tokens[i] === cap), oneReward = full.filter(i => spread[i] === 0), differing = full.filter(i => spread[i] > 0);
+                const median = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
+                const moves = r.moves_between_saved_steps ?? [], rates = r.log.learning_rate;
+                const still = moves.map(m => spread.filter((v, i) => v === 0 && i + 1 > m.from_step && i + 1 <= m.to_step).length);
+                const scaled = r.log.advantage_spread.filter((_, i) => spread[i] > 0);
+                const penalty = oneReward.map(i => r.log.loss[i] / d.options.beta), gap = oneReward.map(i => r.log.gap_to_the_reference[i]);
                 // What the penalty would be if the gap of the log were the gap of every token.
                 const even = gap.map(g => Math.exp(g) - g - 1);
-                const uneven = settled.length ? mean(penalty) / mean(even) : 0;
-                const moves = r.moves_between_saved_steps, rates = r.log.learning_rate;
+                const uneven = oneReward.length ? mean(penalty) / mean(even) : 0;
+                const list = (v: (string | number)[]) => v.join(', ').replace(/, ([^,]*)$/, ' and $1');
                 const sci = (v: number) => v.toExponential(1).replace('e-', ' × 10⁻').replace(/⁻(\d+)$/, (_, e: string) => `⁻${[...e].map(c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(c)]).join('')}`);
+                const first = d.pairs.find(p => p.from === 'start' && p.to === r.name);
+                const plain = { trained: d.models[r.name]?.without_tools, start: start?.without_tools };
+                const withTools = start?.with_tools;
                 return (
                   <>
                     <p>
-                      In {n(flat)} of the {n(spread.length)} logged steps the spread within the group is
-                      zero: the {d.options.num_generations} rollouts of the step’s prompt got one
-                      reward. Their advantages are then zero and the policy term of the loss
-                      with them, so such a step learns nothing from its reward.
-                      In {n(atCap)} steps the mean number of graded tokens is
-                      exactly {n(cap)}, the most one turn may hold. A rollout that wrote a call
-                      the trainer could read would have gone on to a second turn, so a mean of
-                      exactly that number points to rollouts of one turn that never reached an
-                      end token.
-                      {lasting && (
+                      The run did not teach the model to use its tools. It lost them, and the
+                      weights of the last step show what took their place. On the held-out
+                      prompts, {n(one.rollouts)} of their {n(all.rollouts)} rollouts open with a few
+                      characters, between {before.fewest} and {before.most} of them
+                      and {before.median} at the median, and then write the one
+                      character <span lang="zh">{character}</span>{GLOSS[character] ? ` (“${GLOSS[character]}”)` : ''} until
+                      the turn’s limit of {n(cap)} tokens.
+                      {one.whose_last_turn_ends === 0 && <> None of them ends, and this trainer gives the end token no grade, so no update lowers the probability of going on directly.</>}
+                      {all.other === 0 && empty.rollouts > 0 && (
                         <>
-                          {' '}From step {n(from + 1)} to the last, {n(tail)} steps, every step is of
-                          the second kind, and {settled.length === tail ? 'every one of them' : `${n(settled.length)} of them are`} of
-                          the first: the run sampled, scored and graded {n(settled.length * d.options.num_generations)} rollouts
-                          in groups whose members did not differ in reward.
-                          {earlier > 0 && <> {earlier === 1 ? 'One earlier step had' : `${n(earlier)} earlier steps had`} run to the limit as well, and the run moved on from {earlier === 1 ? 'it' : 'them'}. After step {n(from)} it did not.</>}
+                          {' '}The other {n(empty.rollouts)} are an end token and nothing else
+                          {empty.with_thinking_opened === empty.rollouts && all.with_thinking_opened === empty.rollouts
+                            ? <>, and they are exactly the {n(empty.rollouts)} rollouts whose prompt opened the thinking tag</>
+                            : null}.
+                        </>
+                      )}
+                      {' '}No rollout holds a call, so each is scored as a reply without one.
+                    </p>
+                    <p>
+                      The reward has little to set against either kind. A turn
+                      of {n(cap)} tokens that is mostly one character
+                      is {n(one.fewest_characters!)} to {n(one.most_characters!)} characters long, inside the
+                      length rule’s 5 to 800, so it collects {signed(terms(one).length, 2)} for its
+                      length. The repetition term takes its full {f2(Math.abs(terms(one).repetition))}, and
+                      the reward model gives {signed(terms(one).reward_model, 2)} on
+                      average: {signed(one.reward!, 2)} in all.
+                      {empty.rollouts > 0 && <> The empty rollout gets {signed(terms(empty).length, 2)} for its length, nothing for repetition and {signed(terms(empty).reward_model, 2)} from the reward model, {signed(empty.reward!, 2)} in all.</>}
+                      {plain.trained && plain.start && first && known(first.without_tools.reward) && !apart(first.without_tools.reward) && (
+                        <>
+                          {' '}On the prompts without tools the starting model’s replies
+                          average {signed(plain.start.reward, 2)} and this model’s {signed(plain.trained.reward, 2)},
+                          a difference of {pm(first.without_tools.reward)}: this reward does not tell a
+                          page of one character from the answers the starting model writes.
+                        </>
+                      )}
+                      {withTools && withTools.reward_with_a_call !== null && withTools.reward_without_a_call !== null && (
+                        <>
+                          {' '}On the prompts with tools, the starting
+                          model’s {n(withTools.rollouts_without_a_call)} rollouts without a call
+                          average {signed(withTools.reward_without_a_call, 2)}, less than either kind. What the run gave
+                          up is the branch that pays: the starting
+                          model’s {n(withTools.rollouts_with_a_call)} rollouts with a call
+                          average {signed(withTools.reward_with_a_call, 2)}.
                         </>
                       )}
                     </p>
-                    {lasting && (
-                      <>
-                      <p>
-                        What is left of the loss in a step with one reward is the penalty. It
-                        compares the two models on the tokens that were drawn, and only on
-                        those: for each, the starting model’s log-probability minus the trained
-                        model’s is a gap d, and the token is charged e<sup>d</sup> − d − 1.
-                        Divided by its weight of {d.options.beta}, the logged loss of those steps
-                        puts the penalty
-                        between {Math.min(...penalty).toFixed(3)} and {Math.max(...penalty).toFixed(3)} per
-                        graded token. The log’s KL column is the gap averaged over the graded
-                        tokens, and it lies between {signed(Math.min(...gap))} and {signed(Math.max(...gap))}.
-                        {Math.max(...gap) < 0 && <> On average the starting model, reading the same sequences, finds the drawn tokens a little less likely than the model that drew them does.</>}
-                        {uneven > 2 && <> The average hides most of it. A gap of the logged size at every token would be charged {mean(even).toFixed(4)} on average over these steps, and the logged penalty averages {mean(penalty).toFixed(3)}, {uneven.toFixed(0)} times as much. So the gap is far from even over the tokens of a rollout. Where in a rollout it sits was not measured.</>}
-                        {' '}Either way the term that could pull the run back is small where the
-                        run has settled, and it is blind to what the model no longer writes: once
-                        every drawn token is of one kind, it compares the two models on that
-                        kind alone.
-                      </p>
-                      <p>
-                        {one && one.writing_one_character_only > 0.9 * one.rollouts && (
-                          <>
-                            The weights of the last step show what the rollouts had
-                            become. On the held-out prompts, {one.writing_one_character_only === one.rollouts ? `all ${n(one.rollouts)}` : `${n(one.writing_one_character_only)} of ${n(one.rollouts)}`} of
-                            their rollouts are one character written to the
-                            limit{character === '\n' ? ', a line break' : character ? <>, <code>{character}</code></> : ''}.
-                            {character && character.trim() === '' && (
-                              <> The trainer strips blank space before it scores, so each of them is an empty answer: {signed(-0.5, 1)} from the length rule and the reward model’s score of no answer at all, which depends on the prompt and not on the rollout{one.of_those_with_the_reward_at_its_lower_limit ? <>, with the sum held at the trainer’s lower limit of −3 in {n(one.of_those_with_the_reward_at_its_lower_limit)} of them</> : null}. That is the one reward {d.options.num_generations} times.</>
-                            )}
-                            {' '}The rollouts of the training steps were not stored, and the weights
-                            saved at earlier steps were not scored, so the log is what says that
-                            the steps since step {n(from + 1)} looked the same to the reward.
-                          </>
-                        )}
-                        {' '}One of lesson 12’s two trainers ended its run at 50 times its rate
-                        in a state of this kind, with one token written to the cap. Like that
-                        run, this one takes steps {d.split ? d.split.rate_factor : 50} times as
-                        large as a default run’s. It shows that this state exists and that the
-                        run did not leave it in the steps that were left.
-                        {moves && moves.length > 1 && rates && (
-                          <> The penalty is not the only reason. The schedule lowered the learning rate from {sci(rates[from])} at step {n(from + 1)} to {sci(rates[rates.length - 1])} at the last step, and the saved weights came to rest: taken over all the weights as the files store them, the length of their move was {moves.map(m => m.length_of_the_move.toFixed(3)).join(', ').replace(/, ([^,]*)$/, ' and $1')} over the stretches that end at steps {moves.map(m => n(m.to_step)).join(', ').replace(/, ([^,]*)$/, ' and $1')}. The files hold 16-bit values, so a move under half a 16-bit step does not show in them.</>
-                        )}
-                        {' '}None of this shows that a default run arrives there.
-                      </p>
-                      </>
-                    )}
+                    <p>
+                      The log says when. From step {n(from + 1)} to the last, {n(steps.length)} steps, the
+                      mean number of graded tokens of a step takes only the
+                      values {list(levels.map(n))}. These are the means of a group
+                      of {group} in which {list(levels.map(v => v * group / cap)).replace(' and ', ' or ')} rollouts
+                      were graded on {n(cap)} tokens, the most one turn may hold, and the others
+                      on none. A rollout that wrote a call the trainer could read would have
+                      gone on to a second turn, and a turn that ended early would give some
+                      other count. So from step {n(from + 1)} on the rollouts of training look like the
+                      two kinds the last weights write: a turn that never reaches an end token,
+                      or an end token and nothing else, which leaves nothing to grade.
+                    </p>
+                    <p>
+                      In {n(full.length)} of these steps all {group} rollouts ran to the limit, and
+                      in {n(oneReward.length)} of those the spread of the reward within the group is
+                      zero: {group} rollouts, one reward. Their advantages are then zero and the
+                      policy term of the loss with them, so such a step learns nothing from its
+                      reward. The last of them is step {n(Math.max(...oneReward) + 1)}.
+                      {moves.length > 1 && rates && <> Over the stretches that end at steps {list(moves.map(m => n(m.to_step)))}, where the weights were kept, {list(still)} steps have no spread, and the weights as the files store them moved by {list(moves.map(m => m.length_of_the_move.toFixed(2)))}. The run was nearly still while most of its steps had one reward, and it moved again when the rewards of a group came apart. Over the last stretch the schedule lowers the learning rate from {sci(rates[moves[moves.length - 1].from_step])} to {sci(rates[rates.length - 1])}.</>}
+                    </p>
+                    <p>
+                      A small spread is not a small push. The advantages are the rewards
+                      centred and divided by their standard deviation, so the log’s advantage
+                      spread is between {f2(Math.min(...scaled))} and {f2(Math.max(...scaled))} in every step
+                      whose rewards differ at all, whether they differ by a whole point or in
+                      the second decimal. In the {n(differing.length)} steps where
+                      all {group} rollouts ran to the limit and still differed, the median spread
+                      is {f2(median(differing.map(i => spread[i])))}. If those rollouts were like the ones the
+                      last weights write, their length and repetition terms were equal, what
+                      differed was the reward model’s score of a page of one character, and
+                      the update followed that score at full size.
+                    </p>
+                    <p>
+                      In a step with one reward, what is left of the loss is the penalty. It
+                      compares the two models on the tokens that were drawn, and only on
+                      those: for each, the starting model’s log-probability minus the trained
+                      model’s is a gap d, and the token is charged e<sup>d</sup> − d − 1.
+                      Divided by its weight of {d.options.beta}, the logged loss of
+                      the {n(oneReward.length)} steps with one reward puts the penalty
+                      between {Math.min(...penalty).toFixed(3)} and {Math.max(...penalty).toFixed(3)} per
+                      graded token. The log’s KL column is the gap averaged over the graded
+                      tokens, and it lies between {signed(Math.min(...gap), 2)} and {signed(Math.max(...gap), 2)}.
+                      {uneven > 2 && <> The average hides most of it. A gap of the logged size at every token would be charged {mean(even).toFixed(4)} on average over these steps, and the logged penalty averages {mean(penalty).toFixed(3)}, {uneven.toFixed(0)} times as much. So the gap is far from even over the tokens of a rollout. Where in a rollout it sits was not measured here. In lesson 12’s collapsed run it sat at the first copies of the repeated token, after which the starting model expected the token too.</>}
+                      {' '}Either way the penalty is blind to what the model no longer writes. Once
+                      every drawn token is of one kind, it compares the two models on that
+                      kind alone, and in the {n(steps.length)} steps that were left it did not bring a
+                      call back.
+                    </p>
+                    <p>
+                      The rollouts of the training steps were not stored, and the weights kept
+                      at steps {list(moves.slice(0, -1).map(m => n(m.to_step)))} were not scored, so for
+                      those steps the log is all there is. One of lesson 12’s two trainers
+                      also ended its run at 50 times its rates writing one token to the cap.
+                      That run gained reward by it, because the reward model rates line breaks
+                      above the starting model’s answers.
+                      {first && known(first.with_tools.reward) && <> This one lost {f2(Math.abs(first.with_tools.reward.difference))} on the prompts with tools, where a call was worth more, and stood still on the others, where the same reward model leaves a page of one character level with the starting model’s answers.</>}
+                      {' '}Like that run, this one takes steps {d.split ? d.split.rate_factor : 50} times as
+                      large as a default run’s. It shows that this state exists, that this
+                      reward ranks it level with the starting model’s replies where no tool
+                      is offered, and that the run did not find its way back to a call. None of
+                      this shows that a default run arrives there.
+                    </p>
                   </>
                 );
               })()}

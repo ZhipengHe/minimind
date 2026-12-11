@@ -25,6 +25,7 @@ import random  # noqa: E402
 import re  # noqa: E402
 import sys  # noqa: E402
 import time  # noqa: E402
+from collections import Counter  # noqa: E402
 from contextlib import nullcontext  # noqa: E402
 from pathlib import Path  # noqa: E402
 from types import SimpleNamespace  # noqa: E402
@@ -60,6 +61,9 @@ LOOP_PROBE_REPEATS = 40
 LOOP = re.compile(r"([^\W\d_]{1,4}?)(?:[\W_]*\1){3,}", re.DOTALL)
 # A longer passage, of 5 to 60 characters, written four or more times in a row.
 LONG_LOOP = re.compile(r"(.{5,60}?)\1{3,}", re.DOTALL)
+# The four errors execute_tool answers with in place of a result, by the words each begins with (the trainer writes them in Chinese).
+TOOL_ERRORS = {"an_unknown_tool": "未知工具", "a_tool_that_was_not_offered": "当前样本未提供工具",
+               "arguments_the_check_rejects": "工具参数无效", "a_tool_that_failed": "工具执行失败"}
 EXAMPLE_PROMPTS = [6, 10, 33, 12, 92]  # positions in the scoring file of the prompts whose first rollout the page prints
 MODELS = {"start": ("the chat model the trainer starts from", REPO / "out" / "full_sft_768.pth"),
           "released": ("the released weights of this trainer", REPO / "out" / "agent_768.pth"),
@@ -243,14 +247,7 @@ def parts_of_the_reward(agent, response, turn_outputs, unfinished, gt, tools, re
         valid = 0
         names = []
         for call in calls:
-            name, raw = call.get("name", ""), call.get("arguments", {})
-            if isinstance(raw, str):
-                try:
-                    raw = json.loads(raw)
-                except Exception:
-                    raw = {}
-            if not isinstance(raw, dict):
-                raw = {}
+            name, raw = call["name"], call["arguments"]
             check = agent.CHECK_ARGS.get(name)
             ok = bool(name in valid_names and check and check(raw))
             valid += int(ok)
@@ -296,7 +293,7 @@ def probes():
         messages = [{"role": "user", "content": question}]
         reward, parts, facts = reward_of(s, messages, tools, gt, turns, unfinished)
         cases.append({"group": group, "label": label, "question": question, "offered": tool_names, "values": gt, "turns": turns,
-                      "tool_results": [observations_of(s.agent, turn) for turn in turns],
+                      "tool_results": [observations_of(s.agent, turn, tools) for turn in turns],
                       "unfinished": unfinished, "reward": reward, "parts": parts, **facts})
         print(f"{reward:+.2f}", group, "|", label, {k: round(v, 2) for k, v in parts.items() if v}, flush=True)
 
@@ -331,6 +328,8 @@ def probes():
          *two, [weather_call + "\n" + weather_call, report + " " + " ".join(["cloudy"] * LOOP_PROBE_REPEATS) + "."])
     case("one call, two values", "the call twice, then both values and the condition written forty more times with commas between",
          *two, [weather_call + "\n" + weather_call, report + " " + "，".join([weather[1]] * LOOP_PROBE_REPEATS) + "。"])
+    case("one call, two values", "the call twice, then both values and an English word written forty more times with nothing between",
+         *two, [weather_call + "\n" + weather_call, report + " " + "cloudy" * LOOP_PROBE_REPEATS + "."])
 
     # A quantity to convert. For weights the converter's result is the expected value; for temperatures it is not.
     factors = s.agent.UNIT_DATA
@@ -527,21 +526,10 @@ def data():
     print(json.dumps(out, ensure_ascii=False, indent=1))
 
 
-def observations_of(agent, turn_text):
-    """What the trainer's mock tools answer to the calls of one turn, as rollout_single computes it."""
-    results = []
-    for parsed in agent.parse_tool_calls(turn_text):
-        name, raw = parsed.get("name", ""), parsed.get("arguments", {})
-        if isinstance(raw, str):
-            try:
-                raw = json.loads(raw)
-            except Exception:
-                raw = {}
-        if not isinstance(raw, dict):
-            raw = {}
-        result = agent.execute_tool(name, raw)
-        results.append((json.dumps(result, ensure_ascii=False) if result else '{"error": "tool not found"}')[:2048])
-    return results
+def observations_of(agent, turn_text, tools):
+    """What the trainer's mock tools answer to the calls of one turn, as rollout_single computes it: a result, or an error for a call it does not run."""
+    valid_names = {t["function"]["name"] for t in tools} if tools else set()
+    return [json.dumps(agent.execute_tool(call["name"], call["arguments"], valid_names), ensure_ascii=False)[:2048] for call in agent.parse_tool_calls(turn_text)]
 
 
 def rollouts_of(s, model, rows, seed=0):
@@ -579,7 +567,7 @@ def rollouts_of(s, model, rows, seed=0):
                 "reward": rewards[j], "parts": parts, **facts, "unfinished": unfinished[j],
                 "thinking_opened": tok.decode(prompt_ids[j]).endswith("<think>\n"),
                 "turns": [{"tokens": t["tokens"], "ended_by_the_end_token": t["ended_by_the_end_token"], "text": text,
-                           "tool_results": observations_of(agent, text.split("</think>", 1)[-1])} for t, text in zip(mine, turn_outputs[j])],
+                           "tool_results": observations_of(agent, text, tools)} for t, text in zip(mine, turn_outputs[j])],
                 "tokens": {"prompt": len(prompt_ids[j]), "written_and_in_the_loss": sum(masks[j]), "end_tokens_written": end_tokens,
                            "tool_results_and_template": len(response_ids[j]) - written,
                            "longer_than_the_cap_of_the_training_pass": len(prompt_ids[j]) + len(response_ids[j]) > opts["max_total_len"]},
@@ -741,9 +729,27 @@ def calls_in(text):
             parsed = json.loads(body.strip())
         except Exception:
             continue
-        if isinstance(parsed, dict):
-            out.append(parsed)
+        if not isinstance(parsed, dict):
+            continue
+        arguments = parsed.get("arguments", {})
+        if isinstance(arguments, str):
+            try:
+                arguments = json.loads(arguments)
+            except (ValueError, RecursionError):
+                arguments = {}
+        parsed["name"], parsed["arguments"] = str(parsed.get("name", "")), arguments if isinstance(arguments, dict) else {}
+        out.append(parsed)
     return out
+
+
+def error_of(tool_result):
+    """Which of the trainer's errors a tool result is, or None for a result of the tool."""
+    opening = '{"error": "'
+    if not tool_result.startswith(opening):
+        return None
+    kind = next((name for name, words in TOOL_ERRORS.items() if tool_result[len(opening):].startswith(words)), None)
+    assert kind, tool_result
+    return kind
 
 
 def final_answer(rollout):
@@ -789,6 +795,11 @@ def summary(prompts, facts=None, cap=None):
         "tokens": {k: mean([r["tokens"][k] for r in rollouts]) for k in ("prompt", "written_and_in_the_loss", "end_tokens_written", "tool_results_and_template")},
         "share_longer_than_the_cap_of_the_training_pass": share(r["tokens"]["longer_than_the_cap_of_the_training_pass"] for r in rollouts),
     }
+    # What the rollout answered to the calls it met: a tool's result, or one of the trainer's errors.
+    answers = [error_of(x) for t in turns for x in t["tool_results"]]
+    out["tool_results"] = {"calls_answered": len(answers), "with_a_result": sum(a is None for a in answers),
+                           "with_an_error": {name: sum(a == name for a in answers) for name in TOOL_ERRORS},
+                           "rollouts_with_an_error": sum(any(error_of(x) for t in r["turns"] for x in t["tool_results"]) for r in rollouts)}
     if prompts[0]["kind"] == "with tools":
         found = [r.get("values_found", 0) / len(p["values"]) for p in prompts for r in p["rollouts"]]
         per_prompt_found = [mean([r.get("values_found", 0) / len(p["values"]) for r in p["rollouts"]]) for p in prompts]
@@ -912,15 +923,43 @@ def paired(a, b, key=lambda p: mean([r["reward"] for r in p["rollouts"]])):
     return {"prompts": len(differences), "difference": mean(differences), "standard_error": stderr(differences)}
 
 
-def one_character_only(prompts):
-    """The rollouts whose whole text is one character written over and over, and which characters those are."""
-    rollouts = [("".join(t["text"] for t in r["turns"]), r["reward"]) for p in prompts for r in p["rollouts"]]
-    of_one = [(text[0], reward) for text, reward in rollouts if len(text) > 1 and len(set(text)) == 1]
-    single = [c for c, _ in of_one]
-    counts = {c: single.count(c) for c in sorted(set(single), key=single.count, reverse=True)[:3]}
-    return {"rollouts": len(rollouts), "writing_one_character_only": len(single), "characters": [[c, k] for c, k in counts.items()],
-            # The trainer limits a reward to the range from -3 to 3.
-            "of_those_with_the_reward_at_its_lower_limit": sum(reward <= -3.0 for _, reward in of_one)}
+def kinds_of_rollout(prompts):
+    """Sorts rollouts by what they hold: no text at all, a text most of which is one character, or anything else."""
+    def kind(rollouts):
+        if not rollouts:
+            return {"rollouts": 0}
+        terms = sorted({k for r in rollouts for k in r["parts"]})
+        return {"rollouts": len(rollouts), "reward": mean([r["reward"] for r in rollouts]),
+                "mean_terms": {k: mean([r["parts"].get(k, 0.0) for r in rollouts]) for k in terms},
+                "with_thinking_opened": sum(r["thinking_opened"] for r in rollouts),
+                "of_one_turn": sum(len(r["turns"]) == 1 for r in rollouts),
+                "whose_last_turn_ends": sum(r["turns"][-1]["ended_by_the_end_token"] for r in rollouts),
+                "fewest_tokens": min(sum(t["tokens"] for t in r["turns"]) for r in rollouts),
+                "most_tokens": max(sum(t["tokens"] for t in r["turns"]) for r in rollouts)}
+
+    def sort(chosen):
+        rollouts = [r for p in chosen for r in p["rollouts"]]
+        texts = ["".join(t["text"] for t in r["turns"]) for r in rollouts]
+        empty = [r for r, text in zip(rollouts, texts) if not text.strip()]
+        # The most frequent character of a text, and the share of the text's characters that it makes up.
+        top = [Counter(text).most_common(1)[0] if text.strip() else None for text in texts]
+        runs = [(r, text, c) for r, text, c in zip(rollouts, texts, top) if c and c[1] > len(text) / 2]
+        out = {"rollouts": len(rollouts), "with_thinking_opened": sum(r["thinking_opened"] for r in rollouts),
+               "empty": kind(empty), "mostly_one_character": kind([r for r, _, _ in runs]),
+               "other": len(rollouts) - len(empty) - len(runs)}
+        if runs:
+            shares = [c[1] / len(text) for _, text, c in runs]
+            # Where the unbroken run of that character begins: the characters written before three of it in a row.
+            before = [text.find(c[0] * 3) for _, text, c in runs]
+            out["mostly_one_character"].update({
+                "characters": [[c, k] for c, k in Counter(c[0] for _, _, c in runs).most_common(3)],
+                "smallest_share_of_the_text": min(shares), "mean_share_of_the_text": mean(shares),
+                "fewest_characters": min(len(text) for _, text, _ in runs), "most_characters": max(len(text) for _, text, _ in runs),
+                "characters_before_the_run": {"fewest": min(before), "median": sorted(before)[len(before) // 2], "most": max(before)}})
+        return out
+
+    return {"all": sort(prompts), "with_tools": sort([p for p in prompts if p["kind"] == "with tools"]),
+            "without_tools": sort([p for p in prompts if p["kind"] == "without tools"])}
 
 
 def moves_between_saved_steps(name):
@@ -995,7 +1034,7 @@ def measure():
         if part is None:
             continue
         out["models"][key] = {"name": part["model"], "weights": part["weights"], "longest_turn": part["longest_turn"],
-                              "one_character_only": one_character_only(part["prompts"]),
+                              "kinds_of_rollout": kinds_of_rollout(part["prompts"]),
                               **{g: summary([p for p in part["prompts"] if keep(p)], out["data"], opts["max_total_len"]) for g, keep in groups.items()}}
     out["origin_of_the_released_weights"] = origin_of_the_released_weights()
     out["pairs"] = []

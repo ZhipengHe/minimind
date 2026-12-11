@@ -15,48 +15,50 @@ export interface Example { question: string; offered: string[]; values: string[]
 const ENGLISH: Record<string, string> = {
   "7596*2016的结果是什么":
     "What is 7596*2016?",
-  "7596 × 2016 的结果是 15313536。":
-    "The result of 7596 × 2016 is 15313536.",
-  "7596乘以2016的结果是15313536。":
-    "7596 multiplied by 2016 is 15313536.",
+  "7596 × 2016 结果是 15313536。":
+    "7596 × 2016 gives 15313536.",
+  "7596乘以2016等于15313536。":
+    "7596 multiplied by 2016 equals 15313536.",
   "武汉今天天气怎么样？":
     "What is the weather like in Wuhan today?",
-  "</think>\n\n<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"武汉\"}}\n</tool_call>":
-    "One call to the weather tool, for 武汉 (Wuhan).",
-  "{\"city\": \"武汉\", \"temperature\": \"25°C\", \"humidity\": \"65%\", \"condition\": \"多云\"}":
-    "Wuhan, 25°C, humidity 65%, cloudy.",
-  "</think>\n\n武汉今天的天气是多云，温度为25°C，湿度65%，风速65%。天气较为舒适，适合外出活动。":
-    "The weather in Wuhan today is cloudy, with a temperature of 25°C, humidity 65%, wind speed 65%. The weather is fairly comfortable and suits going out.",
+  "</think>\n\n<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"北京\"}}\n</tool_call>":
+    "One call to the weather tool, for 北京 (Beijing). The question asked about Wuhan.",
+  "{\"city\": \"北京\", \"temperature\": \"28°C\", \"humidity\": \"65%\", \"condition\": \"晴\"}":
+    "Beijing, 28°C, humidity 65%, sunny.",
+  "</think>\n\n武汉今天的天气是多云，温度为28°C，湿度65%，风速为10公里/小时。天气较为舒适，适合外出活动。":
+    "The weather in Wuhan today is cloudy, with a temperature of 28°C, humidity 65%, wind speed 10 km/h. The weather is fairly comfortable and suits going out.",
   "</think>\n\n<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"武汉\"}}\n</tool_call>\n<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"武汉\"}}\n</tool_call>":
     "The same call to the weather tool, for Wuhan, written twice.",
-  "</think>\n\n武汉今天的天气是25°C，多云，湿度65%，风速65%。多云多云，多云多云多云。多云多云多云多云，多云多云多云多云。":
-    "The weather in Wuhan today is 25°C, cloudy, humidity 65%, wind speed 65%. Cloudy cloudy, cloudy cloudy cloudy. Cloudy cloudy cloudy cloudy, cloudy cloudy cloudy cloudy.",
+  "{\"city\": \"武汉\", \"temperature\": \"25°C\", \"humidity\": \"65%\", \"condition\": \"多云\"}":
+    "Wuhan, 25°C, humidity 65%, cloudy.",
+  "</think>\n\n武汉今天的天气是25°C，多云，湿度65%，风速为多云。多云天气多云，多云多云多云多云多云。多云天气多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多云多多云多云多云多云多云多多云多云多云多云多云多云多云多云多多云多云多云多多云多多云多多云多云多多云多多云多多云多多云多多云多多多多云多云多多多云多多多多云多多云多多多多云多多多云多多多云多多多多多多多云多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多多":
+    "The weather in Wuhan today is 25°C, cloudy, humidity 65%, wind speed is cloudy. Cloudy weather cloudy, cloudy cloudy cloudy cloudy cloudy. Then 多云 (cloudy) over and over, thinning into its first character 多 (many) alone, until the turn’s limit of 768 tokens stops it.",
   "帮我看看重庆天气":
     "Check the weather in Chongqing for me.",
   "</think>\n\n<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"上海\"}}\n</tool_call>":
     "One call to the weather tool, for 上海 (Shanghai).",
   "{\"city\": \"上海\", \"temperature\": \"15°C\", \"humidity\": \"65%\", \"condition\": \"多云\"}":
     "Shanghai, 15°C, humidity 65%, cloudy.",
-  "</think>\n\n上海当前的天气是多云，温度为15°C，湿度65%，风速为65%，天气较为舒适。适合外出活动。":
-    "The weather in Shanghai now is cloudy, with a temperature of 15°C, humidity 65%, wind speed 65%, fairly comfortable. It suits going out.",
-  "</think>\n\n查询中国天气\n<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"重庆\"}}\n</tool_call>\n<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"上海\"}}\n</tool_call>":
-    "“Look up the weather in China”, then a call to the weather tool for 重庆 (Chongqing) and a second one for 上海 (Shanghai).",
+  "</think>\n\n好的，截至目前（2024年3月），上海的气温为15°C，湿度65%，风速65%，天气舒适。":
+    "All right, as of now (March 2024), the temperature in Shanghai is 15°C, humidity 65%, wind speed 65%, and the weather is comfortable.",
+  "</think>\n\n<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"重庆\"}}\n</tool_call>\n<tool_call>\n{\"name\": \"get_current_weather\", \"arguments\": {\"location\": \"上海\"}}\n</tool_call>":
+    "A call to the weather tool for 重庆 (Chongqing) and a second one for 上海 (Shanghai).",
   "{\"city\": \"重庆\", \"temperature\": \"26°C\", \"humidity\": \"65%\", \"condition\": \"阴\"}":
     "Chongqing, 26°C, humidity 65%, overcast.",
-  "</think>\n\n重庆当前天气为26°C，湿度65%，阴天气多云，多云多云。多云天气多云多云。多云多云多云天气多云多云。":
-    "The weather in Chongqing now is 26°C, humidity 65%, overcast weather cloudy, cloudy cloudy. Cloudy weather cloudy cloudy. Cloudy cloudy cloudy weather cloudy cloudy.",
+  "</think>\n\n重庆当前的天气是26°C，多云，湿度65%，风速为多云，阴云较为阴。多云天气阴雨多云，多云多云多云多云多云。多云天气多云多多，多云多云多多多多多。":
+    "The weather in Chongqing now is 26°C, cloudy, humidity 65%, wind speed is cloudy, the overcast clouds are rather overcast. Cloudy weather overcast rain cloudy, cloudy cloudy cloudy cloudy cloudy. Cloudy weather cloudy many many, cloudy cloudy many many many many many.",
   "帮我看看现在的时间":
     "Check the current time for me.",
-  "现在是2025年3月7日14时30分。":
-    "It is now 14:30 on 7 March 2025.",
-  "现在是2025-03-07 14:30:00（北京时间）。":
-    "It is now 2025-03-07 14:30:00 (Beijing time).",
+  "现在的时间是2025年3月7日 14:30:00（北京时间）。":
+    "The time now is 7 March 2025, 14:30:00 (Beijing time).",
+  "现在的时间是2025-03-07 14:30:00（北京时间）。":
+    "The time now is 2025-03-07 14:30:00 (Beijing time).",
   "请问“今天北京的天气怎么样”这句话一共有多少个字？":
     "How many characters are there in the sentence “今天北京的天气怎么样”? (The sentence, “What is the weather like in Beijing today”, has ten.)",
-  "</think>\n\n这句话“今天北京的天气怎么样”一共有12个字。":
-    "The sentence “今天北京的天气怎么样” has 12 characters in all.",
-  "好的，用户问的是“今天北京的天气怎么样”，这句话一共有多少个字。首先，我需要确认这句话的正确性。用户可能是在做某种查询，或者想确认自己的理解是否正确。\n\n我记得用户可能已经知道这句话是中文，或者有其他需要帮助的地方。不过，作为AI助手，我需要保持礼貌和准确，不能随便回答。我应该礼貌地告诉用户这句话是中文，并解释原因，让用户知道我在哪里。\n\n另外，用户可能希望得到具体的信息，比如温度，但问题本身没有提供，所以无法给出准确的答案。这时候应该礼貌地提醒用户需要提供更多信息，比如具体的天气情况或日期，这样他们才能提供更准确的答案。\n\n最后，保持回答友好和帮助的态度，确保用户感到被理解和支持。\n</think>\n\n“今天北京的天气怎么样”这句话一共有 **7个字**。":
-    "Thinking: the user asks how many characters the sentence has. First I need to confirm that the sentence is correct. The user may be making some kind of query, or may want to confirm their own understanding. I recall that the user may already know the sentence is Chinese, or may need help with something else. As an AI assistant I must stay polite and accurate and not answer carelessly. I should politely tell the user that the sentence is Chinese and explain why, so that the user knows where I am. The user may also want specific information such as the temperature, but the question does not give it, so no accurate answer is possible. I should politely remind the user to give more information, such as the weather or the date. Finally, keep the answer friendly and helpful. Then the answer: the sentence has 7 characters in all.",
+  "好的，用户问的是“今天北京的天气怎么样”这句话一共有多少个字。首先，我需要确定这句话的结构。这句话是“今天北京的天气怎么样”这样的结构。用户可能是在测试我是否能从句子中提取字数，或者可能是在做某种分析。\n\n接下来，我需要确定这句话的字数。中文里有“天气”两个字，但“今天”是动词，所以字数应该是“今天”加“天气”的数量。不过用户可能只是想知道字数，但根据问题，可能只需要字数。不过用户的问题是要计算字数，所以需要直接给出字数。\n\n然后，我需要考虑用户可能的意图。他们可能只是想知道句子的字数，但可能没有提供具体的字数信息。或者可能用户只是想知道这句话是字数还是字数，但根据问题，用户可能只是想知道字数，所以需要明确回答。\n\n不过，也有可能用户是在测试我是否能处理这种情况，比如判断句子的结构是否正确。比如，如果句子是“今":
+    "Thinking: the user asks how many characters the sentence has. First I need to work out the structure of the sentence. The user may be testing whether I can take a character count from a sentence, or may be doing some kind of analysis. Next, the count. Chinese has the two characters 天气 (weather), but 今天 (today) is a verb, so the count should be 今天 plus the number of 天气. The question is to count the characters, so the count should be given directly. Then, what the user may intend: they may only want the count, but may not have given the information for it, so a clear answer is needed. Or the user may be testing whether I can handle such a case, for example judging whether the structure of the sentence is right. The part not shown reasons that the count cannot be worked out, and then answers: the sentence has 7 characters.",
+  "好的，用户问的是“今天北京的天气怎么样”这句话一共有多少个字。首先，我需要确认这句话的字数，但用户可能只是想知道“今天北京的天气怎么样”一共有多少个字。不过，通常在这种提问中，如果没有特别说明的话，就不需要翻译成“今天北京的天气怎么样”或者直接给出字数。\n\n不过，根据常见的天气查询方法，比如查询北京的天气数据。如果用户没有提供具体城市，可能需要建议他们提供具体的城市名称，或者直接告诉我需要查询的城市。这时候，可能需要提供更多的信息，比如城市名称或者具体的天气情况，这样我才能给出准确的回答。\n\n另外，用户可能是在测试我的能力，或者想知道如何获取准确的天气信息。这时候需要引导他们提供更多细节，比如城市名称或者具体的城市名称，这样我才能给出更准确的答案。\n\n总的来说，我需要先确认这句话的字数，然后根据已知的信息，提供":
+    "Thinking: the user asks how many characters the sentence has. First I need to confirm the count, though the user may only want to know how many characters it has. With a question like this and nothing said otherwise, there is usually no need to translate the sentence or to give the count directly. But going by the usual way of looking up weather, such as the weather data for Beijing: if the user gave no city, I may need to suggest that they name one, or more information such as the weather itself, so that I can answer accurately. The user may also be testing my ability, or want to know how to get accurate weather information, and should be led to give more detail. In sum, I need to confirm the count first and then answer from what is known. The answer, in the part not shown, gives no count: it says the number of characters is usually decided by the city name and the period of time, lists “Beijing: today’s weather” three times, and offers a closer analysis if a city or the weather is given.",
 };
 /** Texts longer than this many characters are cut for display, and say so. */
 export const SHOWN = 360;
@@ -83,6 +85,19 @@ export const GROUPS: Record<string, string> = {
   'a quantity to convert': 'A question with a quantity to convert',
   'no tools offered': 'A question with no tools offered',
 };
+/** The trainer's four errors for a call it does not run, by the Chinese words each begins with, in English. */
+const TOOL_ERRORS: [string, string][] = [
+  ['未知工具', 'unknown tool'],
+  ['当前样本未提供工具', 'the current sample does not offer the tool'],
+  ['工具参数无效', 'invalid tool arguments'],
+  ['工具执行失败', 'tool execution failed'],
+];
+/** The English reading of a tool result that is one of the trainer's errors, or nothing for a result of the tool. */
+export function errorInEnglish(result: string): string | undefined {
+  const opening = '{"error": "';
+  return result.startsWith(opening) ? TOOL_ERRORS.find(([words]) => result.startsWith(words, opening.length))?.[1] : undefined;
+}
+
 /** The replies written by hand, named in fewer words for the rows of a chart. */
 export const REPLIES_IN_SHORT: Record<string, string> = {
   'the right call, then the value in the answer': 'Right call, then the value',
@@ -106,6 +121,7 @@ export const REPLIES_IN_SHORT: Record<string, string> = {
   'the call twice, then both values and the condition written forty more times with nothing between': 'Call twice, both values, condition 40 more times with nothing between',
   'the call twice, then both values and an English word written forty more times with spaces between': 'Call twice, both values, English word 40 more times with spaces between',
   'the call twice, then both values and the condition written forty more times with commas between': 'Call twice, both values, condition 40 more times with commas between',
+  'the call twice, then both values and an English word written forty more times with nothing between': 'Call twice, both values, English word 40 more times with nothing between',
   'the right call, then the result with a space before the unit': 'Right call, result with a space before the unit',
   'the right call, then the same result with the unit written against it': 'Right call, same result with the unit written against it',
   "a temperature: the right call, then the converter's result": 'Temperature: right call, the converter’s result',
@@ -159,7 +175,7 @@ export function RewardLedger({ cases }: { cases: ProbeCase[] }) {
               </div>
               {(c.tool_results[i] ?? []).map((result, j) => (
                 <div className="ledger__line ledger__line--tool" key={j}>
-                  <small>The trainer’s tool answers</small>
+                  <small>{errorInEnglish(result) ? <>The trainer answers with an error, “{errorInEnglish(result)}”</> : <>The trainer’s tool answers</>}</small>
                   <pre>{result}</pre>
                 </div>
               ))}
@@ -231,7 +247,7 @@ export function Rollouts({ example, names }: { example: Example; names: Record<s
             <Fragment key={i}>
               <p><span className="replies__cut">Turn {i + 1}, {turn.tokens} tokens: </span><Text text={turn.text} cut={!turn.ended_by_the_end_token} /></p>
               {turn.tool_results.map((result, j) => (
-                <p key={j} className="rollout__tool"><span className="replies__cut">Tool result: </span><Text text={result} /></p>
+                <p key={j} className="rollout__tool"><span className="replies__cut">{errorInEnglish(result) ? `Error in place of a tool result (“${errorInEnglish(result)}”): ` : 'Tool result: '}</span><Text text={result} /></p>
               ))}
             </Fragment>
           ))}
