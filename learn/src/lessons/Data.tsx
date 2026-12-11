@@ -430,26 +430,26 @@ export default function Data() {
           {data.shift.examples_truncated} of the {data.shift.examples} examples were cut, and predicting the end
           marker cost {data.shift.end_marker_loss.after_a_cut.toFixed(1)} nats on those against{' '}
           {data.shift.end_marker_loss.at_a_real_ending.toFixed(1)} at a real ending. Those are the released
-          weights, and they are right to be surprised by an ending in mid-sentence. Training on that label
-          teaches something false, and what it teaches is a position.
+          weights, and at this place they are surprised by an ending in mid-sentence. Training on that label
+          teaches something false, and what it teaches is a position. The script reads it off
+          the {data.shift.label_after_a_cut.rows_cut} cut rows among the first{' '}
+          {data.shift.label_after_a_cut.lines} sampled lines, at the last place of the window.
           {local && (
             <>
               {' '}The pretraining run of lesson 7 on this machine used this dataset code, and its weights have
-              learned the label completely. On the {data.shift.label_after_a_cut.rows_cut} cut rows among the
-              first {data.shift.label_after_a_cut.lines} sampled lines they give the end marker{' '}
-              {local.end_marker_loss.toFixed(2)} nats at the last place of the window (it is their first choice
-              in {local.rows_where_the_end_marker_is_the_top_prediction} of
-              the {data.shift.label_after_a_cut.rows_cut}) and the token the text
-              really continues with {local.next_token_of_the_text_loss.toFixed(1)}. That model ends a long text
-              at its {data.pretraining.max_length}th token whatever the text says.
+              learned the label completely: they give the end marker {local.end_marker_loss.toFixed(2)} nats
+              there (it is their first choice in {local.rows_where_the_end_marker_is_the_top_prediction} of
+              the {data.shift.label_after_a_cut.rows_cut} rows) and the token the text really continues
+              with {local.next_token_of_the_text_loss.toFixed(1)}. That model ends a long text at
+              its {data.pretraining.max_length}th token whatever the text says.
             </>
           )}
           {released && (
             <>
-              {' '}The released weights show no such habit on the same rows
-              ({released.end_marker_loss.toFixed(1)} nats for the end marker and{' '}
-              {released.next_token_of_the_text_loss.toFixed(1)} for the true token), so they were probably not
-              trained on rows cut at this length. How they were trained could not be checked here.
+              {' '}The released weights learned such a position too, only not this one. They give the end
+              marker {released.end_marker_loss.toFixed(1)} nats there and the true
+              token {released.next_token_of_the_text_loss.toFixed(1)}, but lesson 4 finds them just as certain of
+              an ending a little further on, which points to training texts cut at a slightly longer window.
             </>
           )}
           {' '}Lesson 8 meets the habit again, because it fine-tunes from the weights of lesson 7.

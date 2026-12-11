@@ -475,7 +475,7 @@ export default function Tokenizer() {
       <Experiment<TokenizerResult>
         command={RUN}
         result="tokenizer.json"
-        what="The script builds the model at four vocabulary sizes and counts parameters, measures compression on five texts, and records a few facts used later on this page. It needs no GPU and takes about a minute. If the pretraining file has been downloaded, it also counts every token in the file's first 30,000 records."
+        what="The script builds the model at four vocabulary sizes and counts parameters, measures compression on five texts, and records a few facts used later on this page. It needs no GPU and takes about a minute. If the pretraining file has been downloaded, it also counts every token in the file's first 30,000 records, and again in its first 120,000 for one comparison."
       >
         {data => (
           <>

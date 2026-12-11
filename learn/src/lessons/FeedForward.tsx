@@ -378,8 +378,8 @@ export default function FeedForward() {
                 keeps in block {last.layer}, {n(sign.positive.kept_activations)} are positive
                 and {n(sign.negative.kept_activations)} negative, and the next token is the most raised one
                 at {pct(sign.positive.next_is_top_promoted, 2)} of the first and {pct(sign.negative.next_is_top_promoted, 2)} of
-                the second. The two signs differ by {(Math.abs(signGap) * 100).toFixed(2)} points with a standard
-                error of {(signError * 100).toFixed(2)}, so {Math.abs(signGap) < 2 * signError
+                the second. The two signs differ by {(Math.abs(signGap) * 100).toFixed(1)} points with a standard
+                error of {(signError * 100).toFixed(1)}, so {Math.abs(signGap) < 2 * signError
                   ? 'neither can be said to agree more often than the other'
                   : `the ${signGap > 0 ? 'negative' : 'positive'} side agrees somewhat more often`}. The rate is
                 higher than in the positive-only rows ({pct(last.next_is_top_promoted, 2)}) because the two tests
