@@ -4,6 +4,12 @@ import { Check, Code, Experiment, NeedsResult, Predict, Tex, useResult } from '.
 import { pickReferences } from '../references';
 import { Deeper, makeReferences } from '../theory';
 import { FineTuningRun, englishFor, type DepthCell, type Reply, type TuningSnapshot, type TwoForms, type TwoFormsSide } from './FineTuningDemos';
+import {
+  BeforeAReply, BesideTheReleasedWeights, ChangeByDepth, ChangeByStretch, ConversationAsTrained, ConversationsByShape, EmptyBlockByStep, FallOfTheLossByKind,
+  HeldBackLossByStep, KindsAtTwoSteps, KindsBeforeFineTuning, LossByPlace, MoveOfTheWeights, PretrainingTextByStep, QuestionsInThePretrainingFile, RatesAddedUp,
+  ReplyInTwoForms, TemplateAgainstPlainText, TemplateByDepthIntoTheReply, TwoStages, UngradedTextByStep, WindowOfPretraining,
+} from './FineTuningFigures';
+import { TrainingPath } from './OverviewFigures';
 import './pretraining.css';
 
 interface Budget { steps: number; updates: number; sum_of_learning_rates: number }
@@ -75,6 +81,14 @@ const unseen = (d: FineTuningResult) => d.snapshots.filter(s => !s.has_seen_the_
 const within = (value: number, error: number) => Math.abs(value) <= 2 * error;
 // The last place, counted from 1, at which the pretrained model expects a text to end.
 const pastCostly = (p: { edge: number; costly_places?: number[] }) => (p.costly_places?.length ? Math.max(...p.costly_places) + 1 : p.edge);
+const gapOf = (t: { difference_per_conversation: number; difference_standard_error: number }) => ({ value: t.difference_per_conversation, error: t.difference_standard_error });
+const scoredOf = (s: TuningSnapshot) => ({ step: s.step, loss: s.graded_loss, error: s.graded_loss_standard_error, rate: s.learning_rate, seen: s.has_seen_the_late_conversations });
+const formsOf = (s: TuningSnapshot) => ({
+  step: s.step, seen: s.has_seen_the_late_conversations, template: s.reply_in_two_forms.through_the_template, plain: s.reply_in_two_forms.after_the_question_as_plain_text, all: gapOf(s.reply_in_two_forms),
+  inside: s.reply_in_two_forms.before_the_edge ? gapOf(s.reply_in_two_forms.before_the_edge) : undefined,
+  past: s.reply_in_two_forms.past_the_costly_places ? gapOf(s.reply_in_two_forms.past_the_costly_places) : undefined,
+});
+const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 const listing = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
 
 export default function FineTuning() {
@@ -98,6 +112,7 @@ export default function FineTuning() {
         made on this machine, from the weights lesson 7 trained, and the lesson measures what it changed
         in the model and what that cost.
       </p>
+      <TrainingPath lesson={8} />
 
       <h2 id="same-loop">The same loop, started somewhere else</h2>
       <p>
@@ -141,19 +156,10 @@ export default function FineTuning() {
         ]}
       />
       {run && pre && data ? (
-        <div className="table-wrap">
-          <table className="data">
-            <thead><tr><th>Default</th><th>Pretraining</th><th>Fine-tuning</th></tr></thead>
-            <tbody>
-              <tr><td>Texts per batch</td><td>{pre.batch_size}</td><td>{run.batch_size}</td></tr>
-              <tr><td>Window, in tokens</td><td>{pre.window}</td><td>{run.window}</td></tr>
-              <tr><td>Token positions per batch</td><td>{n(pre.batch_size * pre.window)}</td><td>{n(run.batch_size * run.window)}</td></tr>
-              <tr><td>Batches per update</td><td>{pre.accumulation_steps}</td><td>{run.accumulation_steps}</td></tr>
-              <tr><td>Starting learning rate</td><td>{pre.learning_rate}</td><td>{run.learning_rate}</td></tr>
-              <tr><td>Updates in one epoch of the small data file</td><td>{n(data.budget.pretraining.updates)}</td><td>{n(data.budget.fine_tuning.updates)}</td></tr>
-            </tbody>
-          </table>
-        </div>
+        <TwoStages
+          pretraining={{ texts: pre.batch_size, window: pre.window, batchesPerUpdate: pre.accumulation_steps, rate: pre.learning_rate, updates: data.budget.pretraining.updates }}
+          fineTuning={{ texts: run.batch_size, window: run.window, batchesPerUpdate: run.accumulation_steps, rate: run.learning_rate, updates: data.budget.fine_tuning.updates }}
+        />
       ) : <NeedsResult command={RUN} />}
       <p>
         A cautious second stage is early advice about fine-tuning. The paper that made fine-tuning of
@@ -189,6 +195,12 @@ export default function FineTuning() {
             options: [`About ${Math.round(pre.learning_rate / run.learning_rate)} times lower, like the rate`, 'Between 10 and 30 times lower', 'Less than 10 times lower'],
             correct: (ratio => (ratio > 30 ? 0 : ratio > 10 ? 1 : 2))(data.budget.pretraining.sum_of_learning_rates / data.budget.fine_tuning.sum_of_learning_rates),
           }}
+          after={
+            <RatesAddedUp
+              pretraining={{ rate: pre.learning_rate, updates: data.budget.pretraining.updates, sum: data.budget.pretraining.sum_of_learning_rates }}
+              fineTuning={{ rate: run.learning_rate, updates: data.budget.fine_tuning.updates, sum: data.budget.fine_tuning.sum_of_learning_rates }}
+            />
+          }
         >
           <p>
             {(data.budget.pretraining.sum_of_learning_rates / data.budget.fine_tuning.sum_of_learning_rates).toFixed(1)} times
@@ -216,6 +228,7 @@ export default function FineTuning() {
         its answer, with no roles and no markers between them. The fine-tuning file has the roles, and
         some conversations carry more.
       </p>
+      <ConversationAsTrained />
       <Experiment<FineTuningResult>
         command={RUN}
         result="fine_tuning.json"
@@ -223,35 +236,7 @@ export default function FineTuning() {
       >
         {d => (
           <>
-            <div className="table-wrap">
-              <table className="data data--text">
-                <thead><tr><th>Conversations in the sample that</th><th>Share</th></tr></thead>
-                <tbody>
-                  <tr><td>are longer than the window of {d.run.window} tokens and are cut</td><td>{pct(d.data_shape.cut_at_the_window, 1)}</td></tr>
-                  {d.data_shape.longer_than_the_pretraining_window !== undefined && (
-                    <tr><td>are longer than the {d.run.pretraining.window} tokens that pretraining read</td><td>{pct(d.data_shape.longer_than_the_pretraining_window, 1)}</td></tr>
-                  )}
-                  {d.data_shape.a_second_question_from_the_user !== undefined && d.data_shape.one_question_answered_through_a_tool_call !== undefined ? (
-                    <>
-                      <tr><td>have a second question from the user</td><td>{pct(d.data_shape.a_second_question_from_the_user, 1)}</td></tr>
-                      <tr><td>have one question that is answered through a tool call, which takes two assistant turns</td><td>{pct(d.data_shape.one_question_answered_through_a_tool_call, 1)}</td></tr>
-                    </>
-                  ) : <tr><td>have more than three turns</td><td>{pct(d.data_shape.more_than_one_exchange, 1)}</td></tr>}
-                  {d.data_shape.system_turn === d.data_shape.tools
-                    ? <tr><td>open with a system turn, which in every one of them declares tools the assistant may call</td><td>{pct(d.data_shape.system_turn, 1)}</td></tr>
-                    : (
-                      <>
-                        <tr><td>open with a system turn of their own</td><td>{pct(d.data_shape.system_turn, 1)}</td></tr>
-                        <tr><td>declare tools the assistant may call</td><td>{pct(d.data_shape.tools, 1)}</td></tr>
-                      </>
-                    )}
-                  <tr><td>render with an empty thinking block before at least one reply</td><td>{pct(d.data_shape.empty_thinking_block, 1)}</td></tr>
-                  {d.data_shape.written_reasoning_in_some_turn !== undefined
-                    ? <tr><td>have written reasoning inside the thinking tags of at least one reply</td><td>{pct(d.data_shape.written_reasoning_in_some_turn, 1)}</td></tr>
-                    : <tr><td>have written reasoning inside the thinking tags of every reply</td><td>{pct(d.data_shape.written_reasoning, 1)}</td></tr>}
-                </tbody>
-              </table>
-            </div>
+            <ConversationsByShape shape={d.data_shape} conversations={d.data_shape.conversations} window={d.run.window} pretrainingWindow={d.run.pretraining.window} />
             <p>
               On top of this the dataset class adds one of ten stock system prompts
               to {pct(d.system_prompt_share)} of the conversations without tools, and keeps the empty
@@ -260,18 +245,16 @@ export default function FineTuning() {
               so that every set of weights is scored on the same tokens. A conversation in the sample
               is {Math.round(d.data_shape.mean_tokens)} tokens long on average.
             </p>
-            <div className="table-wrap">
-              <table className="data data--text">
-                <thead><tr><th>Searched for in the pretraining file</th><th>Found</th></tr></thead>
-                <tbody>
-                  <tr><td>The first {d.overlap.characters_compared} characters of a conversation’s first question</td><td>{n(d.overlap.question_found_in_the_pretraining_file)} of {n(d.overlap.conversations_searched)}</td></tr>
-                  <tr><td>Control: {d.overlap.characters_compared} characters cut from the middle of a pretraining text</td><td>{n(d.overlap.control_pieces_found)} of {n(d.overlap.control_pieces_of_the_pretraining_file)}</td></tr>
-                </tbody>
-              </table>
-            </div>
+            <QuestionsInThePretrainingFile
+              characters={d.overlap.characters_compared}
+              found={d.overlap.question_found_in_the_pretraining_file}
+              searched={d.overlap.conversations_searched}
+              controlFound={d.overlap.control_pieces_found}
+              control={d.overlap.control_pieces_of_the_pretraining_file}
+            />
             <p>
               {d.overlap.control_pieces_found === d.overlap.control_pieces_of_the_pretraining_file
-                ? <>The control finds every one of its pieces, so the search works. </>
+                ? <>The control, {d.overlap.characters_compared} characters cut from the middle of a pretraining text, finds every one of its pieces, so the search works. </>
                 : <>The control finds {n(d.overlap.control_pieces_found)} of its {n(d.overlap.control_pieces_of_the_pretraining_file)} pieces, so the search misses some text that is there. </>}
               {pct(d.overlap.question_found_in_the_pretraining_file / d.overlap.conversations_searched)} of
               the questions searched for are in the pretraining file word for word.
@@ -300,7 +283,7 @@ export default function FineTuning() {
       </p>
       {data?.position && pre && run && (
         <p>
-          There is one more thing it has never seen, and the table of defaults holds it: a text longer
+          There is one more thing it has never seen, and the drawing of the two stages holds it: a text longer
           than {pre.window} tokens. The pretraining dataset cut every text to fit that window and
           closed it with an end marker, so a long text had its end marker at
           the {ordinal(data.position.edge + 1)} token, and no token of any text stood later than that.
@@ -308,9 +291,18 @@ export default function FineTuning() {
           the conversations scored below are longer than {pre.window} tokens,
           and {pct(data.position.graded_tokens_from_the_edge_on / (data.position.graded_tokens_before_the_edge + data.position.graded_tokens_from_the_edge_on), 1)} of
           their graded tokens stand at the {ordinal(data.position.edge + 1)} token or later. Lesson 4
-          measured what the released weights do at the end of their window. The second table below
-          measures it for the weights this run starts from.
+          measured what the released weights do at the end of their window. The second chart of the
+          result below measures it for the weights this run starts from.
         </p>
+      )}
+      {data?.position && pre && run && (
+        <WindowOfPretraining
+          pretrainingWindow={pre.window}
+          window={run.window}
+          longer={data.position.share_of_conversations_longer_than_the_pretraining_window}
+          gradedBefore={data.position.graded_tokens_before_the_edge}
+          gradedFrom={data.position.graded_tokens_from_the_edge_on}
+        />
       )}
       {data ? (
         <Predict
@@ -333,7 +325,8 @@ export default function FineTuning() {
       <Experiment<FineTuningResult>
         command={RUN}
         result="fine_tuning.json"
-        what={<>The weights fine-tuning starts from, scored on {data ? n(data.late_conversations.conversations) : ''} conversations that the run used between steps {data ? n(data.late_conversations.from_step) : ''} and {data ? n(data.late_conversations.to_step) : ''}, rendered with no added system prompt and with the empty thinking block removed. The loss is the average over all tokens of a kind. Reply text includes the body of a tool call, and written reasoning is what stands between a pair of thinking tags. The last two rows are tokens the trainer never grades.{data?.position ? <> The second table takes the reply text alone and gives its loss by the place of the token in its conversation, around the {ordinal(data.position.edge + 1)} token, the last place a pretraining text reached.</> : null} The completions under the tables take the most probable token at every step, for at most {data?.new_tokens ?? ''} tokens.</>}
+        hold
+        what={<>The weights fine-tuning starts from, scored on {data ? n(data.late_conversations.conversations) : ''} conversations that the run used between steps {data ? n(data.late_conversations.from_step) : ''} and {data ? n(data.late_conversations.to_step) : ''}, rendered with no added system prompt and with the empty thinking block removed. The loss is the average over all tokens of a kind. Reply text includes the body of a tool call, and written reasoning is what stands between a pair of thinking tags. The last two kinds are tokens the trainer never grades.{data?.position ? <> The second chart takes the reply text alone and gives its loss by the place of the token in its conversation, around the {ordinal(data.position.edge + 1)} token, the last place a pretraining text reached.</> : null} The completions under the charts take the most probable token at every step, for at most {data?.new_tokens ?? ''} tokens.</>}
       >
         {d => {
           const zero = d.snapshots[0];
@@ -341,20 +334,7 @@ export default function FineTuning() {
           const graded = d.kinds.filter(k => !k.startsWith('not graded')).reduce((sum, k) => sum + (counts[k] ?? 0), 0);
           return (
             <>
-              <div className="table-wrap">
-                <table className="data data--text">
-                  <thead><tr><th>Kind of token</th><th>Tokens</th><th>Share of the graded tokens</th><th>Loss before fine-tuning</th></tr></thead>
-                  <tbody>
-                    {d.kinds.map(kind => (
-                      <tr key={kind}>
-                        <td>{kind}</td><td>{n(counts[kind] ?? 0)}</td>
-                        <td>{kind.startsWith('not graded') ? '—' : pct((counts[kind] ?? 0) / graded, 1)}</td>
-                        <td>{f2(zero.loss_by_kind[kind])}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <KindsBeforeFineTuning kinds={d.kinds} tokens={counts} losses={zero.loss_by_kind} vocabulary={d.run.vocabulary} conversations={d.late_conversations.conversations} />
               <p>
                 Averaged per conversation, the graded loss before fine-tuning
                 is {f2(zero.graded_loss)}. {pct(((counts[REPLY] ?? 0) + (counts[REASONING] ?? 0)) / graded, 1)} of the graded tokens are
@@ -371,17 +351,17 @@ export default function FineTuning() {
                 const above = around.filter(p => (p.loss ?? 0) > even);
                 return (
                   <>
-                    <div className="table-wrap">
-                      <table className="data">
-                        <thead><tr><th>Place of a reply-text token in its conversation</th>{around.map(p => <th key={p.position}>{n(p.position + 1)}</th>)}</tr></thead>
-                        <tbody>
-                          <tr><td>Reply-text tokens there</td>{around.map(p => <td key={p.position}>{n(p.tokens)}</td>)}</tr>
-                          <tr><td>Loss before fine-tuning</td>{around.map(p => <td key={p.position}>{f2(p.loss)}</td>)}</tr>
-                        </tbody>
-                      </table>
-                    </div>
+                    <LossByPlace
+                      title={`Reply text before fine-tuning, around the ${ordinal(at)} token of a conversation`}
+                      label={`A line chart of the loss of the pretrained model on reply text, against the place of the token in its conversation, from the ${ordinal(around[0].position + 1)} to the ${ordinal(around[around.length - 1].position + 1)}, beside the loss of an even guess over the vocabulary.`}
+                      note={`Each point averages the ${n(Math.min(...around.map(p => p.tokens)))} to ${n(Math.max(...around.map(p => p.tokens)))} reply-text tokens that stand at that place in the held-back conversations.`}
+                      places="Place of a reply-text token in its conversation"
+                      marked={at}
+                      vocabulary={d.run.vocabulary}
+                      series={[{ name: 'Reply text, before fine-tuning', tone: 'blue', points: around.map(p => ({ place: p.position + 1, loss: p.loss ?? 0 })) }]}
+                    />
                     <p>
-                      The kinds in the first table hide where a token stands. Reply text costs
+                      The kinds in the first chart hide where a token stands. Reply text costs
                       between {f2(Math.min(...far.map(p => p.loss ?? 0)))} and {f2(Math.max(...far.map(p => p.loss ?? 0)))} at
                       the places away from the {ordinal(at)} token,
                       and {f2(highest.loss)} at the {ordinal(highest.position + 1)}.
@@ -433,6 +413,7 @@ export default function FineTuning() {
       <Experiment<FineTuningResult>
         command={RUN}
         result="fine_tuning.json"
+        hold
         what={<>Every saved snapshot on the same held-back conversations. Step 0 is the pretrained model. A snapshot taken after step {data ? n(data.late_conversations.to_step) : ''} has trained on these conversations once and is marked.</>}
       >
         {d => {
@@ -449,6 +430,10 @@ export default function FineTuning() {
           const errors = doublings.map(s => s.graded_change_standard_error ?? 0);
           const even = Math.max(...changes) - Math.min(...changes) <= 2 * Math.max(...errors);
           const ends = d.snapshots.map(s => s.replies.filter(r => r['chat template'].ended).length);
+          // Each saved snapshot against the one before it, on the same conversations.
+          const stretches = d.snapshots.slice(1).flatMap((s, i) => (s.graded_change_from_the_snapshot_before === null || s.graded_change_standard_error === null ? [] : [{
+            from: d.snapshots[i].step, to: s.step, change: s.graded_change_from_the_snapshot_before, error: s.graded_change_standard_error, seen: s.has_seen_the_late_conversations,
+          }]));
           // The kind "thinking tags" split into the two tags and the line breaks the template writes after them.
           const partCounts = d.position?.tokens_by_part;
           const tags = zero.loss_by_part && first.loss_by_part && last.loss_by_part && partCounts
@@ -475,29 +460,23 @@ export default function FineTuning() {
           })();
           return (
             <>
-              <div className="table-wrap">
-                <table className="data">
-                  <thead><tr><th>Step</th><th>Learning rate</th><th>Graded loss per conversation</th><th>Change from the row above, same conversations</th><th>Reply text</th><th>Written reasoning</th><th>End marker</th><th>Line break after it</th><th>Thinking tags</th><th>Tool call tags</th></tr></thead>
-                  <tbody>
-                    {d.snapshots.map(s => (
-                      <tr key={s.step}>
-                        <td>{n(s.step)}{s.has_seen_the_late_conversations ? ' (seen once)' : ''}</td><td>{s.learning_rate.toExponential(2)}</td>
-                        <td>{f3(s.graded_loss)} ± {f3(s.graded_loss_standard_error)}</td>
-                        <td>{s.graded_change_from_the_snapshot_before === null || s.graded_change_standard_error === null ? '—' : <>{signed(s.graded_change_from_the_snapshot_before)} ± {f3(s.graded_change_standard_error)}</>}</td>
-                        <td>{f2(s.loss_by_kind[REPLY])}</td><td>{f2(s.loss_by_kind[REASONING])}</td><td>{f2(s.loss_by_kind[END])}</td><td>{f2(s.loss_by_kind[BREAK])}</td><td>{f2(s.loss_by_kind[THINK])}</td><td>{f2(s.loss_by_kind[TOOL])}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <HeldBackLossByStep before={scoredOf(zero)} snapshots={d.snapshots.slice(1).map(scoredOf)} startingRate={d.run.learning_rate} />
               <p>
                 The ± beside a loss is the standard error of the mean over
                 the {n(d.late_conversations.conversations)} conversations. A single conversation differs
                 from the mean by about {f1(zero.graded_loss_standard_error * Math.sqrt(d.late_conversations.conversations))},
                 because some conversations are much harder than others. Two snapshots are compared on
                 the same conversations, so the change from one to the next is known far more closely
-                than either loss, and has its own column.
+                than either loss, and has its own chart further down.
               </p>
+              <KindsAtTwoSteps
+                kinds={d.kinds}
+                parts={tags ? [OPENING, CLOSING, AFTER_TAG] : []}
+                vocabulary={d.run.vocabulary}
+                before={{ step: zero.step, byKind: zero.loss_by_kind, byPart: zero.loss_by_part }}
+                early={{ step: first.step, byKind: first.loss_by_kind, byPart: first.loss_by_part }}
+                late={{ step: last.step, byKind: last.loss_by_kind, byPart: last.loss_by_part }}
+              />
               <p>
                 By step {n(first.step)}, which is {pct(first.step / d.run.steps, 1)} of the run, the line
                 break that follows the end marker has made {pct(share(BREAK))} of its whole fall and the
@@ -506,7 +485,7 @@ export default function FineTuning() {
                 {' '}The end marker itself has made {pct(share(END))} of its fall by then, the reply
                 text {pct(share(REPLY))} and the written reasoning {pct(share(REASONING))}.
                 {share(END) < 0.9 ? <> Where a reply stops goes on being learned for as long as what it says.</> : null}
-                {' '}The completions in the figure agree with that. Through the
+                {' '}The completions in the figure at the head of this section agree with that. Through the
                 template, {listing(ends.map(String))} of the {d.questions.length} end
                 within {d.new_tokens} tokens at the successive snapshots. “Whole” here means up to
                 step {n(last.step)}, {d.run.finished
@@ -542,7 +521,7 @@ export default function FineTuning() {
                   the {ordinal(edge.at)} on hold {pct(edge.tokensAfter / (edge.tokensBefore + edge.tokensAfter))} of
                   the graded tokens and made {pct(edge.shareOfTheFall)} of that fall.
                   {Math.abs(edge.after[1] - edge.before[1]) < 0.05 ? <> At step {n(first.step)} the two sides cost about the same: the model has unlearned where a pretraining text ended.</> : null}
-                  {edge.spike ? <> Reply text at the places of the second table above costs between {f2(edge.spike[0])} and {f2(edge.spike[1])} by then.</> : null}
+                  {edge.spike ? <> Reply text at the places of the second chart of the section before costs between {f2(edge.spike[0])} and {f2(edge.spike[1])} by then.</> : null}
                   {edge.change ? <> On the graded tokens before the {ordinal(edge.at)} alone, the first change per conversation is {signed(edge.change[0])} ± {f3(edge.change[1])}, against {signed(first.graded_change_from_the_snapshot_before ?? 0)} ± {f3(first.graded_change_standard_error ?? 0)} on all of them.</> : null}
                   {' '}The shares of the paragraph above move with it. Counting only tokens before
                   the {ordinal(edge.at)}, the reply text had made {pct(edge.share(REPLY, 0))} of its fall
@@ -550,6 +529,19 @@ export default function FineTuning() {
                   For the written reasoning the two are {pct(edge.share(REASONING, 0))} and {pct(edge.share(REASONING, 1))},
                   and for the end marker {pct(edge.share(END, 0))} and {pct(edge.share(END, 1))}.
                 </p>
+              )}
+              {edge && zero.reply_text_by_position && first.reply_text_by_position && (
+                <LossByPlace
+                  title={`Reply text around the ${ordinal(edge.at)} token, before fine-tuning and at step ${n(first.step)}`}
+                  label={`A line chart of the loss on reply text against the place of the token in its conversation, around the ${ordinal(edge.at)}, before fine-tuning and at step ${n(first.step)}, beside the loss of an even guess over the vocabulary.`}
+                  places="Place of a reply-text token in its conversation"
+                  marked={edge.at}
+                  vocabulary={d.run.vocabulary}
+                  series={[
+                    { name: 'Before fine-tuning', tone: 'blue', dashed: true, points: zero.reply_text_by_position.flatMap(p => (p.loss === null ? [] : [{ place: p.position + 1, loss: p.loss }])) },
+                    { name: `At step ${n(first.step)}`, tone: 'blue', points: first.reply_text_by_position.flatMap(p => (p.loss === null ? [] : [{ place: p.position + 1, loss: p.loss }])) },
+                  ]}
+                />
               )}
               {d.run.interruptions.length > 0 && (
                 <p>
@@ -571,6 +563,7 @@ export default function FineTuning() {
                   )}
                 </p>
               )}
+              <FallOfTheLossByKind kinds={d.kinds} tokens={counts} before={{ step: zero.step, byKind: zero.loss_by_kind }} late={{ step: last.step, byKind: last.loss_by_kind }} />
               <p>
                 Averaged over tokens, the graded loss fell
                 by {f3(zero.graded_loss_per_token - last.graded_loss_per_token)} over those steps. A
@@ -581,6 +574,7 @@ export default function FineTuning() {
                 what the loss curve of this run shows is the model predicting the words of replies and
                 of reasoning better.
               </p>
+              {stretches.length > 1 && <ChangeByStretch first={stretches[0]} stretches={stretches.slice(1)} />}
               {doublings.length > 1 && (
                 <p>
                   From step {n(doublings[0].step / 2)} to step {n(doublings[doublings.length - 1].step)} the
@@ -617,7 +611,7 @@ export default function FineTuning() {
                 if (!(predicted < 0 && measured / predicted < 0.85)) return null;
                 return (
                   <p>
-                    The last row of the table does not follow that line. From step {n(last.step)} to
+                    The last stretch of the chart does not follow that line. From step {n(last.step)} to
                     step {n(end.step)} is {partOfADoubling.toFixed(2)} of a doubling, for which the
                     average of the doublings gives a fall of {f3(Math.abs(predicted))}. The measured
                     change is {signed(measured)} ± {f3(end.graded_change_standard_error)}, {pct(measured / predicted)} of
@@ -632,7 +626,7 @@ export default function FineTuning() {
               })()}
               {d.order_check && (
                 <p>
-                  Every row rests on knowing which conversations the run had not reached, and so on
+                  Every number above rests on knowing which conversations the run had not reached, and so on
                   rebuilding the trainer’s shuffle from its seed. The weights of a logged step were not
                   saved, and this script fixes the rendering where the trainer draws its random choices,
                   so no logged loss is recomputed to the digit here. A looser test is possible. The snapshot of step {n(d.order_check.snapshot)} was scored on the rebuilt
@@ -666,36 +660,24 @@ export default function FineTuning() {
         answer with nothing between them, and a conversation of one question and one answer can be
         written the same way.
       </p>
+      <ReplyInTwoForms />
       <Experiment<FineTuningResult>
         command={RUN}
         result="fine_tuning.json"
-        what={<>The {data ? n(data.snapshots[0].reply_in_two_forms.conversations) : ''} held-back conversations that are one question and one answer, with no system turn, tools or written reasoning, and short enough not to be cut. Every snapshot scores each of them twice: rendered through the chat template, and as the question followed directly by the reply. The reply is the same tokens in both. Losses are per reply token, averaged per conversation, and the fourth column is the difference per conversation with its standard error.{data?.position && data.snapshots[0].reply_in_two_forms.before_the_edge ? <> The last two columns take that difference on part of the reply: on the reply tokens that stand before the {ordinal(data.position.edge + 1)} token in both forms, and on those that stand past the {ordinal(pastCostly(data.position))} in both{data.snapshots[0].reply_in_two_forms.parts_of_the_difference?.at_the_costly_distance_from_the_reply_s_start_marker ? ', without the few tokens that the text below the table calls the second meeting' : ''}, for the conversations with at least 20 such tokens.</> : null}</>}
+        what={<>The {data ? n(data.snapshots[0].reply_in_two_forms.conversations) : ''} held-back conversations that are one question and one answer, with no system turn, tools or written reasoning, and short enough not to be cut. Every snapshot scores each of them twice: rendered through the chat template, and as the question followed directly by the reply. The reply is the same tokens in both. Losses are per reply token, averaged per conversation, and the first dot chart is the difference per conversation with its standard error.{data?.position && data.snapshots[0].reply_in_two_forms.before_the_edge ? <> The last two charts take that difference on part of the reply: on the reply tokens that stand before the {ordinal(data.position.edge + 1)} token in both forms, and on those that stand past the {ordinal(pastCostly(data.position))} in both{data.snapshots[0].reply_in_two_forms.parts_of_the_difference?.at_the_costly_distance_from_the_reply_s_start_marker ? ', without the few tokens that the text below the charts calls the second meeting' : ''}, for the conversations with at least 20 such tokens.</> : null}</>}
       >
         {d => {
           const fresh = unseen(d);
           const zero = fresh[0].reply_in_two_forms, first = fresh[1], last = fresh[fresh.length - 1];
           return (
             <>
-              <div className="table-wrap">
-                <table className="data">
-                  <thead><tr><th>Step</th><th>Reply, through the template</th><th>The same reply, after the question as plain text</th><th>Template minus plain text, per conversation</th>
-                    {zero.before_the_edge && d.position ? <><th>The same difference, reply tokens before the {ordinal(d.position.edge + 1)} token</th><th>The same difference, reply tokens past the {ordinal(pastCostly(d.position))}</th></> : null}</tr></thead>
-                  <tbody>
-                    {d.snapshots.map(s => (
-                      <tr key={s.step}>
-                        <td>{n(s.step)}{s.has_seen_the_late_conversations ? ' (seen once)' : ''}</td><td>{f3(s.reply_in_two_forms.through_the_template)}</td><td>{f3(s.reply_in_two_forms.after_the_question_as_plain_text)}</td>
-                        <td>{signed(s.reply_in_two_forms.difference_per_conversation)} ± {f3(s.reply_in_two_forms.difference_standard_error)}</td>
-                        {zero.before_the_edge && d.position ? (
-                          <>
-                            <td>{s.reply_in_two_forms.before_the_edge ? <>{signed(s.reply_in_two_forms.before_the_edge.difference_per_conversation)} ± {f3(s.reply_in_two_forms.before_the_edge.difference_standard_error)}</> : '—'}</td>
-                            <td>{s.reply_in_two_forms.past_the_costly_places ? <>{signed(s.reply_in_two_forms.past_the_costly_places.difference_per_conversation)} ± {f3(s.reply_in_two_forms.past_the_costly_places.difference_standard_error)}</> : '—'}</td>
-                          </>
-                        ) : null}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <TemplateAgainstPlainText
+                before={formsOf(d.snapshots[0])}
+                snapshots={d.snapshots.slice(1).map(formsOf)}
+                conversations={zero.conversations}
+                inside={zero.before_the_edge && d.position ? { place: ordinal(d.position.edge + 1), conversations: zero.before_the_edge.conversations } : undefined}
+                past={zero.past_the_costly_places && d.position ? { place: ordinal(pastCostly(d.position)), conversations: zero.past_the_costly_places.conversations } : undefined}
+              />
               <p>
                 Before fine-tuning, the template costs the
                 reply {signed(zero.difference_per_conversation)} ± {f3(zero.difference_standard_error)} nats
@@ -754,7 +736,7 @@ export default function FineTuning() {
                   </p>
                   <p>
                     A comparison token by token therefore keeps {twice ? 'four' : 'three'} cases
-                    apart, and the last two columns give two of them. On reply tokens that stand before
+                    apart, and the last two charts give two of them. On reply tokens that stand before
                     the {at} in both forms ({n(zb.conversations)} conversations) the template
                     costs {gap(zb)} before fine-tuning, {gap(fb)} at step {n(first.step)} and {gap(lb)} at
                     step {n(last.step)}. On reply tokens past the {past} in both
@@ -771,7 +753,7 @@ export default function FineTuning() {
                           ? <> At the first meeting each form pays once, on different tokens, and the two cancel.</>
                           : null}
                         {twice && second && zero.difference_per_conversation > 0 && second.mean > Math.max(parts.before_the_edge.mean, parts.past_the_costly_places.mean)
-                          ? <> So {pct(second.mean / zero.difference_per_conversation)} of the template’s cost before fine-tuning is the habit of ending a text, set off a second time on {met.length} tokens of a conversation. {pct(parts.before_the_edge.mean / zero.difference_per_conversation)} comes from the tokens inside the window and {pct(parts.past_the_costly_places.mean / zero.difference_per_conversation)} from every other token past it. Apart from that habit the markers cost the pretrained model little on either side of the edge.{both?.before_the_edge && both.past_the_costly_places ? <> In the {n(both.before_the_edge.conversations)} conversations counted on both sides the two columns read {gap(both.before_the_edge)} inside the window and {gap(both.past_the_costly_places)} past it.</> : null}</>
+                          ? <> So {pct(second.mean / zero.difference_per_conversation)} of the template’s cost before fine-tuning is the habit of ending a text, set off a second time on {met.length} tokens of a conversation. {pct(parts.before_the_edge.mean / zero.difference_per_conversation)} comes from the tokens inside the window and {pct(parts.past_the_costly_places.mean / zero.difference_per_conversation)} from every other token past it. Apart from that habit the markers cost the pretrained model little on either side of the edge.{both?.before_the_edge && both.past_the_costly_places ? <> In the {n(both.before_the_edge.conversations)} conversations counted on both sides the two differences are {gap(both.before_the_edge)} inside the window and {gap(both.past_the_costly_places)} past it.</> : null}</>
                           : null}
                       </>
                     )}
@@ -791,9 +773,11 @@ export default function FineTuning() {
                   <= 2 * Math.hypot(deep.before_the_edge.difference_standard_error, deep.past_the_costly_places.difference_standard_error);
                 const front = Math.abs(opening.either_side.difference_per_conversation) > 5 * Math.abs(deep.before_the_edge.difference_per_conversation);
                 if (!front) return null;
+                const byDepth = depths.flatMap((r, i) => { const b = before[i]?.either_side, l = r.either_side; return b && l ? [{ from: r.from, to: r.to, before: gapOf(b), late: gapOf(l) }] : []; });
                 return (
+                  <>
                   <p>
-                    The two columns differ later in the run as well, and the edge of the window is not
+                    The two charts differ later in the run as well, and the edge of the window is not
                     the reason. What the template gives a reply depends on how far into the reply a
                     token stands. At step {n(last.step)}, by the rank of a token in its reply and with
                     the costly places left out, the difference
@@ -801,13 +785,15 @@ export default function FineTuning() {
                     {' '}From the {ordinal(deep.from)} reply token on it is {cell(deep.before_the_edge)} where
                     the token stands inside the window and {cell(deep.past_the_costly_places)} where it
                     stands past it{steady ? ', which the errors do not tell apart' : ''}. A reply always
-                    opens inside the window, so the column for the tokens before the {ordinal(d.position.edge + 1)} holds
-                    every opening and the other column holds none. Before fine-tuning the cost of the
+                    opens inside the window, so the chart for the tokens before the {ordinal(d.position.edge + 1)} holds
+                    every opening and the other chart holds none. Before fine-tuning the cost of the
                     template lies in the same place: {cell(opening0.either_side)} on the
                     first {n(opening0.to ?? 0)} reply tokens and {cell(deep0.either_side)} from
                     the {ordinal(deep0.from)} on. Whatever the markers do to the prediction of a reply, they do
                     most of it near themselves.
                   </p>
+                  <TemplateByDepthIntoTheReply depths={byDepth} step={last.step} />
+                  </>
                 );
               })()}
               {(() => {
@@ -827,7 +813,7 @@ export default function FineTuning() {
                     still there when the template is taken away, so that part cannot be about reading the
                     template. It is the model learning what replies in this file look like: their
                     language, length, manner and content. The rest, {f3(turned)} nats per token, is the
-                    change in the {inside ? 'column for the tokens inside the window' : 'last column'}.
+                    change in the {inside ? 'chart for the tokens inside the window' : 'first dot chart'}.
                     {settled(z) && settled(f) && z.difference_per_conversation > 0 && f.difference_per_conversation < 0
                       ? <> There the template changes sides: before fine-tuning it made the reply harder to predict than a plain question did, and {n(first.step)} steps later it makes the reply easier.</>
                       : <> There the template comes to help the reply relative to a plain question.</>}
@@ -855,7 +841,7 @@ export default function FineTuning() {
       <Experiment<FineTuningResult>
         command={RUN}
         result="fine_tuning.json"
-        what={<>For every snapshot, the loss on the text of the turns that the labels leave out in the held-back conversations{data?.position?.tokens_by_part ? <> ({pct((data.position.tokens_by_part[ASKED] ?? 0) / ((data.position.tokens_by_part[ASKED] ?? 0) + (data.position.tokens_by_part[DECLARED] ?? 0) + (data.position.tokens_by_part[RESULTS] ?? 0)))} of those tokens are what a user asked, {pct((data.position.tokens_by_part[DECLARED] ?? 0) / ((data.position.tokens_by_part[ASKED] ?? 0) + (data.position.tokens_by_part[DECLARED] ?? 0) + (data.position.tokens_by_part[RESULTS] ?? 0)))} are the tool declarations of a system turn and {pct((data.position.tokens_by_part[RESULTS] ?? 0) / ((data.position.tokens_by_part[ASKED] ?? 0) + (data.position.tokens_by_part[DECLARED] ?? 0) + (data.position.tokens_by_part[RESULTS] ?? 0)))} are results a tool returned, which the template writes as a turn of their own)</> : null}, and the loss on {data ? n(data.pretraining_texts.texts_per_group) : ''} texts that this machine’s pretraining run used in the middle of its epoch, around step {data ? n(data.pretraining_texts.middle_used_at_step) : ''} of {data ? n(data.pretraining_texts.steps_of_pretraining) : ''}. The change is per text against the pretrained model, mean and standard error. The last column is the same change for the {data ? n(data.pretraining_texts.texts_per_group) : ''} texts pretraining used last. Lesson 7 asked whether a model still carries a trace of the texts it saw most recently. If it does, that trace fades here whatever fine-tuning does, so those texts are kept apart.</>}
+        what={<>For every snapshot, the loss on the text of the turns that the labels leave out in the held-back conversations{data?.position?.tokens_by_part ? <> ({pct((data.position.tokens_by_part[ASKED] ?? 0) / ((data.position.tokens_by_part[ASKED] ?? 0) + (data.position.tokens_by_part[DECLARED] ?? 0) + (data.position.tokens_by_part[RESULTS] ?? 0)))} of those tokens are what a user asked, {pct((data.position.tokens_by_part[DECLARED] ?? 0) / ((data.position.tokens_by_part[ASKED] ?? 0) + (data.position.tokens_by_part[DECLARED] ?? 0) + (data.position.tokens_by_part[RESULTS] ?? 0)))} are the tool declarations of a system turn and {pct((data.position.tokens_by_part[RESULTS] ?? 0) / ((data.position.tokens_by_part[ASKED] ?? 0) + (data.position.tokens_by_part[DECLARED] ?? 0) + (data.position.tokens_by_part[RESULTS] ?? 0)))} are results a tool returned, which the template writes as a turn of their own)</> : null}, and the loss on {data ? n(data.pretraining_texts.texts_per_group) : ''} texts that this machine’s pretraining run used in the middle of its epoch, around step {data ? n(data.pretraining_texts.middle_used_at_step) : ''} of {data ? n(data.pretraining_texts.steps_of_pretraining) : ''}. The change is per text against the pretrained model, mean and standard error. The dashed grey curve is the same change for the {data ? n(data.pretraining_texts.texts_per_group) : ''} texts pretraining used last. Lesson 7 asked whether a model still carries a trace of the texts it saw most recently. If it does, that trace fades here whatever fine-tuning does, so those texts are kept apart.</>}
       >
         {d => {
           const all = d.snapshots, zero = all[0], first = all[1], last = all[all.length - 1];
@@ -873,25 +859,11 @@ export default function FineTuning() {
           const cut = zero.end_marker_of_cut_pretraining_texts, cutFirst = first.end_marker_of_cut_pretraining_texts, cutLast = last.end_marker_of_cut_pretraining_texts;
           return (
             <>
-              <div className="table-wrap">
-                <table className="data">
-                  <thead><tr><th>Step</th>
-                    {split ? <><th>What the user asked, never graded</th><th>Tool declarations in a system turn, never graded</th><th>Tool results, never graded</th></> : <th>Text of the turns that are not graded</th>}
-                    <th>Turn markers and role names, never graded</th><th>Pretraining text</th><th>Change from the pretrained model</th><th>The same change, texts used last</th></tr></thead>
-                  <tbody>
-                    {d.snapshots.map(s => (
-                      <tr key={s.step}>
-                        <td>{n(s.step)}</td>
-                        {split ? <><td>{f3(s.loss_by_part?.[ASKED] ?? 0)}</td><td>{f3(s.loss_by_part?.[DECLARED] ?? 0)}</td><td>{f3(s.loss_by_part?.[RESULTS] ?? 0)}</td></> : <td>{f3(s.loss_by_kind[OTHERS] ?? 0)}</td>}
-                        <td>{f2(s.loss_by_kind[MARKERS])}</td>
-                        <td>{f3(s.pretraining_text_loss)}</td>
-                        <td>{s.step === 0 ? '—' : <>{signed(s.pretraining_text_change)} ± {f3(s.pretraining_text_change_standard_error)}</>}</td>
-                        <td>{s.step === 0 ? '—' : <>{signed(s.recent_pretraining_text_change)} ± {f3(s.recent_pretraining_text_change_standard_error)}</>}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <PretrainingTextByStep
+                texts={d.pretraining_texts.texts_per_group}
+                startingLoss={zero.pretraining_text_loss}
+                snapshots={all.slice(1).map(s => ({ step: s.step, change: s.pretraining_text_change, error: s.pretraining_text_change_standard_error, recentChange: s.recent_pretraining_text_change, recentError: s.recent_pretraining_text_change_standard_error }))}
+              />
               <p>
                 The loss on pretraining text is above its starting value
                 of {f3(zero.pretraining_text_loss)} at every snapshot{rising ? ', and higher at each than at the one before' : ''}: {signed(first.pretraining_text_change)} at
@@ -923,6 +895,14 @@ export default function FineTuning() {
                   {last.pretraining_text_change_without_end_markers > 0.5 * last.pretraining_text_change ? <> Most of the rise is in the words of the texts.</> : null}
                 </p>
               )}
+              <UngradedTextByStep
+                steps={all.slice(1).map(s => s.step)}
+                text={(split ? [ASKED, DECLARED, RESULTS] : [OTHERS]).map(name => {
+                  const course = all.map(s => (split ? s.loss_by_part?.[name] : s.loss_by_kind[name]) ?? 0);
+                  return { name: split ? capital(name) : 'Text of the other turns', before: course[0], changes: course.slice(1).map(v => v - course[0]) };
+                })}
+                markers={{ name: 'Turn markers and role names', before: markers[0], changes: markers.slice(1).map(v => v - markers[0]) }}
+              />
               {split ? (
                 <p>
                   The text of the turns that no label grades went
@@ -970,7 +950,7 @@ export default function FineTuning() {
       <Experiment<FineTuningResult>
         command={RUN}
         result="fine_tuning.json"
-        what={<>Each saved snapshot minus the weights the run started from, over every stored value. The token embeddings are counted once, although the file stores them twice. The relative change of a group of weights is the length of its difference divided by the length it started with.{data?.snapshots.some(s => s.movement?.cosine_with_the_stretch_before != null) ? <> The last column of the first table takes the move between two successive snapshots as one vector over all the weights and gives its cosine with the move before it.</> : null}</>}
+        what={<>Each saved snapshot minus the weights the run started from, over every stored value. The token embeddings are counted once, although the file stores them twice. The relative change of a group of weights is the length of its difference divided by the length it started with.{data?.snapshots.some(s => s.movement?.cosine_with_the_stretch_before != null) ? <> The last chart of the first figure takes the move between two successive snapshots as one vector over all the weights and gives its cosine with the move before it.</> : null}</>}
       >
         {d => {
           const moved = d.snapshots.filter(s => s.movement);
@@ -988,20 +968,9 @@ export default function FineTuning() {
           const moves = last.movement!.mean_move_by_group, sizes = last.movement!.mean_size_by_group;
           return (
             <>
-              <div className="table-wrap">
-                <table className="data">
-                  <thead><tr><th>Step</th><th>Learning rates added up</th><th>Mean move of a weight</th><th>Mean move as a share of that</th><th>Stored values unchanged</th>{cosines.length > 1 ? <th>Cosine of the move since the row above with the move before it</th> : null}</tr></thead>
-                  <tbody>
-                    {moved.map(s => (
-                      <tr key={s.step}>
-                        <td>{n(s.step)}</td><td>{s.sum_of_learning_rates.toFixed(4)}</td><td>{sci(s.movement!.mean_move_per_weight)}</td>
-                        <td>{pct(s.movement!.mean_move_per_weight / s.sum_of_learning_rates, 1)}</td><td>{pct(s.movement!.share_of_stored_values_unchanged, 1)}</td>
-                        {cosines.length > 1 ? <td>{f2(s.movement!.cosine_with_the_stretch_before)}</td> : null}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <MoveOfTheWeights
+                snapshots={moved.map(s => ({ step: s.step, sum: s.sum_of_learning_rates, move: s.movement!.mean_move_per_weight, unchanged: s.movement!.share_of_stored_values_unchanged, cosine: s.movement!.cosine_with_the_stretch_before ?? null }))}
+              />
               <p>
                 A weight whose every update had the same sign would have moved by about the sum of the
                 learning rates. The mean move is {pct(ofSum(moved[0]), 1)} of that sum at
@@ -1015,7 +984,7 @@ export default function FineTuning() {
               {cosines.length > 1 && (
                 <p>
                   In a walk of unrelated steps, the move made in one stretch of the run is unrelated to
-                  the move made in the next, and the cosine between the two is near 0. The last column
+                  the move made in the next, and the cosine between the two is near 0. The last chart
                   takes each stretch between two saved snapshots as one vector over all the weights and
                   gives its cosine with the stretch before. It runs
                   from {f2(Math.min(...cosines))} to {f2(Math.max(...cosines))}{cosines.every((c, i) => i === 0 || c > cosines[i - 1]) ? ' and rises through the run' : ''}.
@@ -1035,14 +1004,7 @@ export default function FineTuning() {
                   : null)(moved[0])}
                 Lesson 11 meets a trainer whose default rate is 250 times lower.
               </p>
-              <div className="table-wrap">
-                <table className="data data--text">
-                  <thead><tr><th>Group of weights, at step {n(last.step)}</th><th>Relative change</th></tr></thead>
-                  <tbody>
-                    {groups.map(([name, v]) => <tr key={name}><td>{name}</td><td>{pct(v, 2)}</td></tr>)}
-                  </tbody>
-                </table>
-              </div>
+              <ChangeByDepth step={last.step} groups={last.movement!.relative_change} />
               <p>
                 The group that changed most is “{groups[0][0]}” at {pct(groups[0][1], 2)}, and the one that
                 changed least is “{groups[groups.length - 1][0]}” at {pct(groups[groups.length - 1][1], 2)}.
@@ -1070,12 +1032,13 @@ export default function FineTuning() {
         replies that follow the role name directly, and used on replies that follow an empty block. The
         two can be compared on the same replies.
       </p>
+      {data && <BeforeAReply kept={data.empty_think_kept_share} />}
       <Experiment<FineTuningResult>
         command={RUN}
         result="fine_tuning.json"
         what={data?.snapshots[0].empty_thinking_block.conversations_with_the_block !== undefined
-          ? <>Of the {n(data.snapshots[0].empty_thinking_block.conversations_with_the_block)} held-back conversations whose rendering has an empty thinking block, the {n(data.snapshots[0].empty_thinking_block.conversations)} that fit the window in both forms, scored twice by every snapshot: with the block kept and with it removed. A conversation that the window cuts loses more of its reply when the block is kept, so only these hold the same reply tokens in both forms. The loss is on the reply text only. The first two columns average over all those tokens. The last averages the difference over conversations, with its standard error.</>
-          : <>The {data ? n(data.late_conversations.with_an_empty_thinking_block) : ''} held-back conversations whose rendering has an empty thinking block, scored twice by every snapshot: with the block kept and with it removed. The loss is on the reply text only. The first two columns average over all those tokens. The last averages the difference over conversations, with its standard error.</>}
+          ? <>Of the {n(data.snapshots[0].empty_thinking_block.conversations_with_the_block)} held-back conversations whose rendering has an empty thinking block, the {n(data.snapshots[0].empty_thinking_block.conversations)} that fit the window in both forms, scored twice by every snapshot: with the block kept and with it removed. A conversation that the window cuts loses more of its reply when the block is kept, so only these hold the same reply tokens in both forms. The loss is on the reply text only. The chart gives the difference between the two forms, averaged over conversations, with its standard error.</>
+          : <>The {data ? n(data.late_conversations.with_an_empty_thinking_block) : ''} held-back conversations whose rendering has an empty thinking block, scored twice by every snapshot: with the block kept and with it removed. The loss is on the reply text only. The chart gives the difference between the two forms, averaged over conversations, with its standard error.</>}
       >
         {d => {
           const zero = d.snapshots[0].empty_thinking_block, later = d.snapshots.slice(1);
@@ -1083,16 +1046,7 @@ export default function FineTuning() {
           const largest = Math.max(...later.map(s => Math.abs(s.empty_thinking_block.difference_per_conversation)));
           return (
             <>
-              <div className="table-wrap">
-                <table className="data">
-                  <thead><tr><th>Step</th><th>Block kept, as at inference</th><th>Block removed, as in most of training</th><th>Kept minus removed, per conversation</th></tr></thead>
-                  <tbody>
-                    {d.snapshots.map(s => (
-                      <tr key={s.step}><td>{n(s.step)}</td><td>{f3(s.empty_thinking_block.kept)}</td><td>{f3(s.empty_thinking_block.removed)}</td><td>{signed(s.empty_thinking_block.difference_per_conversation)} ± {f3(s.empty_thinking_block.difference_standard_error)}</td></tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <EmptyBlockByStep before={gapOf(zero)} snapshots={later.map(s => ({ step: s.step, gap: gapOf(s.empty_thinking_block) }))} conversations={zero.conversations} />
               <p>
                 Before fine-tuning, an empty block in front of a reply costs
                 it {signed(zero.difference_per_conversation)} ± {f3(zero.difference_standard_error)} nats per
@@ -1110,7 +1064,7 @@ export default function FineTuning() {
       <Experiment<FineTuningResult>
         command={RUN}
         result="fine_tuning.json"
-        what={<>The same conversations and texts for this run{data ? (fresh => <>’s snapshot of step {n(fresh[fresh.length - 1].step)}, the last that had not trained on these conversations{data.snapshots.length > fresh.length ? <>, for its snapshot of step {n(data.snapshots[data.snapshots.length - 1].step)}, which has trained on them once,</> : null}</>)(unseen(data)) : null} and for <code>full_sft_768.pth</code>, the chat model the repository’s author released. The README names the larger file <code>sft_t2t.jsonl</code> as the data for reproducing that model and does not say for how long it was trained. It may have trained on these conversations, so the row is for orientation and is not a ranking.</>}
+        what={<>The same conversations and texts for this run{data ? (fresh => <>’s snapshot of step {n(fresh[fresh.length - 1].step)}, the last that had not trained on these conversations{data.snapshots.length > fresh.length ? <>, for its snapshot of step {n(data.snapshots[data.snapshots.length - 1].step)}, which has trained on them once,</> : null}</>)(unseen(data)) : null} and for <code>full_sft_768.pth</code>, the chat model the repository’s author released. The README names the larger file <code>sft_t2t.jsonl</code> as the data for reproducing that model and does not say for how long it was trained. It may have trained on these conversations, so its bars are for orientation and are not a ranking.</>}
       >
         {d => {
           const fresh = unseen(d), mine = fresh[fresh.length - 1], last = d.snapshots[d.snapshots.length - 1];
@@ -1122,21 +1076,20 @@ export default function FineTuning() {
           const capital = d.released.replies[0]['chat template'].text;
           return (
             <>
-              <div className="table-wrap">
-                <table className="data data--long">
-                  <thead><tr><th>Weights</th><th>Graded loss per conversation</th><th>Reply text</th><th>End marker</th><th>Thinking tags</th><th>Pretraining text</th><th>A reply after its question as plain text</th></tr></thead>
-                  <tbody>
-                    {rows.map(([name, r]) => (
-                      <tr key={name}><td>{name}</td><td>{f3(r.graded_loss)}</td><td>{f2(r.loss_by_kind[REPLY])}</td><td>{f2(r.loss_by_kind[END])}</td><td>{f2(r.loss_by_kind[THINK])}</td><td>{f3(r.pretraining_text_loss)}</td><td>{f3(r.reply_in_two_forms.after_the_question_as_plain_text)}</td></tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <BesideTheReleasedWeights
+                scored={['Graded loss per conversation', 'Reply text', 'End marker', 'Thinking tags', 'Pretraining text', 'A reply after its question as plain text']}
+                weights={rows.map(([name, r]) => ({
+                  name: r === d.released ? name : `This run, step ${n((r as TuningSnapshot).step)}`,
+                  detail: r !== d.released && (r as TuningSnapshot).has_seen_the_late_conversations ? 'trained on these once' : undefined,
+                  tone: r === d.released ? 'soft' : 'blue',
+                  scores: [r.graded_loss, r.loss_by_kind[REPLY] ?? 0, r.loss_by_kind[END] ?? 0, r.loss_by_kind[THINK] ?? 0, r.pretraining_text_loss, r.reply_in_two_forms.after_the_question_as_plain_text],
+                }))}
+              />
               <p>
                 On these conversations the released weights score {f3(d.released.graded_loss)} against
                 this run’s {f3(mine.graded_loss)}, and on pretraining
                 text {f3(d.released.pretraining_text_loss)} against {f3(mine.pretraining_text_loss)}. The
-                last column is the plain form of the section on the run: the same replies, read after
+                last chart is the plain form of the section on the run: the same replies, read after
                 their questions with no template.
               </p>
               <p>
@@ -1174,7 +1127,7 @@ export default function FineTuning() {
           to gradually unfreeze the model starting from the last layer”<Cite id="howard2018" />. A third
           line of work keeps one rate and adds a penalty that “slows down learning on certain weights
           based on how important they are to previously seen tasks”<Cite id="kirkpatrick2017" />. The
-          table of groups above is what such methods would act on: it shows where a single rate let the
+          chart of groups above is what such methods would act on: it shows where a single rate let the
           model change.
         </p>
         <p>
@@ -1188,7 +1141,7 @@ export default function FineTuning() {
           mid-training process”. The run of this lesson used the small file, and the split by kind of
           token is a first way to tell the two effects apart in it, and not a clean one. The markers
           are format. The reply text mixes content with the cost of reading the template and of
-          reading past the pretraining window, which the table of the two forms and the split by
+          reading past the pretraining window, which the charts of the two forms and the split by
           place separate.
         </p>
       </Deeper>
