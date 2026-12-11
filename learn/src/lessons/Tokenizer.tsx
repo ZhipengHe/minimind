@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import trainTokenizer from '@repo/trainer/train_tokenizer.py?raw';
 import modelSource from '@repo/model/model_minimind.py?raw';
 import { Check, Code, Experiment, Note, Predict, Tex, useResult } from '../components';
@@ -5,6 +6,8 @@ import { BpeLab } from '../BpeLab';
 import { Playground } from '../demos';
 import { pickReferences } from '../references';
 import { Deeper, makeReferences } from '../theory';
+import { ModelMap } from './OverviewFigures';
+import { CompressionByText, CompressionInPretraining, MergeReplay, ModelSizes, PieceCuts, RowsBySightings, SplitCharacters, StartingLoss, TokenFrequencies, TokensByVocabularySize, TurnWrapping, useTokenizerFile } from './TokenizerFigures';
 
 interface Token { id: number; piece: string }
 interface TokenizerResult {
@@ -57,32 +60,6 @@ const rare = (c: { seen_under_100_times: number; never_seen: number }, rows: num
   Math.round(((c.seen_under_100_times + c.never_seen) / rows) * 100);
 const visible = (piece: string) => piece.replace(/\n/g, '↵').replace(/ /g, '␣');
 
-/** Token counts against rank, both on log axes: a straight line is a power law. */
-function RankCurve({ curve, head, tail }: { curve: { rank: number; count: number }[]; head: number; tail: number }) {
-  const W = 560, H = 220, L = 46, B = 30, T = 10, R = 12;
-  const maxRank = Math.log10(curve[curve.length - 1].rank);
-  const maxCount = Math.log10(curve[0].count);
-  const x = (rank: number) => L + (Math.log10(rank) / maxRank) * (W - L - R);
-  const y = (count: number) => T + (1 - Math.log10(count) / maxCount) * (H - T - B);
-  const decades = (top: number) => Array.from({ length: Math.floor(top) + 1 }, (_, k) => 10 ** k);
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Token count against rank on log axes, falling with a slope of ${head.toFixed(2)} up to rank 1,000 and ${tail.toFixed(2)} beyond it`} style={{ maxInlineSize: W, inlineSize: '100%', blockSize: 'auto' }}>
-      {decades(maxCount).map(c => (
-        <g key={`c${c}`}>
-          <line x1={L} x2={W - R} y1={y(c)} y2={y(c)} stroke="var(--line)" />
-          <text x={L - 6} y={y(c) + 4} textAnchor="end" fontSize="11" fill="var(--muted)">{c.toLocaleString('en')}</text>
-        </g>
-      ))}
-      {decades(maxRank).map(r => (
-        <text key={`r${r}`} x={x(r)} y={H - B + 16} textAnchor="middle" fontSize="11" fill="var(--muted)">{r.toLocaleString('en')}</text>
-      ))}
-      <text x={(L + W - R) / 2} y={H - 2} textAnchor="middle" fontSize="11" fill="var(--muted)">rank of the token, most frequent first</text>
-      <polyline fill="none" stroke="var(--accent)" strokeWidth="2" points={curve.map(p => `${x(p.rank).toFixed(1)},${y(p.count).toFixed(1)}`).join(' ')} />
-      {curve.map(p => <circle key={p.rank} cx={x(p.rank)} cy={y(p.count)} r="2.5" fill="var(--accent)" />)}
-    </svg>
-  );
-}
-
 const RUN = 'uv run --python .venv python learn/lab/tokenizer.py';
 const ABOUT: Record<string, string> = {
   'Chinese 1': 'a paragraph on artificial intelligence',
@@ -91,9 +68,21 @@ const ABOUT: Record<string, string> = {
   'English 2': 'a paragraph on sustainable energy',
   Mixed: 'Chinese and English sentences about Python',
 };
+const bytesIn = (text: string) => new TextEncoder().encode(text).length;
+/** The texts of the script's compression test, read out of its source in the order the script lists them. */
+const TEST_TEXTS = (trainTokenizer.split('test_texts = [')[1] ?? '').split(/^\s*\]\s*$/m)[0]
+  .split(/\r?\n/).map(line => line.trim()).filter(line => line.startsWith('"')).map(line => line.replace(/^"|",?$/g, ''));
 
 export default function Tokenizer() {
   const measured = useResult<TokenizerResult>('tokenizer.json');
+  const tokenizerFile = useTokenizerFile();
+  // The pieces short enough to draw byte by byte: the longer words of the English sentence, and one Chinese punctuation mark.
+  const replayed = useMemo(() => (measured ? [...new Set([
+    ...measured.pieces.english.filter(piece => bytesIn(piece) >= 5 && bytesIn(piece) <= 7),
+    ...measured.pieces.chinese.filter(piece => bytesIn(piece) <= 3).slice(0, 1),
+  ])] : []), [measured]);
+  // The first English test text, taken from the script only if it is the text the result file measured.
+  const paragraph = measured?.texts.map((t, i) => ({ ...t, text: TEST_TEXTS[i] ?? '' })).find(t => t.lang === 'en' && bytesIn(t.text) === t.bytes);
   return (
     <>
       <header className="head">
@@ -110,6 +99,7 @@ export default function Tokenizer() {
         size of the model's first and last layers, the length of every training sequence, and what the loss
         number means.
       </p>
+      <ModelMap lesson={1} />
 
       <h2 id="why">Why text becomes integers</h2>
       <p>
@@ -275,6 +265,14 @@ export default function Tokenizer() {
         the clauses and the punctuation marks between them. Inside a
         clause merges are free to cross word boundaries, and they do.
       </p>
+      {measured && (
+        <PieceCuts
+          sentences={[
+            { text: measured.pieces.english.join(''), pieces: measured.pieces.english },
+            { text: measured.pieces.chinese.join(''), english: 'The sun rises in the east and sets in the west.', pieces: measured.pieces.chinese },
+          ]}
+        />
+      )}
       <p>
         One thing this tokenizer does not do is normalise Unicode. The same visible text can be stored in
         more than one way: “é” is either one code point (U+00E9) or an “e” followed by a combining accent
@@ -333,6 +331,7 @@ export default function Tokenizer() {
         matches anywhere in the piece, until none applies. The playground below is that procedure running on
         the repository's real vocabulary and merge list.
       </p>
+      {replayed.length > 0 && (tokenizerFile ? <MergeReplay file={tokenizerFile} pieces={replayed} named={{ '，': 'Chinese comma', '。': 'Chinese full stop' }} /> : <p className="empty">Loading the vocabulary.</p>)}
       <Playground />
       <p>Things worth trying:</p>
       <ul>
@@ -420,12 +419,13 @@ export default function Tokenizer() {
         id="tokenizer-embedding-share"
         question="The model has about 64 million parameters. What percentage of them sit in the 6,400 × 768 embedding table?"
         answer={{ kind: 'number', value: 7.7, tolerance: 1.5, unit: '%' }}
+        after={measured && <ModelSizes sizes={measured.model_sizes} />}
       >
         <p>
           6,400 × 768 = 4.9 million, which is 7.7% of 63.9 million. Now do the same sum with GPT-2's
           vocabulary: 50,257 × 768 = 38.6 million, more than half of what the whole of MiniMind weighs today.
-          A small model cannot afford a large vocabulary. The experiment below measures it on the real model
-          class.
+          A small model cannot afford a large vocabulary. The chart under this block measures it on the real
+          model class.
         </p>
       </Predict>
       <p>A small vocabulary is not free. The costs pull the other way:</p>
@@ -433,6 +433,9 @@ export default function Tokenizer() {
         <li><b>Longer sequences.</b> Fewer merges means more tokens for the same text, so less text fits in the context and attention costs more.</li>
         <li><b>Less meaning per token.</b> The model spends capacity assembling words from pieces before it can reason about them.</li>
       </ul>
+      {paragraph && (tokenizerFile
+        ? <TokensByVocabularySize file={tokenizerFile} about={ABOUT[paragraph.name]} text={paragraph.text} bytes={paragraph.bytes} />
+        : <p className="empty">Loading the vocabulary.</p>)}
       <p>And a large vocabulary has costs beyond parameters:</p>
       <ul>
         <li><b>Starved rows.</b> Token frequencies follow a long tail, the pattern Zipf described for words<Cite id="zipf1949" />. A row of <Tex>E</Tex> is pulled towards something specific only where its token is the right answer or appears in the input. Everywhere else it is merely pushed away from whatever the model is predicting. On a small dataset a rare token collects too few of the informative updates to learn a meaning of its own.</li>
@@ -479,29 +482,7 @@ export default function Tokenizer() {
       >
         {data => (
           <>
-          <div className="table-wrap">
-            <table className="data">
-              <thead>
-                <tr><th>Vocabulary size</th><th>Model parameters</th><th>In the embedding table</th><th>Share</th></tr>
-              </thead>
-              <tbody>
-                {data.model_sizes.map(m => (
-                  <tr key={m.vocab_size}>
-                    <td>{m.vocab_size.toLocaleString('en')}</td>
-                    <td>{(m.total / 1e6).toFixed(1)}M</td>
-                    <td>{(m.embedding / 1e6).toFixed(1)}M</td>
-                    <td>
-                      <span className="barcell">
-                        <span>{(m.embedding_share * 100).toFixed(1)}%</span>
-                        <i style={{ width: `${m.embedding_share * 100}%` }} />
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {data.corpus && (
+          {data.corpus ? (
             <>
               <p>
                 How often each token occurs in {(data.corpus.tokens / 1e6).toFixed(1)} million tokens of pretraining
@@ -511,7 +492,16 @@ export default function Tokenizer() {
                 steeper. One line fitted over ranks 10 to 3,000 gives {minus(data.corpus.slope)}, which looks close
                 to Zipf's law only because it averages the two.
               </p>
-              <RankCurve curve={data.corpus.curve} head={data.corpus.slope_ranks_10_to_1000} tail={data.corpus.slope_ranks_1000_to_3000} />
+              <TokenFrequencies tokens={data.corpus.tokens} curve={data.corpus.curve} topShare={data.corpus.top_share} />
+              <RowsBySightings
+                rows={data.vocab_size}
+                samples={[data.corpus, data.corpus.larger_sample].map(sample => ({
+                  records: sample.records,
+                  shareOfTheFile: (data.corpus!.share_of_the_file * sample.records) / data.corpus!.records,
+                  underAHundred: sample.seen_under_100_times,
+                  never: sample.never_seen,
+                }))}
+              />
               <p>
                 The 10 most frequent tokens account for {(data.corpus.top_share['10'] * 100).toFixed(0)}% of the
                 text and the top 1,000 for {(data.corpus.top_share['1000'] * 100).toFixed(0)}%. At the other
@@ -529,7 +519,7 @@ export default function Tokenizer() {
                 tokens, which plain text cannot contain.
               </p>
             </>
-          )}
+          ) : <p className="empty">The pretraining file was not on disk when the script ran, so its tokens were not counted.</p>}
           </>
         )}
       </Experiment>
@@ -537,7 +527,7 @@ export default function Tokenizer() {
       <h2 id="compression">Measuring a tokenizer</h2>
       <p>
         The usual quality number is compression: how much text one token carries. The README reports it as
-        characters per token, about 1.5 to 1.7 for Chinese and 4 to 5 for English (the table below finds a
+        characters per token, about 1.5 to 1.7 for Chinese and 4 to 5 for English (the experiment below finds a
         somewhat wider spread on the script's own five texts), which makes English look three times better
         served.
       </p>
@@ -550,36 +540,28 @@ export default function Tokenizer() {
           About the same: roughly 3.6 to 5 bytes per token for both. A Chinese character is three bytes, so
           1.68 characters per token is 5.02 bytes per token. Characters per token mostly measures how many
           bytes a script spends on each character, and most of the apparent gap is that. What is left
-          depends on the text. The lines under the table show it on the pretraining file, where Chinese
+          depends on the text. The second chart of the experiment below shows it on the pretraining file, where Chinese
           comes out somewhat ahead, as you would expect from merges learned on mostly Chinese data.
         </p>
       </Predict>
       <Experiment<TokenizerResult>
         command={RUN}
         result="tokenizer.json"
-        what="The same script, second table. The five texts are the ones the repository's own tokenizer script uses for its compression test."
+        what="The same script, second part. The five texts are the ones the repository's own tokenizer script uses for its compression test."
+        hold
       >
         {data => (
           <>
-          <div className="table-wrap">
-            <table className="data">
-              <thead>
-                <tr><th>Text</th><th>Characters</th><th>Bytes</th><th>Tokens</th><th>Chars / token</th><th>Bytes / token</th></tr>
-              </thead>
-              <tbody>
-                {data.texts.map(t => (
-                  <tr key={t.name}>
-                    <td title={ABOUT[t.name]}>{t.name}<br /><small style={{ color: 'var(--muted)' }}>{ABOUT[t.name]}</small></td>
-                    <td>{t.chars}</td>
-                    <td>{t.bytes}</td>
-                    <td>{t.tokens}</td>
-                    <td>{t.chars_per_token.toFixed(2)}</td>
-                    <td>{t.bytes_per_token.toFixed(2)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <CompressionByText texts={data.texts} about={ABOUT} />
+          {data.corpus && (
+            <CompressionInPretraining
+              records={data.corpus.records}
+              chinese={data.corpus.bytes_per_token.mostly_chinese}
+              ascii={data.corpus.bytes_per_token.mostly_ascii}
+              accented={data.corpus.bytes_per_token.mostly_ascii_with_accented_letters}
+              unaccented={data.corpus.bytes_per_token.mostly_ascii_without_accented_letters}
+            />
+          )}
           {data.corpus && (
             <p>
               On the first {data.corpus.records.toLocaleString('en')} pretraining records: the{' '}
@@ -643,6 +625,7 @@ export default function Tokenizer() {
         id="tokenizer-initial-loss"
         question="Before any training, the model's weights are random. What cross-entropy loss do you expect from it, in nats per token?"
         answer={{ kind: 'number', value: 8.76, tolerance: 0.4 }}
+        after={measured && <StartingLoss runs={measured.init_loss.runs} uniform={measured.init_loss.ln_vocab} vocabulary={measured.vocab_size} />}
       >
         <p>
           A model that knows nothing should spread probability evenly over the vocabulary, and the loss of a
@@ -672,6 +655,7 @@ export default function Tokenizer() {
         the ones shown here and too long to read comfortably in place; the experiment after the code shows
         what it produces. The lines shown name the tokens it relies on.
       </p>
+      {measured && <TurnWrapping chat={measured.chat} />}
       <Code
         source={trainTokenizer}
         file="trainer/train_tokenizer.py"
@@ -764,24 +748,7 @@ export default function Tokenizer() {
         result="tokenizer.json"
         what="The same script, last part: a two-character word with rare characters (饕餮, a mythical beast), decoded one token at a time."
       >
-        {data => (
-          <div className="table-wrap">
-            <table className="data">
-              <thead>
-                <tr><th>Token id</th><th>Stored as</th><th>Decoded alone</th></tr>
-              </thead>
-              <tbody>
-                {data.rare.tokens.map((t, i) => (
-                  <tr key={i}>
-                    <td>{t.id}</td>
-                    <td><code>{t.raw}</code></td>
-                    <td>{t.broken ? 'not valid text (�)' : t.decoded_alone}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {data => <SplitCharacters text={data.rare.text} gloss="a mythical beast" tokens={data.rare.tokens} />}
       </Experiment>
 
       <h2 id="frozen">Why you should not retrain it</h2>
