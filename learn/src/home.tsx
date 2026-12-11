@@ -2,7 +2,25 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import './home.css';
-import { lessonList, readDone } from './lessons/list';
+import { lessonList, readDone, type LessonEntry } from './lessons/list';
+
+// What each group of lessons asks for before its experiments can run. The sizes are those of the
+// files on disk, and the hours are the recorded lengths of this machine's own training runs
+// (out/runs/<name>/run.json), added up per lesson.
+const needs: Record<LessonEntry['group'], { download: string; gpuTime: string }> = {
+  'The model': {
+    download: 'From lesson 2, two training files (1.2 GB and 1.7 GB) and the released weights.',
+    gpuTime: 'None.',
+  },
+  Training: {
+    download: 'Two small data files for lesson 9.',
+    gpuTime: 'About 16 hours on this machine’s RTX 4500 Ada: pretraining 2.3 h, fine-tuning 8.7 h, LoRA 1.7 h, distillation 3.4 h. Fine-tuning shared the GPU with other jobs.',
+  },
+  'Alignment and serving': {
+    download: 'A 3.4 GB reward model for lessons 12 and 13, and one small data file for each of lessons 11 to 13.',
+    gpuTime: 'About 11 hours: DPO 1.9 h, PPO and GRPO 5.3 h, tool use 3.7 h. Lesson 14 runs on the CPU.',
+  },
+};
 
 function Home() {
   const [done, setDone] = useState(readDone);
@@ -57,32 +75,16 @@ function Home() {
                     </li>
                   ))}
                 </ol>
+                <dl className="home__needs">
+                  <div><dt>Download</dt><dd>{needs[group].download}</dd></div>
+                  <div><dt>GPU time</dt><dd>{needs[group].gpuTime}</dd></div>
+                </dl>
               </section>
             );
           })}
         </nav>
 
-        <section className="home__setup" aria-labelledby="setup">
-          <h2 id="setup">Before you start</h2>
-          <dl>
-            <div>
-              <dt>Downloads</dt>
-              <dd>None for lesson 1. From lesson 2 you need the two training files, 1.2 GB and 1.7 GB, and the released weights. Later lessons add five small data files, under 0.1 GB each, and lessons 12 and 13 a 3.4 GB reward model.</dd>
-            </div>
-            <div>
-              <dt>GPU and time</dt>
-              <dd>One GPU is enough, and lesson 1 needs none. The repository estimates 1.2 hours of pretraining and 1.1 hours of fine-tuning on an RTX 3090. On this setup&rsquo;s RTX 4500 Ada, pretraining took 2.3 hours. Fine-tuning took 8.7 hours, with other jobs running on the same GPU.</dd>
-            </div>
-            <div>
-              <dt>Left out</dt>
-              <dd>Multi-GPU training, collecting and cleaning data, and serving at scale. The training data is mostly Chinese, so each text comes with English beside it.</dd>
-            </div>
-            <div>
-              <dt>Source</dt>
-              <dd>A personal study workbook on a fork of <a href="https://github.com/jingyaogong/minimind">jingyaogong/minimind</a> (<a href="https://github.com/jingyaogong/minimind/blob/master/LICENSE">Apache 2.0</a>), not the official tutorial. Its README lists every dataset and released model.</dd>
-            </div>
-          </dl>
-        </section>
+        <p className="home__source">A personal study workbook on a fork of <a href="https://github.com/jingyaogong/minimind">jingyaogong/minimind</a> (<a href="https://github.com/jingyaogong/minimind/blob/master/LICENSE">Apache 2.0</a>), not the official tutorial.</p>
       </main>
     </>
   );
