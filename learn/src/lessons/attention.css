@@ -1,4 +1,4 @@
-/* Lesson 4: rotation dials, the attention map, the head table, the cache stepper and two charts */
+/* Lesson 4: rotation dials, the attention map, the head table, the cache stepper and the stretch bars */
 .dials { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 6px; }
 .dial svg { display: block; inline-size: min(100%, 132px); margin-inline: auto; }
 .dial p { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; text-align: center; color: var(--soft); }
@@ -9,7 +9,7 @@
 .dial__query { stroke: var(--blue); }
 .dial__hub { fill: var(--paper); }
 .dials__key { display: flex; flex-wrap: wrap; gap: 6px 20px; min-block-size: 0; margin-bottom: 22px; }
-.dials__swatch, .cache__swatch, .curves__swatch, .stretch__swatch { display: inline-block; inline-size: 12px; block-size: 8px; margin-inline-end: 7px; border-radius: 4px; vertical-align: middle; }
+.dials__swatch, .cache__swatch, .stretch__swatch { display: inline-block; inline-size: 12px; block-size: 8px; margin-inline-end: 7px; border-radius: 4px; vertical-align: middle; }
 .dials__swatch--key { background: var(--hot); }
 .dials__swatch--query { background: var(--blue); }
 .kernel { display: block; inline-size: 100%; block-size: 120px; border-bottom: 1px solid var(--rule); }
@@ -59,18 +59,6 @@
 .cache__sum { border-top: 1px solid var(--rule); }
 .cache__sum .norm__verdict { margin-top: 4px; min-block-size: 0; }
 .cache__sum b, .cache .norm__verdict b { color: var(--paper); font-weight: 500; font-variant-numeric: tabular-nums; }
-
-.curves { display: block; inline-size: 100%; block-size: auto; }
-.curves__rule { stroke: var(--rule); stroke-width: 1; }
-.curves__tick { fill: var(--soft); font: 400 11px/1 var(--font-mono); }
-.curves__mark { stroke: rgb(255 255 255 / 0.55); stroke-width: 1; stroke-dasharray: 4 4; }
-.curves__s path { fill: none; stroke-width: 2; stroke-linejoin: round; }
-.curves__s--blue path { stroke: var(--blue); stroke-dasharray: 9 3; }
-.curves__s--blue circle, .curves__swatch--blue { fill: var(--blue); background: var(--blue); }
-.curves__s--hot path { stroke: var(--hot); }
-.curves__s--hot circle, .curves__swatch--hot { fill: var(--hot); background: var(--hot); }
-.curves__s--plain path { stroke: #c9ced4; stroke-dasharray: 2 4; }
-.curves__s--plain circle, .curves__swatch--plain { fill: #c9ced4; background: #c9ced4; }
 
 .stretch { display: flex; align-items: flex-end; gap: 2px; block-size: 120px; border-bottom: 1px solid var(--rule); }
 .stretch__bar { flex: 1 1 0; border-radius: 3px 3px 0 0; }

@@ -2,7 +2,13 @@ import modelSource from '@repo/model/model_minimind.py?raw';
 import { Check, Code, Experiment, NeedsResult, Predict, Tex, useResult } from '../components';
 import { pickReferences } from '../references';
 import { Deeper, makeReferences } from '../theory';
-import { AttentionMap, CacheStepper, Curves, HeadGrid, RotationDials, StretchBars, type HeadRow, type MapPrompt } from './AttentionDemos';
+import { AttentionMap, CacheStepper, HeadGrid, RotationDials, StretchBars, type HeadRow, type MapPrompt } from './AttentionDemos';
+import {
+  AS_TRAINED, AttentionPath, BeforeTheScore, CacheOfOneBlock, EndMarkerByPosition, EndOfWindowCue, HeadsOverKeys, LossByCopy, PairTurned, PairsStopped,
+  RotationChecks, SOME_PAIRS, STRETCHED, StartMarkerParts, StretchOffAndOn, StretchTakenApart, TrainedScoresByBlock, TurnPeriods, UntrainedSpread,
+  type CopyLosses, type PairTestRow,
+} from './AttentionFigures';
+import { ModelMap } from './OverviewFigures';
 import './attention.css';
 
 interface EdgeModel {
@@ -83,6 +89,13 @@ const laterPeaks = (m: EdgeModel) =>
     .filter(p => p.top && p.v > 0.2 && Math.abs(p.position - m.peak_input_position) > 3)
     .map(p => p.position);
 
+/** The repeated passage of the last section, and the copy that holds the place where training texts ended. */
+const passageOf = (d: AttentionResult) => ({
+  passages: d.yarn.repeated_passage.passages,
+  passageTokens: d.yarn.repeated_passage.passage_tokens,
+  edgeCopy: Math.ceil(windowOf(d.window_edge.models[0]) / d.yarn.repeated_passage.passage_tokens),
+});
+
 export default function Attention() {
   const data = useResult<AttentionResult>('attention.json');
   const heads = data?.patterns.heads ?? [];
@@ -115,6 +128,7 @@ export default function Attention() {
         weights: the scores, the shared heads, the norm inside it, the rotation that encodes position, the
         cache that makes generation affordable, and what happens past the length the model was trained on.
       </p>
+      <ModelMap lesson={4} />
 
       <h2 id="scores">One position asks, the others answer</h2>
       <p>
@@ -165,6 +179,7 @@ export default function Attention() {
           { at: 'self.o_proj(output)', text: 'The results of the 8 heads are laid side by side and mixed by one more linear map. This is the update that lesson 3 saw added to the stream. The two dropouts in this function, one on the weights and one here on the output, have a rate of 0 by default.' },
         ]}
       />
+      {data && <AttentionPath hidden={data.shapes.hidden_size} heads={data.shapes.heads} keyHeads={data.shapes.key_value_heads} headDim={data.shapes.head_dim} />}
       <p>
         The lines left out of this excerpt are the subject of the rest of the lesson: a norm on queries and
         keys, the rotation that encodes position, and the cache.
@@ -195,6 +210,19 @@ export default function Attention() {
           { at: 'self.k_proj = nn.Linear', text: 'Keys for 4 heads only: 384 outputs, half the width of the query projection. The value projection on the next line is the same size.' },
         ]}
       />
+      {data && (
+        <HeadsOverKeys
+          hidden={data.shapes.hidden_size}
+          layers={data.shapes.layers}
+          heads={data.shapes.heads}
+          keyHeads={data.shapes.key_value_heads}
+          headDim={data.shapes.head_dim}
+          weightsAsBuilt={data.shapes.parameters_per_block}
+          weightsUnshared={data.shapes.parameters_per_block_unshared}
+          cacheAsBuilt={data.shapes.cache_numbers_per_token}
+          cacheUnshared={data.shapes.cache_numbers_per_token_unshared}
+        />
+      )}
       <p>
         The idea comes from work on decoding speed. When a model writes one token at a time, the stored keys
         and values of all earlier tokens must be loaded at every step, and that memory traffic is what limits
@@ -233,6 +261,7 @@ export default function Attention() {
           { at: 'apply_rotary_pos_emb(xq, xk, cos, sin)', text: 'Position is applied after the norm. A rotation does not change a vector’s length, so the two steps do not interfere.' },
         ]}
       />
+      {data && <BeforeTheScore headDim={data.shapes.head_dim} />}
       <p>
         A vector of 96 numbers with RMS 1 has length <Tex>{'\\sqrt{96}'}</Tex>, so with the gains at their
         starting value of 1 the score becomes
@@ -254,15 +283,7 @@ export default function Attention() {
       >
         {d => (
           <>
-            <div className="table-wrap">
-              <table className="data">
-                <thead><tr><th>Untrained model, block 1</th><th>Standard deviation of the scores</th></tr></thead>
-                <tbody>
-                  <tr><td>With the query and key norms</td><td>{d.qk_norm.untrained.score_std_with_norms.toFixed(2)}</td></tr>
-                  <tr><td>With the norms skipped</td><td>{d.qk_norm.untrained.score_std_without_norms.toFixed(2)}</td></tr>
-                </tbody>
-              </table>
-            </div>
+            <UntrainedSpread withNorms={d.qk_norm.untrained.score_std_with_norms} withoutNorms={d.qk_norm.untrained.score_std_without_norms} />
             <p>
               Both numbers can be worked out in advance. With the norms, two unrelated directions give a
               cosine with standard deviation <Tex>{'1/\\sqrt{d}'}</Tex>, and multiplying
@@ -275,23 +296,15 @@ export default function Attention() {
               So the norms make the starting sharpness of attention independent of how the weights were
               initialised.
             </p>
-            <div className="table-wrap">
-              <table className="data data--long">
-                <thead><tr><th>Trained model</th><th>Average gain (queries, keys)</th><th>Spread of the scores</th><th>Spread with every gain set to 1</th><th>Largest score</th><th>Average largest weight in a row</th></tr></thead>
-                <tbody>
-                  {d.qk_norm.layers.map(l => (
-                    <tr key={l.layer}>
-                      <td>Block {l.layer}</td>
-                      <td>{l.query_gain_mean.toFixed(2)}, {l.key_gain_mean.toFixed(2)}</td>
-                      <td>{l.score_std.toFixed(2)}</td>
-                      <td>{l.score_std_with_unit_gains.toFixed(2)}</td>
-                      <td>{l.score_max.toFixed(1)}</td>
-                      <td>{pct(l.largest_weight_mean)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <TrainedScoresByBlock
+              headDim={d.shapes.head_dim}
+              limit={d.qk_norm.bound_with_unit_gains}
+              untrainedSpread={d.qk_norm.untrained.score_std_with_norms}
+              blocks={d.qk_norm.layers.map(l => ({
+                block: l.layer, queryGain: l.query_gain_mean, keyGain: l.key_gain_mean, spread: l.score_std,
+                spreadAtUnitGains: l.score_std_with_unit_gains, largestScore: l.score_max, largestWeight: l.largest_weight_mean,
+              }))}
+            />
             <p>
               Training raised the gains a little above 1 in every block, so some scores now exceed the
               unit-gain limit of {d.qk_norm.bound_with_unit_gains.toFixed(1)}, and the spread of the scores
@@ -300,7 +313,7 @@ export default function Attention() {
               the trained weights and every gain set back to 1 the spread is
               still {range(d.qk_norm.layers.map(l => l.score_std_with_unit_gains), v => v.toFixed(1))}: the cosines
               between trained queries and keys are spread more widely than those of unrelated directions. The
-              last column says what that sharpness amounts to: on average the single
+              last panel says what that sharpness amounts to: on average the single
               most-read position receives {range(d.qk_norm.layers.map(l => l.largest_weight_mean), v => pct(v))} of
               a query’s attention, depending on the block.
             </p>
@@ -335,6 +348,7 @@ export default function Attention() {
         first by one radian per token and each later one more slowly, so that between them the pairs can
         tell apart both neighbouring tokens and tokens thousands of positions apart.
       </p>
+      {data && <PairTurned pairs={data.rope.pairs} speed={data.rope.frequency[0]} />}
       <Code
         source={modelSource}
         file="model/model_minimind.py"
@@ -373,28 +387,27 @@ export default function Attention() {
         command={RUN}
         result="attention.json"
         what="The same script checks the two properties numerically with the repository’s own rotation function, on random vectors at random positions, and reads the 48 speeds back out of the model’s table."
+        hold
       >
         {d => (
           <>
-            <div className="table-wrap">
-              <table className="data data--long">
-                <thead><tr><th>Check, over {d.rope.checks.trials} random trials</th><th>Largest change</th><th>With the angles computed in 64 bits</th></tr></thead>
-                <tbody>
-                  <tr><td>Length of a vector, before and after rotation</td><td>{sci(d.rope.checks.length_change)}</td><td>not run</td></tr>
-                  <tr><td>Score when both tokens move later by up to {n(d.rope.checks.max_shift_small)} positions</td><td>{sci(d.rope.checks.score_change_shift_up_to_1500)}</td><td>{sci(d.rope.checks.score_change_shift_up_to_1500_exact_angles)}</td></tr>
-                  <tr><td>Score when both tokens move later by {n(d.rope.checks.shift_large)} positions</td><td>{sci(d.rope.checks.score_change_shift_30000)}</td><td>{sci(d.rope.checks.score_change_shift_30000_exact_angles)}</td></tr>
-                  <tr><td>Speeds in the table against the formula above (relative)</td><td>{sci(d.rope.formula_max_relative_error)}</td><td>not run</td></tr>
-                </tbody>
-              </table>
-            </div>
+            <RotationChecks
+              trials={d.rope.checks.trials}
+              lengthChange={d.rope.checks.length_change}
+              smallMove={d.rope.checks.max_shift_small}
+              largeMove={d.rope.checks.shift_large}
+              small={{ table: d.rope.checks.score_change_shift_up_to_1500, exactAngles: d.rope.checks.score_change_shift_up_to_1500_exact_angles }}
+              large={{ table: d.rope.checks.score_change_shift_30000, exactAngles: d.rope.checks.score_change_shift_30000_exact_angles }}
+              speeds={d.rope.formula_max_relative_error}
+            />
             <p>
-              Scores are of order 1. Rotation preserves length to rounding error. The two rows for moved
+              Scores are of order 1. Rotation preserves length to rounding error. The two checks with moved
               tokens are small but not at that level, and the second
               is {Math.round(d.rope.checks.score_change_shift_30000 / d.rope.checks.score_change_shift_up_to_1500)} times
               the first. Both have one cause. The table is built from angles held as 32-bit numbers, and a
               32-bit number near {n(d.rope.checks.shift_large)} is resolved only
               to {sig(2 ** (Math.floor(Math.log2(d.rope.checks.shift_large)) - 23), 1)} radians, more coarsely than one
-              near {n(d.rope.checks.max_shift_small)}. With the same angles computed in 64 bits, both rows fall to rounding
+              near {n(d.rope.checks.max_shift_small)}. With the same angles computed in 64 bits, both fall to rounding
               error. So the property is exact in the mathematics and approximate in the table, with an error that
               grows with position and is still small at the far end.
             </p>
@@ -406,6 +419,16 @@ export default function Attention() {
           id="attention-turns"
           question={`The pretraining default cuts every text at ${data.rope.pretraining_window} tokens. How many of the 48 rotation pairs complete at least one full turn within that window?`}
           answer={{ kind: 'choice', options: ['All 48', '30', `${data.rope.pairs_turning_fully_in_pretraining_window}`, '3'], correct: 2 }}
+          after={
+            <TurnPeriods
+              wavelength={data.rope.wavelength}
+              lengths={[
+                { name: `the pretraining window, ${n(data.rope.pretraining_window)} tokens`, value: data.rope.pretraining_window },
+                { name: `the fine-tuning window, ${n(data.rope.fine_tuning_window)} tokens`, value: data.rope.fine_tuning_window },
+                { name: `the whole table, ${n(data.rope.table_positions)} positions`, value: data.rope.table_positions },
+              ]}
+            />
+          }
         >
           <p>
             {data.rope.pairs_turning_fully_in_pretraining_window}. The fastest pair turns once
@@ -517,16 +540,12 @@ export default function Attention() {
             the start marker’s part is {sinks.map(h => pct(h.start_part_share_of_output)).join(' and ')} of the
             squared length.
           </p>
-          <div className="table-wrap">
-            <table className="data data--long">
-              <thead><tr><th>Loss added when the head writes</th>{sinks.map(h => <th key={`${h.layer}-${h.head}`}>Block {h.layer}, head {h.head}</th>)}</tr></thead>
-              <tbody>
-                <tr><td>nothing at all</td>{sinks.map(h => <td key={`${h.layer}-${h.head}`}>{h.loss_increase_when_removed.toFixed(3)}</td>)}</tr>
-                <tr><td>everything except the part read from the start marker</td>{sinks.map(h => <td key={`${h.layer}-${h.head}`}>{h.loss_increase_without_start_part.toFixed(3)}</td>)}</tr>
-                <tr><td>only the part read from the start marker</td>{sinks.map(h => <td key={`${h.layer}-${h.head}`}>{h.loss_increase_without_text_part.toFixed(3)}</td>)}</tr>
-              </tbody>
-            </table>
-          </div>
+          <StartMarkerParts
+            heads={sinks.map(h => ({
+              block: h.layer, head: h.head, toStartMarker: h.to_start_marker, removed: h.loss_increase_when_removed,
+              withoutStartPart: h.loss_increase_without_start_part, withoutTextPart: h.loss_increase_without_text_part,
+            }))}
+          />
           <p>
             Dropping the start marker’s part costs almost nothing, and keeping only that part costs as much
             as removing the head. So these heads still write what they read from the text. The weight that
@@ -617,6 +636,7 @@ export default function Attention() {
           { at: 'outputs = self.forward(input_ids[:, past_len:]', text: 'Only tokens not yet in the cache are fed in: the whole prompt on the first step, one token on every later step.' },
         ]}
       />
+      {data && <CacheOfOneBlock layers={data.shapes.layers} keyHeads={data.shapes.key_value_heads} headDim={data.shapes.head_dim} />}
       <Experiment<AttentionResult>
         command={RUN}
         result="attention.json"
@@ -671,35 +691,16 @@ export default function Attention() {
       >
         {d => (
           <>
-            <Curves
-              title="Probability that the end marker comes next, by position"
-              label={`Probability of the end marker by position: for the released model it first passes one half at position ${d.window_edge.models[0].first_position_above_half}`}
-              series={d.window_edge.models.map((m, i) => ({
+            <EndMarkerByPosition
+              texts={d.window_edge.texts}
+              tokensEach={d.window_edge.tokens_each}
+              models={d.window_edge.models.map(m => ({
                 name: `${m.weights === 'released' ? 'released weights' : m.weights}${m.rope_scaling ? ', stretch on' : ''}`,
-                values: m.curve,
-                tone: (m.rope_scaling ? 'blue' : i === 0 ? 'hot' : 'plain') as 'blue' | 'hot' | 'plain',
+                tone: m.rope_scaling ? STRETCHED : m.weights === 'released' ? AS_TRAINED : 'soft',
+                dashed: m.weights !== 'released',
+                from: m.curve_from, curve: m.curve, firstAboveHalf: m.first_position_above_half, peak: m.peak_probability, elsewhere: m.mean_probability_elsewhere,
               }))}
-              xStart={d.window_edge.models[0].curve_from}
-              xStep={1}
-              xLabel="position"
-              mark={d.window_edge.models[0].first_position_above_half === null ? undefined : { x: d.window_edge.models[0].first_position_above_half, text: `position ${d.window_edge.models[0].first_position_above_half}` }}
-              hint={`Average over ${d.window_edge.texts} texts of ${d.window_edge.tokens_each} tokens, none of which ends anywhere near these positions.`}
             />
-            <div className="table-wrap">
-              <table className="data data--long">
-                <thead><tr><th>Model</th><th>First position where the end marker is more likely than not</th><th>Highest probability at any position</th><th>Average elsewhere</th></tr></thead>
-                <tbody>
-                  {d.window_edge.models.map((m, i) => (
-                    <tr key={i}>
-                      <td>{m.weights === 'released' ? 'released weights' : m.weights}{m.rope_scaling ? ', stretch on (see below)' : ''}</td>
-                      <td>{m.first_position_above_half ?? 'none'}</td>
-                      <td>{m.peak_probability.toFixed(2)}</td>
-                      <td>{m.mean_probability_elsewhere.toFixed(3)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
             <p>
               In the middle of running text the released model becomes certain that the text is about to
               end: the probability of the end marker is above one half at
@@ -726,7 +727,7 @@ export default function Attention() {
                     const own = d.window_edge.models.find(m => m.weights !== 'released')!;
                     return <>That reading makes a prediction that can be tested. A model trained with the default window should cross one half at position {d.window_edge.default_window - 2}. The pretraining run made on this machine for lesson 7 used the default, and {own.first_position_above_half === null ? 'its end-marker probability never crosses one half, which this reading did not predict' : `it crosses at position ${own.first_position_above_half} and stays above through position ${Math.max(...plateau(own))}`}.</>;
                   })()
-                : <>That reading makes a prediction that can be tested: a model trained with the default window should cross one half at position {d.window_edge.default_window - 2}. The row for such a model appears here once the pretraining run of lesson 7 has finished on this machine and the script is run again.</>}
+                : <>That reading makes a prediction that can be tested: a model trained with the default window should cross one half at position {d.window_edge.default_window - 2}. The line for such a model appears here once the pretraining run of lesson 7 has finished on this machine and the script is run again.</>}
             </p>
           </>
         )}
@@ -744,18 +745,12 @@ export default function Attention() {
           question={`The passage has ${data.yarn.repeated_passage.passage_tokens} tokens and is repeated ${data.yarn.repeated_passage.copies} times. On copy 1 the model has never seen it. On copy ${data.yarn.repeated_passage.copies} it has seen it ${data.yarn.repeated_passage.copies - 1} times, but sits about ${n((data.yarn.repeated_passage.copies - 1) * data.yarn.repeated_passage.passage_tokens)} positions into the text. How does its loss on copy ${data.yarn.repeated_passage.copies} compare with copy 1?`}
           answer={{ kind: 'choice', options: ['Far lower: it can copy the answer from the context', 'About the same', 'Higher than on copy 1'], correct: 2 }}
           after={
-            <Curves
-              title="Loss on each copy of a repeated passage"
-              label="Loss on each copy of a repeated passage, with and without the stretch"
-              series={[
-                { name: 'as trained', values: data.yarn.repeated_passage.loss_off, tone: 'hot' },
-                { name: 'with the stretch switched on', values: data.yarn.repeated_passage.loss_on, tone: 'blue' },
+            <LossByCopy
+              runs={[
+                { name: 'as trained', tone: AS_TRAINED, losses: data.yarn.repeated_passage.loss_off },
+                { name: 'with the stretch switched on', tone: STRETCHED, losses: data.yarn.repeated_passage.loss_on },
               ]}
-              xStart={1}
-              xStep={1}
-              xLabel="copy"
-              mark={{ x: windowOf(data.window_edge.models[0]) / data.yarn.repeated_passage.passage_tokens + 0.5, text: 'training texts ended here' }}
-              hint={`Average over ${data.yarn.repeated_passage.passages} passages of ${data.yarn.repeated_passage.passage_tokens} tokens. Each point is the mean loss over one copy.`}
+              passage={passageOf(data)}
             />
           }
         >
@@ -809,28 +804,20 @@ export default function Attention() {
         command={RUN}
         result="attention.json"
         what="The script loads the same released weights into a model built with the flag on, and compares the two on the repeated passages and on ordinary short texts."
+        hold
       >
         {d => {
           const r = d.yarn.repeated_passage;
-          const picks = [1, 2, 3, 4, 5, 10, 15, r.copies].filter(c => c <= r.copies);
           return (
             <>
-              <div className="table-wrap">
-                <table className="data">
-                  <thead><tr><th>Copy of the passage</th><th>Positions</th><th>Loss as trained</th><th>Loss with the stretch</th></tr></thead>
-                  <tbody>
-                    {picks.map(c => (
-                      <tr key={c}>
-                        <td>{c}</td>
-                        <td>{n((c - 1) * r.passage_tokens + 1)} to {n(c * r.passage_tokens)}</td>
-                        <td>{r.loss_off[c - 1].toFixed(2)}</td>
-                        <td>{r.loss_on[c - 1].toFixed(2)}</td>
-                      </tr>
-                    ))}
-                    <tr><td>Ordinary text</td><td>1 to {d.yarn.ordinary_text.tokens_each - 1}</td><td>{d.yarn.ordinary_text.loss_off.toFixed(3)}</td><td>{d.yarn.ordinary_text.loss_on.toFixed(3)}</td></tr>
-                  </tbody>
-                </table>
-              </div>
+              <StretchOffAndOn
+                runs={[
+                  { name: 'as trained', tone: AS_TRAINED, losses: r.loss_off },
+                  { name: 'with the stretch switched on', tone: STRETCHED, losses: r.loss_on },
+                ]}
+                passage={passageOf(d)}
+                ordinary={{ texts: d.yarn.ordinary_text.texts, lastPosition: d.yarn.ordinary_text.tokens_each - 1, losses: [d.yarn.ordinary_text.loss_off, d.yarn.ordinary_text.loss_on] }}
+              />
               <p>
                 With the stretch on, the loss keeps falling past the old edge and
                 reaches {Math.min(...r.loss_on).toFixed(2)} on copy {r.loss_on.indexOf(Math.min(...r.loss_on)) + 1}. Then it
@@ -838,7 +825,7 @@ export default function Attention() {
                 {(r.loss_on[r.copies - 1] / Math.min(...r.loss_on)).toFixed(1)} times its lowest value, where the
                 unmodified model is at {r.loss_off[r.copies - 1].toFixed(2)}. The stretch postpones the decline and
                 does not remove it. The spike at the window edge is gone as well, as the first figure of this
-                section showed. The cost is the last row: on ordinary short text the stretched model is
+                section showed. The cost is in the second panel: on ordinary short text the stretched model is
                 slightly worse.
               </p>
             </>
@@ -854,6 +841,7 @@ export default function Attention() {
         command={RUN}
         result="attention.json"
         what="The script changes the rotation of some pairs of the released model and leaves the rest alone, in several ways, and repeats the measurements of this section each time. No weight is changed."
+        hold
       >
         {d => {
           const r = d.yarn.repeated_passage;
@@ -870,32 +858,35 @@ export default function Attention() {
           const still = d.rope.pairs - d.rope.pairs_turning_fully_in_pretraining_window;
           const ramp = d.rope.pairs - d.yarn.pairs_unchanged - d.yarn.pairs_fully_stretched;
           const edgeAt = t('as_trained').end_marker_first_position_above_half;
+          /** Each change to the rotation named in fewer words, for the rows and lines of a chart. */
+          const inShort: Record<string, string> = {
+            as_trained: 'As trained',
+            slow_pairs_still: `${d.yarn.pairs_fully_stretched} slowest pairs stopped`,
+            pairs_without_full_turn_still: `${still} pairs with no full turn stopped`,
+            fast_pairs_still: `${d.rope.pairs_turning_fully_in_pretraining_window} fastest pairs stopped`,
+            table_shifted: `Whole table moved on ${n(d.yarn.pair_test_settings.table_moved_by)} positions`,
+            all_slowed_5_percent: `Every pair ${pct(slowed)} slower`,
+            fastest_slowed_5_percent: `Only the ${d.yarn.pairs_unchanged} fastest pairs ${pct(slowed)} slower`,
+            stretch_ramp_only: `Only the ${ramp} partly slowed pairs`,
+            stretch_full_only: `Only the ${d.yarn.pairs_fully_stretched} fully slowed pairs`,
+            stretch: 'The whole stretch',
+          };
+          const toneOf = (key: string) => (key === 'as_trained' ? AS_TRAINED : key === 'stretch' ? STRETCHED : SOME_PAIRS);
+          const rows = (...keys: string[]): PairTestRow[] =>
+            keys.map(t).map(p => ({
+              name: inShort[p.key] ?? p.change, tone: toneOf(p.key), lossInsideWindow: p.loss_inside_window, lossOnOrdinaryText: p.ordinary_text_loss,
+              endMarkerFrom: p.end_marker_first_position_above_half, endMarkerPeak: p.end_marker_highest_probability,
+            }));
+          /** The loss on every copy under one change, for the changes whose copies were scored. */
+          const lossesByCopy = (key: string, more: Partial<CopyLosses> = {}): CopyLosses[] => {
+            const losses = key === 'as_trained' ? r.loss_off : t(key).loss_per_copy;
+            return losses ? [{ name: inShort[key], tone: toneOf(key), losses, ...more }] : [];
+          };
           return (
             <>
-              <div className="table-wrap">
-                <table className="data data--long">
-                  <thead>
-                    <tr>
-                      <th>Change to the rotation</th><th>Loss inside the training window</th><th>Loss on ordinary text</th>
-                      <th>End marker likely from position</th><th>Loss on copy {edgeCopy}</th><th>Loss on copy {r.copies}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.yarn.pair_tests.map(p => (
-                      <tr key={p.key}>
-                        <td>{p.change}</td>
-                        <td>{p.loss_inside_window.toFixed(3)}</td>
-                        <td>{p.ordinary_text_loss.toFixed(3)}</td>
-                        <td>{p.end_marker_first_position_above_half ?? 'none'}</td>
-                        <td>{shown(copy(p, edgeCopy))}</td>
-                        <td>{shown(copy(p, r.copies))}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <PairsStopped rows={rows('as_trained', 'slow_pairs_still', 'pairs_without_full_turn_still', 'fast_pairs_still')} />
               <p>
-                Rows 2 to 4 ask which pairs the model uses inside its window. Stopping
+                The figure above asks which pairs the model uses inside its window. Stopping
                 the {d.yarn.pairs_fully_stretched} slowest pairs altogether, so that they carry no position at all,
                 moves the loss there from {t('as_trained').loss_inside_window.toFixed(3)} to {t('slow_pairs_still').loss_inside_window.toFixed(3)}.
                 Stopping all {still} pairs that never complete a turn in the window
@@ -908,8 +899,9 @@ export default function Attention() {
                 range laid out for contexts far longer than this model’s, and at a window
                 of {d.rope.pretraining_window} most of it goes unused.
               </p>
+              <EndOfWindowCue rows={rows('as_trained', 'table_shifted', 'all_slowed_5_percent', 'fastest_slowed_5_percent')} />
               <p>
-                Rows 5 to 7 are about the cue for the end of the window. Moving the whole table on
+                The figure above is about the cue for the end of the window. Moving the whole table on
                 by {n(d.yarn.pair_test_settings.table_moved_by)} positions changes nothing, as it should: only
                 differences of angle reach the scores. Slowing every pair by {pct(slowed)} moves the first
                 position from {edgeAt} to {t('all_slowed_5_percent').end_marker_first_position_above_half}, which is the
@@ -921,8 +913,19 @@ export default function Attention() {
                 fastest pairs, whose angles repeat every {sig(d.rope.wavelength[0])} to {sig(d.rope.wavelength[d.yarn.pairs_unchanged - 1])} tokens,
                 and not from the slow pairs that could tell far positions apart on their own.
               </p>
+              <StretchTakenApart
+                rows={rows('as_trained', 'stretch_ramp_only', 'stretch_full_only', 'stretch')}
+                runs={[
+                  ...lossesByCopy('as_trained'),
+                  ...lossesByCopy('stretch_ramp_only'),
+                  ...lossesByCopy('stretch_full_only', { dashed: true }),
+                  ...lossesByCopy('stretch'),
+                  ...lossesByCopy('slow_pairs_still', { name: `${inShort.slow_pairs_still} instead of slowed`, tone: 'soft', dashed: true }),
+                ]}
+                passage={passageOf(d)}
+              />
               <p>
-                The last three rows take the stretch apart. Its cost on ordinary text comes from
+                The figure above takes the stretch apart. Its cost on ordinary text comes from
                 the {ramp} partly slowed pairs: changing those alone gives {t('stretch_ramp_only').ordinary_text_loss.toFixed(3)},
                 the whole stretch {t('stretch').ordinary_text_loss.toFixed(3)}, and the fully slowed pairs
                 alone {t('stretch_full_only').ordinary_text_loss.toFixed(3)}. The low loss on copy {edgeCopy} comes from the
@@ -942,7 +945,7 @@ export default function Attention() {
                 they encode, so there was little distance information to preserve. And the flag’s cost on
                 ordinary text, the loss of the end-of-window cue and its gain on the copies just past the
                 window come from the partly slowed pairs, which the model does rely on inside its
-                window (the difference between rows 2 and 3 is made up of such pairs).
+                window (the difference between the second and third rows of this experiment’s first figure is made up of such pairs).
                 {fullLeadsFrom === undefined ? null : <> Only from copy {fullLeadsFrom} on do the fully slowed
                 pairs alone give the larger gain.</>} Why changing the speed of the partly slowed pairs helps
                 on a repeated passage, this lesson does not establish.

@@ -370,69 +370,7 @@ export function CacheStepper({ pieces, promptTokens }: { pieces: string[]; promp
   );
 }
 
-// ------------------------------------------------------------------ small charts
-
-interface Series { name: string; values: number[]; tone: 'blue' | 'hot' | 'plain' }
-interface CurvesProps {
-  title: string;
-  label: string;
-  series: Series[];
-  /** The x value of the first point and the distance between points. */
-  xStart: number;
-  xStep: number;
-  xLabel: string;
-  /** A vertical marker, in x units. */
-  mark?: { x: number; text: string };
-  hint: string;
-}
-
-/** A few curves over one axis on a dark stage. The numbers are also in a table beside it. */
-export function Curves({ title, label, series, xStart, xStep, xLabel, mark, hint }: CurvesProps) {
-  const W = 640, H = 220, L = 36, B = 22;
-  const n = series[0].values.length;
-  const highest = Math.max(...series.flatMap(s => s.values));
-  const rough = highest / 4;
-  const power = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 2.5, 5, 10].map(m => m * power).find(s => s >= rough) ?? rough;
-  const ticks = Array.from({ length: Math.ceil(highest / step - 1e-9) + 1 }, (_, k) => k * step);
-  const decimals = step >= 1 ? 0 : Math.min(3, Math.ceil(-Math.log10(step)) + (Number.isInteger(Math.round(step / power * 10) / 10) ? 0 : 1));
-  const top = ticks[ticks.length - 1];
-  const x = (k: number) => L + (n > 1 ? k / (n - 1) : 0) * (W - L - 8);
-  const xOf = (v: number) => x((v - xStart) / xStep);
-  const y = (v: number) => 8 + (1 - v / top) * (H - B - 8);
-  return (
-    <Stage title={title} label={label}>
-      <div className="lab__text">
-        <div className="ledger__key">
-          {series.map(s => <span key={s.name}><i className={`curves__swatch curves__swatch--${s.tone}`} />{s.name}</span>)}
-        </div>
-        <svg className="curves" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
-          {ticks.map(t => (
-            <g key={t}>
-              <line x1={L} x2={W - 8} y1={y(t)} y2={y(t)} className="curves__rule" />
-              <text x={L - 6} y={y(t) + 4} textAnchor="end" className="curves__tick">{t.toFixed(decimals)}</text>
-            </g>
-          ))}
-          {mark && (
-            <g>
-              <line x1={xOf(mark.x)} x2={xOf(mark.x)} y1="4" y2={H - B} className="curves__mark" />
-              <text x={xOf(mark.x) + 6} y="14" className="curves__tick">{mark.text}</text>
-            </g>
-          )}
-          {series.map(s => (
-            <g key={s.name} className={`curves__s curves__s--${s.tone}`}>
-              <path d={s.values.map((v, k) => `${k ? 'L' : 'M'}${x(k).toFixed(1)} ${y(v).toFixed(1)}`).join(' ')} />
-              {n <= 40 && s.values.map((v, k) => <circle key={k} cx={x(k)} cy={y(v)} r="2.6" />)}
-            </g>
-          ))}
-          <text x={L} y={H - 5} className="curves__tick">{xLabel} {xStart}</text>
-          <text x={W - 8} y={H - 5} textAnchor="end" className="curves__tick">{xStart + (n - 1) * xStep}</text>
-        </svg>
-        <p className="lab__hint">{hint}</p>
-      </div>
-    </Stage>
-  );
-}
+// ------------------------------------------------------------------ the stretch
 
 /** How much each rotation pair is slowed when the stretch is switched on. */
 export function StretchBars({ ratio, wavelength }: { ratio: number[]; wavelength: number[] }) {
