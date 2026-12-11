@@ -1,0 +1,33 @@
+/* The contents page: every lesson with its done mark, and what to have ready before lesson 2. */
+.home { max-width: 1280px; margin-inline: auto; padding: calc(var(--nav) + 36px) 24px 28px; }
+
+.home__head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 24px 48px; }
+.home__head > div { flex: 1 1 32rem; }
+.home h1 { font-size: clamp(2.125rem, 1.4rem + 2.6vw, 2.875rem); letter-spacing: -0.03em; }
+.home__lead { margin-top: 14px; max-width: 46rem; font-size: 1.1875rem; line-height: 1.55; }
+
+/* The three groups sit side by side where there is room and stack where there is not. */
+.home__lessons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 28px 12px; margin: 32px -12px 0; }
+.home__lessons h2, .home__setup dt { font: 500 13px/1.4 var(--font-text); letter-spacing: 0; color: var(--muted); }
+.home__lessons h2 { padding: 0 12px 6px; }
+.home__lessons ol { list-style: none; margin: 0; padding: 0; }
+
+/* A lesson is one link: number, title and done mark on a line, what it covers under the title. */
+.home__lesson { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; column-gap: 8px; align-items: baseline; padding: 6px 12px; border-radius: var(--r-md); text-decoration: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.home__lesson:active { background: var(--surface); }
+@media (hover: hover) and (pointer: fine) { .home__lesson:hover { background: var(--surface); } }
+.home__num { font: 400 13px/1 var(--font-mono); color: var(--muted); }
+.home__title { font-weight: 500; line-height: 1.35; }
+.home__done { font-size: 12px; font-weight: 500; color: var(--accent); }
+.home__covers { grid-column: 2 / -1; font-size: 14px; line-height: 1.45; color: var(--muted); }
+
+.home__setup { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line); }
+.home__setup h2 { font-size: 22px; }
+.home__setup dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 20px 32px; margin: 12px 0 0; }
+.home__setup dd { margin: 4px 0 0; font-size: 15px; line-height: 1.55; }
+.home__setup a { color: var(--accent); }
+
+@media (max-width: 599px) {
+  .home { padding: calc(var(--nav) + 32px) 16px 48px; }
+  .home__head .btn { flex: 1 1 100%; }
+}

@@ -3,18 +3,9 @@ import { createRoot } from 'react-dom/client';
 import 'katex/dist/katex.min.css';
 import './styles.css';
 import { lessons } from './lessons';
+import { readDone } from './lessons/list';
 
 const slugFromHash = () => window.location.hash.replace(/^#\/?/, '').split('#')[0] || lessons[0].slug;
-
-function readDone(): Set<string> {
-  const done = new Set<string>();
-  try {
-    for (const l of lessons) if (localStorage.getItem(`done:${l.slug}`) === 'true') done.add(l.slug);
-  } catch {
-    /* storage unavailable: nothing is marked */
-  }
-  return done;
-}
 
 function App() {
   const [slug, setSlug] = useState(slugFromHash);

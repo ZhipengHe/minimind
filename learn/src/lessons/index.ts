@@ -13,30 +13,28 @@ import FineTuning from './FineTuning';
 import Lora from './Lora';
 import Pretraining from './Pretraining';
 import Tokenizer from './Tokenizer';
+import { lessonList, type LessonEntry } from './list';
 
-export interface Lesson {
-  slug: string;
-  title: string;
-  group: 'The model' | 'Training' | 'Alignment and serving';
-  /** The repository file the lesson reads most. */
-  reads: string;
+export interface Lesson extends LessonEntry {
   /** Set once the lesson is written; the others show in the list without a link. */
   page?: ComponentType;
 }
 
-export const lessons: Lesson[] = [
-  { slug: 'tokenizer', title: 'Tokenizer', group: 'The model', reads: 'trainer/train_tokenizer.py', page: Tokenizer },
-  { slug: 'data', title: 'Data and the objective', group: 'The model', reads: 'dataset/lm_dataset.py', page: Data },
-  { slug: 'embeddings', title: 'Embeddings, norms and the residual stream', group: 'The model', reads: 'model/model_minimind.py', page: Embeddings },
-  { slug: 'attention', title: 'Attention and RoPE', group: 'The model', reads: 'model/model_minimind.py', page: Attention },
-  { slug: 'feed-forward', title: 'Feed-forward and MoE', group: 'The model', reads: 'model/model_minimind.py', page: FeedForward },
-  { slug: 'decoding', title: 'Decoding and sampling', group: 'The model', reads: 'model/model_minimind.py', page: Decoding },
-  { slug: 'pretraining', title: 'Pretraining', group: 'Training', reads: 'trainer/train_pretrain.py', page: Pretraining },
-  { slug: 'fine-tuning', title: 'Supervised fine-tuning', group: 'Training', reads: 'trainer/train_full_sft.py', page: FineTuning },
-  { slug: 'lora', title: 'LoRA', group: 'Training', reads: 'model/model_lora.py', page: Lora },
-  { slug: 'distillation', title: 'Distillation', group: 'Training', reads: 'trainer/train_distillation.py', page: Distillation },
-  { slug: 'dpo', title: 'Preference tuning with DPO', group: 'Alignment and serving', reads: 'trainer/train_dpo.py', page: Dpo },
-  { slug: 'policy-gradients', title: 'PPO, GRPO and CISPO', group: 'Alignment and serving', reads: 'trainer/train_grpo.py', page: PolicyGradients },
-  { slug: 'agentic-rl', title: 'Tool use with agentic RL', group: 'Alignment and serving', reads: 'trainer/train_agent.py', page: AgenticRl },
-  { slug: 'serving', title: 'Evaluation and serving', group: 'Alignment and serving', reads: 'eval_llm.py', page: Serving },
-];
+const pages: Record<string, ComponentType> = {
+  tokenizer: Tokenizer,
+  data: Data,
+  embeddings: Embeddings,
+  attention: Attention,
+  'feed-forward': FeedForward,
+  decoding: Decoding,
+  pretraining: Pretraining,
+  'fine-tuning': FineTuning,
+  lora: Lora,
+  distillation: Distillation,
+  dpo: Dpo,
+  'policy-gradients': PolicyGradients,
+  'agentic-rl': AgenticRl,
+  serving: Serving,
+};
+
+export const lessons: Lesson[] = lessonList.map(entry => ({ ...entry, page: pages[entry.slug] }));

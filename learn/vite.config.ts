@@ -8,11 +8,9 @@ export default defineConfig({
   plugins: [react()],
   resolve: { alias: { '@repo': resolve(__dirname, '..') } },
   server: { port: 5173, strictPort: true, fs: { allow: ['..'] }, watch: { ignored: ['**/.taste-skill/**', '**/shots/**'] } },
-  // Only the lesson app has dependencies to pre-bundle; the home page loads the design kit as plain files.
-  optimizeDeps: { entries: ['lessons/index.html'] },
+  // The two pages are named, so the dependency scan does not wander into the ignored folders beside them.
+  optimizeDeps: { entries: ['index.html', 'lessons/index.html'] },
   build: {
-    // public/assets holds the design kit, so bundled files go elsewhere.
-    assetsDir: 'bundle',
     rollupOptions: {
       input: {
         home: resolve(__dirname, 'index.html'),
