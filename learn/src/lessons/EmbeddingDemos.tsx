@@ -99,45 +99,6 @@ export function LogitLens({ prompts, vocabulary }: { prompts: LensPrompt[]; voca
   );
 }
 
-export interface StreamRow { layer: number; stream_rms: number; attention_update_rms: number; feed_forward_update_rms: number }
-const Hidden = ({ children }: { children: string }) => <span className="visually-hidden">{children}</span>;
-
-/** Per block: how large the stream is on entry and how much each sub-layer writes into it. */
-export function StreamLedger({ rows, finalRms }: { rows: StreamRow[]; finalRms: number }) {
-  const top = Math.max(finalRms, ...rows.flatMap(r => [r.stream_rms, r.attention_update_rms, r.feed_forward_update_rms]));
-  const bar = (v: number) => ({ inlineSize: `${Math.max(0.5, (v / top) * 100)}%` });
-  return (
-    <Stage title="What each block finds in the stream, and what it adds" label="Size of the residual stream and of each block’s updates">
-      <div className="lab__text">
-        <div className="ledger__key" aria-hidden="true">
-          <span><i className="ledger__swatch ledger__swatch--stream" />stream on entry</span>
-          <span><i className="ledger__swatch ledger__swatch--attn" />attention adds</span>
-          <span><i className="ledger__swatch ledger__swatch--ff" />feed-forward adds</span>
-        </div>
-        <div className="ledger" role="table" aria-label="Root-mean-square size per block">
-          {rows.map(r => (
-            <div className="ledger__row" role="row" key={r.layer}>
-              <span className="ledger__name" role="rowheader">Block {r.layer}</span>
-              <span className="ledger__bars" role="cell">
-                <span className="ledger__bar ledger__bar--stream"><i style={bar(r.stream_rms)} /><b><Hidden>stream on entry </Hidden>{r.stream_rms.toFixed(2)}</b></span>
-                <span className="ledger__bar ledger__bar--attn"><i style={bar(r.attention_update_rms)} /><b><Hidden>attention adds </Hidden>{r.attention_update_rms.toFixed(2)}</b></span>
-                <span className="ledger__bar ledger__bar--ff"><i style={bar(r.feed_forward_update_rms)} /><b><Hidden>feed-forward adds </Hidden>{r.feed_forward_update_rms.toFixed(2)}</b></span>
-              </span>
-            </div>
-          ))}
-          <div className="ledger__row" role="row">
-            <span className="ledger__name" role="rowheader">Out</span>
-            <span className="ledger__bars" role="cell">
-              <span className="ledger__bar ledger__bar--stream"><i style={bar(finalRms)} /><b><Hidden>stream reaching the final norm </Hidden>{finalRms.toFixed(2)}</b></span>
-            </span>
-          </div>
-        </div>
-        <p className="lab__hint">Each number is a root mean square over every position except the first of each text, and over all dimensions. “Out” is the stream as it reaches the final norm.</p>
-      </div>
-    </Stage>
-  );
-}
-
 const INPUT = [1.2, -0.4, 0.8, 2.0, -1.5, 0.3, -0.9, 0.6];
 
 function Bars({ values, scale, label }: { values: number[]; scale: number; label: string }) {

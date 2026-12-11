@@ -4,6 +4,8 @@ import { Check, Code, Experiment, NeedsResult, Predict, Tex, useResult } from '.
 import { pickReferences } from '../references';
 import { Deeper, makeReferences } from '../theory';
 import { LengthExplorer, MaskView, ShiftView, type Histogram, type LabelledToken } from './DataDemos';
+import { ConversationContents, ConversationToExample, CostOfTheCut, LengthsAgainstTheLimit, LineToExample, LossAtOnePosition, LossesByComputation, ShiftedPairs, WhatOneLengthCosts, type WeightsAtTheCut } from './DataFigures';
+import { ModelMap } from './OverviewFigures';
 import './data.css';
 
 interface DataResult {
@@ -36,6 +38,12 @@ const { Cite, Sources } = makeReferences(pickReferences([
 ]));
 
 const pct = (share: number) => Math.round(share * 1000) / 10;
+const atTheCut = (name: string, w: AtTheLimit): WeightsAtTheCut => ({ name, endMarker: w.end_marker_loss, nextToken: w.next_token_of_the_text_loss, rowsWhereTheEndMarkerIsFirst: w.rows_where_the_end_marker_is_the_top_prediction });
+/** The size of the vocabulary, from the loss of a blind guess over it, which the script stores as its logarithm. */
+const vocabularyOf = (d: DataResult) => Math.round(Math.exp(d.shift.uniform_loss));
+// The two rates in the signatures of pre_processing_chat and post_processing_chat in dataset/lm_dataset.py.
+const ADD_SYSTEM_RATIO = 0.2;
+const EMPTY_THINK_RATIO = 0.2;
 
 // An English reading of the conversation the script picks (seeded, so it is the same every run).
 const GLOSS_FOR = '你有没有想过，如果每天只能在三个时间点做一件事';
@@ -65,6 +73,7 @@ export default function Data() {
         next token. What changes from stage to stage is which text it sees and which positions are
         counted. Lesson 10 keeps that quantity and adds a second term to it. This lesson follows one line of a data file until it becomes a number in the loss.
       </p>
+      <ModelMap lesson={2} />
 
       <h2 id="objective">One objective: predict the next token</h2>
       <p>
@@ -84,6 +93,7 @@ export default function Data() {
         sum runs over those positions only. Almost everything in this lesson is about which positions those
         are. The loss is in nats per token, the unit lesson 1 converted to bits per byte.
       </p>
+      {data ? <LossAtOnePosition vocabulary={vocabularyOf(data)} /> : <NeedsResult command={RUN} />}
       <p>
         One term of the product is never trained. The first token has no prefix, so nothing predicts it and{' '}
         <Tex>{'p(x_1)'}</Tex> is not modelled. That costs nothing here, because every example starts with the
@@ -144,6 +154,18 @@ export default function Data() {
           { at: 'labels[input_ids == self.tokenizer.pad_token_id] = -100', text: 'The labels are a copy of the inputs, with padding replaced by −100. That value is the “ignore” index of PyTorch’s cross-entropy, so padding never counts towards the loss.' },
         ]}
       />
+      {data ? (
+        <LineToExample
+          text={data.pretraining.example.text}
+          textTokens={data.pretraining.example.length - 2}
+          maxLength={data.pretraining.max_length}
+          ids={{
+            start: data.pretraining.example.tokens[0].id,
+            end: data.pretraining.example.tokens[data.pretraining.example.length - 1].id,
+            padding: data.pretraining.example.tokens[data.pretraining.example.length].id,
+          }}
+        />
+      ) : <NeedsResult command={RUN} />}
       <p>
         Notice what is missing. The labels are the same tokens as the inputs, not the inputs moved along by
         one, and no attention mask is built. Both are handled elsewhere, and both are worth understanding.
@@ -190,6 +212,16 @@ export default function Data() {
         The padded positions do compute something, but their labels are −100.
       </p>
       {data ? (
+        <ShiftedPairs
+          tokens={data.pretraining.example.tokens}
+          length={data.pretraining.example.length}
+          maxLength={data.pretraining.max_length}
+          counted={data.pretraining.example.graded_positions}
+          skipped={data.pretraining.example.padding_positions}
+          vocabulary={vocabularyOf(data)}
+        />
+      ) : <NeedsResult command={RUN} />}
+      {data ? (
         <Predict
           id="data-no-shift"
           question="Suppose the shift is left out by mistake, so that each position’s prediction is compared with the token at that same position. The model has just been given that token as input. What loss does a trained model get?"
@@ -215,22 +247,21 @@ export default function Data() {
         command={RUN}
         result="data.json"
         what="The script takes a small batch of pretraining examples, runs the released pretrained model on them, and computes the loss several ways: as the model reports it, by hand with the two slices, without the shift, against a random target, and with padding counted."
+        hold
       >
         {d => (
           <>
-            <div className="table-wrap">
-              <table className="data">
-                <thead><tr><th>How the loss is computed</th><th>Loss (nats per token)</th></tr></thead>
-                <tbody>
-                  <tr><td>By the model’s own forward</td><td>{d.shift.model_loss.toFixed(4)}</td></tr>
-                  <tr><td>By hand: predictions [:-1] against labels [1:], −100 ignored</td><td>{d.shift.by_hand_loss.toFixed(4)}</td></tr>
-                  <tr><td>Without the shift: the target is the token just read</td><td>{d.shift.no_shift_loss.toFixed(4)}</td></tr>
-                  <tr><td>With a random token as the target</td><td>{d.shift.random_target_loss.toFixed(4)}</td></tr>
-                  <tr><td>With padding counted as a target</td><td>{d.shift.padding_counted_loss.toFixed(4)}</td></tr>
-                  <tr><td>A blind guess, ln 6400</td><td>{d.shift.uniform_loss.toFixed(4)}</td></tr>
-                </tbody>
-              </table>
-            </div>
+            <LossesByComputation
+              examples={d.shift.examples}
+              vocabulary={vocabularyOf(d)}
+              blindGuess={d.shift.uniform_loss}
+              model={d.shift.model_loss}
+              byHand={d.shift.by_hand_loss}
+              withoutTheShift={d.shift.no_shift_loss}
+              randomTarget={d.shift.random_target_loss}
+              paddingCounted={d.shift.padding_counted_loss}
+              positions={{ counted: d.shift.positions_counted, total: d.shift.positions_total }}
+            />
             <p>
               {d.shift.positions_counted.toLocaleString('en')} of the {d.shift.positions_total.toLocaleString('en')} positions
               in these {d.shift.examples} examples are counted; the rest are padding. The correct loss is a perplexity
@@ -251,8 +282,8 @@ export default function Data() {
               every counted position weighs the same, so long examples weigh more (averaging within each
               example first gives {d.shift.per_example_mean_loss.toFixed(2)}). It is measured on lines of the
               training file, and the repository's trainers print nothing else. And it comes from{' '}
-              {d.shift.examples} examples, so its last decimals carry no meaning; what the table establishes is
-              that its first two rows agree exactly.
+              {d.shift.examples} examples, so its last decimals carry no meaning; what the chart establishes is
+              that its first two bars agree exactly.
             </p>
           </>
         )}
@@ -348,6 +379,14 @@ export default function Data() {
         ]}
       />
       {data ? (
+        <ConversationToExample
+          maxLength={data.fine_tuning.max_length}
+          paddingId={data.pretraining.example.tokens[data.pretraining.example.length].id}
+          systemPromptShare={ADD_SYSTEM_RATIO}
+          emptyThinkDeletedShare={1 - EMPTY_THINK_RATIO}
+        />
+      ) : <NeedsResult command={RUN} />}
+      {data ? (
         <Predict
           id="data-supervised-share"
           question="Leaving padding aside, what percentage of the tokens in the fine-tuning data are graded?"
@@ -392,34 +431,42 @@ export default function Data() {
       ) : <NeedsResult command={RUN} />}
       <p>
         The explorer that opens under the prediction counts the cut examples exactly and estimates the
-        padding share from the histogram's bins; the exact values at the trainers' defaults are in the table
-        below.
+        padding share from the histogram's bins; the exact values at the trainers' defaults are in the
+        result below.
       </p>
       <Experiment<DataResult>
         command={RUN}
         result="data.json"
         what="The same script draws a random sample of lines from each training file and measures them with the repository’s own dataset classes."
+        hold
       >
-        {d => (
-          <div className="table-wrap">
-            <table className="data">
-              <thead><tr><th>&nbsp;</th><th>Pretraining</th><th>Fine-tuning</th></tr></thead>
-              <tbody>
-                <tr><td>Lines in the file</td><td>{d.pretraining.file_lines.toLocaleString('en')}</td><td>{d.fine_tuning.file_lines.toLocaleString('en')}</td></tr>
-                <tr><td>Lines sampled</td><td>{d.pretraining.sample.toLocaleString('en')}</td><td>{d.fine_tuning.sample.toLocaleString('en')}</td></tr>
-                <tr><td>Maximum length (trainer default)</td><td>{d.pretraining.max_length}</td><td>{d.fine_tuning.max_length}</td></tr>
-                <tr><td>Median length in tokens</td><td>{d.pretraining.length_median}</td><td>{d.fine_tuning.length_median}</td></tr>
-                <tr><td>90th percentile length</td><td>{d.pretraining.length_p90}</td><td>{d.fine_tuning.length_p90}</td></tr>
-                <tr><td>Examples cut by the maximum length</td><td>{pct(d.pretraining.truncated_share)}%</td><td>{pct(d.fine_tuning.truncated_share)}%</td></tr>
-                <tr><td>Positions that are padding</td><td>{pct(d.pretraining.padding_share)}%</td><td>{pct(d.fine_tuning.padding_share)}%</td></tr>
-                <tr><td>Real tokens that are graded</td><td>100%</td><td>{pct(d.fine_tuning.supervised_share_of_real_tokens)}%</td></tr>
-                <tr><td>Conversations with tool definitions</td><td>n/a</td><td>{pct(d.fine_tuning.with_tools_share)}%</td></tr>
-                <tr><td>Conversations with written reasoning</td><td>n/a</td><td>{pct(d.fine_tuning.with_reasoning_share)}%</td></tr>
-                <tr><td>Conversations with more than one reply</td><td>n/a</td><td>{pct(d.fine_tuning.multi_turn_share)}%</td></tr>
-              </tbody>
-            </table>
-          </div>
-        )}
+        {d => {
+          const pre = d.pretraining, fine = d.fine_tuning;
+          const files = [
+            {
+              name: 'Pretraining', maxLength: pre.max_length, median: pre.length_median, ninetieth: pre.length_p90, cut: pre.truncated_share, lines: pre.file_lines, sampled: pre.sample,
+              parts: [
+                { name: 'real tokens, all of them graded', value: 1 - pre.padding_share, tone: 'blue' as const },
+                { name: 'padding', value: pre.padding_share, tone: 'soft' as const },
+              ],
+            },
+            {
+              name: 'Fine-tuning', maxLength: fine.max_length, median: fine.length_median, ninetieth: fine.length_p90, cut: fine.truncated_share, lines: fine.file_lines, sampled: fine.sample,
+              parts: [
+                { name: `graded (${pct(fine.supervised_share_of_real_tokens)}% of the real tokens)`, value: fine.supervised_share_of_positions, tone: 'blue' as const },
+                { name: 'real tokens that are not graded', value: 1 - fine.padding_share - fine.supervised_share_of_positions, tone: 'aqua' as const },
+                { name: 'padding', value: fine.padding_share, tone: 'soft' as const },
+              ],
+            },
+          ];
+          return (
+            <>
+              <LengthsAgainstTheLimit files={files} />
+              <WhatOneLengthCosts files={files} />
+              <ConversationContents sampled={fine.sample} withTools={fine.with_tools_share} withReasoning={fine.with_reasoning_share} withSeveralReplies={fine.multi_turn_share} />
+            </>
+          );
+        }}
       </Experiment>
       {data && (
         <p>
@@ -454,6 +501,21 @@ export default function Data() {
           )}
           {' '}Lesson 8 meets the habit again, because it fine-tunes from the weights of lesson 7.
         </p>
+      )}
+      {data && (
+        <CostOfTheCut
+          maxLength={data.pretraining.max_length}
+          sampled={data.pretraining.sample}
+          tokensLost={data.pretraining.tokens_lost_share}
+          vocabulary={vocabularyOf(data)}
+          blindGuess={data.shift.uniform_loss}
+          batch={{ examples: data.shift.examples, cut: data.shift.examples_truncated, afterACut: data.shift.end_marker_loss.after_a_cut, atARealEnding: data.shift.end_marker_loss.at_a_real_ending }}
+          rowsCut={data.shift.label_after_a_cut.rows_cut}
+          weights={[
+            ...(released ? [atTheCut('the released weights', released)] : []),
+            ...(local ? [atTheCut('the weights pretrained on this machine', local)] : []),
+          ]}
+        />
       )}
       <p>
         Padding to one fixed length is the simplest scheme and the easiest to read, which suits a

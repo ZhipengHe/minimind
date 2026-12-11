@@ -3,7 +3,10 @@ import utilsSource from '@repo/trainer/trainer_utils.py?raw';
 import { Check, Code, Experiment, NeedsResult, Predict, Tex, useResult } from '../components';
 import { pickReferences } from '../references';
 import { Deeper, makeReferences } from '../theory';
-import { LogitLens, NormPlayground, StreamLedger, type LensPrompt, type StreamRow } from './EmbeddingDemos';
+import type { Tone } from '../figures';
+import { LogitLens, NormPlayground, type LensPrompt } from './EmbeddingDemos';
+import { BlockDrawing, LensByDepth, LensDrawing, MeanShareByBlock, NormGains, NormInvariance, ParameterBudget, RmsNormDrawing, RowLengths, StreamByDepth, TableUsedTwice, UpdateDirections, type BlockOnTheStream } from './EmbeddingsFigures';
+import { ModelMap } from './OverviewFigures';
 import './embeddings.css';
 
 interface ResidualResult {
@@ -14,7 +17,10 @@ interface ResidualResult {
   initial: { entry_std: number; mean_row_norm: number };
   residual: {
     texts: number; positions: number; final_stream_rms: number; final_start_marker_stream_rms: number;
-    layers: (StreamRow & { stream_after_attention_rms: number; mean_share: number; attention_cosine: number; feed_forward_cosine: number; start_marker_stream_rms: number })[];
+    layers: {
+      layer: number; stream_rms: number; attention_update_rms: number; feed_forward_update_rms: number; stream_after_attention_rms: number;
+      mean_share: number; attention_cosine: number; feed_forward_cosine: number; start_marker_stream_rms: number;
+    }[];
   };
   lens: LensPrompt[];
   lens_all_positions: {
@@ -47,6 +53,20 @@ const GLOSS: Record<string, string> = {
 const shown = (piece: string) => piece.replace(/ /g, '␣');
 const pct = (share: number) => (share * 100).toFixed(1);
 const listed = (items: (string | number)[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
+/** The colour of a part of the model, the same as in the drawing of the model under the opening paragraph. */
+const partTone = (group: string): Tone | null => (group.startsWith('Feed-forward') ? 'aqua' : group.startsWith('Attention projections') ? 'blue' : group.startsWith('Token embedding') ? 'orange' : null);
+/** The parameter groups as parts of one whole, with the two groups of norms counted together. */
+const budgetParts = (groups: ResidualResult['parameters']['groups']) => [
+  ...groups.flatMap(g => { const tone = partTone(g.name); return tone ? [{ name: g.name, count: g.count, tone }] : []; }),
+  { name: 'All the norms', count: groups.filter(g => !partTone(g.name)).reduce((sum, g) => sum + g.count, 0), tone: 'soft' as Tone },
+];
+const onTheStream = (layers: ResidualResult['residual']['layers']): BlockOnTheStream[] => layers.map(l => ({
+  block: l.layer, streamOnEntry: l.stream_rms, attentionAdds: l.attention_update_rms, feedForwardAdds: l.feed_forward_update_rms,
+  attentionCosine: l.attention_cosine, feedForwardCosine: l.feed_forward_cosine,
+}));
+/** The average gain of one of a block's two norms, in the order of the blocks. */
+const blockGains = (gains: ResidualResult['norms']['gains'], norm: string) =>
+  gains.filter(g => g.name.endsWith(`.${norm}`)).sort((a, b) => Number(a.name.split('.')[1]) - Number(b.name.split('.')[1])).map(g => g.mean);
 
 export default function Embeddings() {
   const data = useResult<ResidualResult>('residual.json');
@@ -73,6 +93,7 @@ export default function Embeddings() {
         the vector itself: where it starts, how it is kept well-scaled, and what can be read from it on the
         way.
       </p>
+      <ModelMap lesson={3} />
 
       <h2 id="embedding">From an id to a vector</h2>
       <p>
@@ -81,6 +102,7 @@ export default function Embeddings() {
         other way round: the output layer scores each token by the dot product of its row with the final
         vector<Cite id="press2017" />.
       </p>
+      {data && <TableUsedTwice rows={data.embedding.rows} width={data.embedding.width} blocks={data.parameters.layers} />}
       <Code
         source={modelSource}
         file="model/model_minimind.py"
@@ -109,6 +131,7 @@ export default function Embeddings() {
             Transformer, but most of this model's parameters, and so most of its capacity, sit in its
             feed-forward layers.
           </p>
+          <ParameterBudget total={data.parameters.total} parts={budgetParts(data.parameters.groups)} />
           <p>
             The split is more lopsided here than in the original design, for two reasons that later lessons
             explain. The feed-forward layer has three weight matrices of {data.parameters.hidden_size} ×{' '}
@@ -168,21 +191,16 @@ export default function Embeddings() {
       >
         {d => (
           <>
-            <div className="table-wrap">
-              <table className="data">
-                <thead><tr><th>Tokens ranked by frequency</th><th>Occurrences in the sample</th><th>Average row length</th></tr></thead>
-                <tbody>
-                  {d.embedding.bands.map(b => (
-                    <tr key={b.ranks[0]}>
-                      <td>{b.ranks[0].toLocaleString('en')} to {b.ranks[1].toLocaleString('en')}</td>
-                      <td>{b.occurrences_min.toLocaleString('en')} to {b.occurrences_max.toLocaleString('en')}</td>
-                      <td>{b.mean_norm.toFixed(2)}</td>
-                    </tr>
-                  ))}
-                  <tr><td>Any row before training</td><td>n/a</td><td>{d.initial.mean_row_norm.toFixed(2)}</td></tr>
-                </tbody>
-              </table>
-            </div>
+            <RowLengths
+              before={d.initial.mean_row_norm}
+              bands={d.embedding.bands.map(b => ({ ranks: b.ranks, occurrences: [b.occurrences_min, b.occurrences_max], length: b.mean_norm }))}
+              singled={[
+                { name: 'The shortest row of all', length: d.embedding.shortest_row_norm },
+                { name: `${d.embedding.bytes_no_valid_text_contains.tokens} byte tokens no text can contain`, length: d.embedding.bytes_no_valid_text_contains.mean_norm },
+                { name: `${d.embedding.never_seen.toLocaleString('en')} tokens absent from the sample`, length: d.embedding.never_seen_mean_norm },
+                ...d.embedding.most_frequent.slice(0, 2).map((t, i) => ({ name: `“${t.piece}”, the ${i === 0 ? 'most' : 'second most'} frequent token`, length: t.row_norm })),
+              ]}
+            />
             <p>
               Before training every entry is drawn with a standard deviation of {d.initial.entry_std.toFixed(2)} (the
               transformers library's default, applied when the model calls <code>post_init()</code>), which
@@ -229,6 +247,7 @@ export default function Embeddings() {
           { at: 'hidden_states = hidden_states + self.mlp(self.post_attention_layernorm(hidden_states))', text: 'The same pattern for the feed-forward layer: read a normalised copy, add the result. It works on each position separately.' },
         ]}
       />
+      {data && <BlockDrawing width={data.parameters.hidden_size} blocks={data.parameters.layers} />}
       <p>Writing <Tex>{'h_\\ell'}</Tex> for the stream after block <Tex>{'\\ell'}</Tex>, the whole model is a sum:</p>
       <Tex block>{'h_L \\;=\\; \\underbrace{e_{x}}_{\\text{embedding}} \\;+\\; \\sum_{\\ell=1}^{L} \\Big( \\mathrm{Attn}_\\ell\\big(\\mathrm{N}(h_{\\ell-1})\\big) + \\mathrm{FF}_\\ell\\big(\\mathrm{N}(h_{\\ell-1} + \\mathrm{Attn}_\\ell)\\big) \\Big)'}</Tex>
       <p>
@@ -245,20 +264,25 @@ export default function Embeddings() {
           id="embeddings-stream-growth"
           question="Every sub-layer reads a normalised copy of the stream. What happens to the size of the stream itself as it passes through the blocks?"
           answer={{ kind: 'choice', options: ['It stays about constant: the norms hold it in place', 'It grows from block to block', 'It shrinks towards zero'], correct: 1 }}
-          after={<StreamLedger rows={data.residual.layers} finalRms={data.residual.final_stream_rms} />}
+          after={
+            <>
+              <StreamByDepth blocks={onTheStream(data.residual.layers)} streamAtTheEnd={data.residual.final_stream_rms} />
+              <UpdateDirections blocks={onTheStream(data.residual.layers)} />
+            </>
+          }
         >
           <p>
             It grows. The norms sit on the branches, not on the stream, so nothing holds the stream at a
             fixed size. Growth is still not automatic, since an update could cancel what is there. The
-            figure that has opened below measures what happens on real text.
+            first figure that has opened below measures what happens on real text.
           </p>
         </Predict>
       ) : <NeedsResult command={RUN} />}
       {data && (
         <>
           <p>
-            Read the figure from the top once it is open. The embedding is a small vector. By the last block
-            the stream is about {Math.round(data.residual.layers[data.residual.layers.length - 1].stream_rms / data.residual.layers[0].stream_rms)} times
+            Read the first figure from the left once it is open. The embedding, at 0, is a small vector. On entry to
+            the last block, which is the point after block {data.residual.layers.length - 1}, the stream is about {Math.round(data.residual.layers[data.residual.layers.length - 1].stream_rms / data.residual.layers[0].stream_rms)} times
             larger, and the final feed-forward layer writes an update about as large as the stream it reads
             ({lastWrites.toFixed(2)} times its size). The
             numbers are root mean squares over {data.residual.positions.toLocaleString('en')} positions
@@ -332,6 +356,7 @@ export default function Embeddings() {
           { at: 'return (self.weight * self.norm(x.float())).type_as(x)', text: 'The division is done in 32-bit floats and the result cast back. Training runs in 16-bit precision (lesson 7), where squaring and averaging 768 numbers would lose accuracy.' },
         ]}
       />
+      {data && <RmsNormDrawing width={data.parameters.hidden_size} eps={data.norms.eps} rmsAfterDividing={data.norms.unit_gain_output_rms} />}
       <NormPlayground />
       <p>
         The stage shows the trade. Both norms are unaffected by multiplying the vector by a positive number, which is the
@@ -355,6 +380,7 @@ export default function Embeddings() {
             exactly. Whether training also does as well without re-centring is a separate question; it is
             the RMSNorm paper's hypothesis, which its experiments support<Cite id="zhang2019" />.
           </p>
+          <MeanShareByBlock shares={data.residual.layers.map(l => l.mean_share)} width={data.parameters.hidden_size} />
         </Predict>
       ) : <NeedsResult command={RUN} />}
       <Experiment<ResidualResult>
@@ -364,24 +390,32 @@ export default function Embeddings() {
       >
         {d => (
           <>
-            <div className="table-wrap">
-              <table className="data">
-                <thead><tr><th>Change to the input</th><th>Largest change in the output</th></tr></thead>
-                <tbody>
-                  <tr><td>RMSNorm, input multiplied by 10</td><td>{d.norms.scale_up_change.toExponential(1)}</td></tr>
-                  <tr><td>RMSNorm, input multiplied by 0.1</td><td>{d.norms.scale_down_change.toExponential(1)}</td></tr>
-                  <tr><td>RMSNorm, 3 added to every entry</td><td>{d.norms.shift_change.toFixed(2)}</td></tr>
-                  <tr><td>LayerNorm, 3 added to every entry</td><td>{d.norms.layer_norm_shift_change.toExponential(1)}</td></tr>
-                  <tr><td>RMSNorm, input multiplied by 0.001</td><td>{d.norms.tiny_scale_change.toFixed(2)}</td></tr>
-                </tbody>
-              </table>
-            </div>
+            <NormInvariance
+              scaled={[
+                { name: '× 10', change: d.norms.scale_up_change },
+                { name: '× 0.1', change: d.norms.scale_down_change },
+                { name: '× 0.001', change: d.norms.tiny_scale_change },
+              ]}
+              shifted={[
+                { name: 'RMSNorm', change: d.norms.shift_change, tone: 'blue' },
+                { name: 'LayerNorm', change: d.norms.layer_norm_shift_change, tone: 'soft' },
+              ]}
+            />
             <p>
-              The last row is the small print. The ε inside the square root, {d.norms.eps.toExponential(0)} here,
+              The input multiplied by 0.001 is the small print. The ε inside the square root, {d.norms.eps.toExponential(0)} here,
               stops a division by zero, and it also means a vector whose entries are around a thousandth is
-              no longer scaled all the way up to RMS 1. Its trace is already visible in the second row:
+              no longer scaled all the way up to RMS 1. Its trace is already visible where the input is multiplied by 0.1:
               shrinking the input tenfold moves the output in the fourth decimal, where enlarging it tenfold
-              moves nothing beyond rounding. The learned gains stay close to 1 inside the blocks
+              moves nothing beyond rounding.
+            </p>
+            <NormGains
+              beforeAttention={blockGains(d.norms.gains, 'input_layernorm')}
+              beforeFeedForward={blockGains(d.norms.gains, 'post_attention_layernorm')}
+              final={d.norms.gains.find(g => g.name === 'norm')?.mean ?? NaN}
+              width={d.parameters.hidden_size}
+            />
+            <p>
+              The learned gains stay close to 1 inside the blocks
               (from {Math.min(...d.norms.gains.filter(g => g.name !== 'norm').map(g => g.mean)).toFixed(2)} to{' '}
               {Math.max(...d.norms.gains.filter(g => g.name !== 'norm').map(g => g.mean)).toFixed(2)} on average),
               and the final norm, the one feeding the output layer, learned a larger
@@ -437,6 +471,7 @@ export default function Embeddings() {
         lens<Cite id="nostalgebraist2020" />. It is a diagnostic, not something the model does, but it makes
         the sum from earlier visible one term at a time.
       </p>
+      {data && <LensDrawing blocks={data.parameters.layers} />}
       {data ? (
         <Predict
           id="embeddings-lens-zero"
@@ -467,22 +502,12 @@ export default function Embeddings() {
           <p>
             Four prompts prove little, so the script also applies the lens at
             all {data.lens_all_positions.positions.toLocaleString('en')} positions of the texts used for the stream
-            figure and compares each depth with the model's final choice:
+            figures and compares each depth with the model's final choice:
           </p>
-          <div className="table-wrap">
-            <table className="data">
-              <thead><tr><th>Stream read after</th><th>Lens already agrees with the final choice</th><th>Average log-probability of the final choice</th></tr></thead>
-              <tbody>
-                {data.lens_all_positions.by_depth.map(d => (
-                  <tr key={d.after_block}>
-                    <td>{d.after_block === 0 ? 'the embedding' : `block ${d.after_block}`}</td>
-                    <td>{(d.agrees_with_final * 100).toFixed(0)}%</td>
-                    <td>{d.mean_log_prob_of_final.toFixed(1).replace('-', '−')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <LensByDepth
+            positions={data.lens_all_positions.positions}
+            depths={data.lens_all_positions.by_depth.map(d => ({ afterBlock: d.after_block, agrees: d.agrees_with_final, logProbability: d.mean_log_prob_of_final, fell: d.share_of_positions_where_final_fell }))}
+          />
           <p>
             Both readings hold at once. The final choice becomes the lens's favourite late: two blocks
             before the end it leads at only {(data.lens_all_positions.by_depth[data.lens_all_positions.by_depth.length - 3].agrees_with_final * 100).toFixed(0)}%

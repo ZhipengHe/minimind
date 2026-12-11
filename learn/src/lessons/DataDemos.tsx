@@ -6,7 +6,7 @@ export interface Histogram { width: number; top: number; counts: number[] }
 
 const IGNORED = -100;
 // A token holding only part of a multi-byte character has no printable form.
-const visible = (piece: string) =>
+export const visible = (piece: string) =>
   piece.includes('�') ? '(bytes)' : piece.replace(/\n/g, '↵').replace(/ /g, '␣') || '·';
 
 /**

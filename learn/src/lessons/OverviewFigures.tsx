@@ -185,7 +185,8 @@ export function ModelMap({ lesson }: { lesson?: number }) {
           <dl>
             <dt>Goes in</dt><dd>{part ? part.goesIn : 'a list of token ids'}</dd>
             <dt>Comes out</dt><dd>{part ? part.comesOut : '6,400 scores per position'}</dd>
-            <dt>Parameters</dt><dd>{part ? part.parameters : '63.9 million'}</dd>
+            {/* Inside a lesson the counts stay out: lessons ask the reader to predict them. */}
+            {lesson === undefined && <><dt>Parameters</dt><dd>{part ? part.parameters : '63.9 million'}</dd></>}
           </dl>
           {part && part.lesson !== lesson && <a href={to(part.lesson)}>Open lesson {part.lesson}</a>}
         </div>
