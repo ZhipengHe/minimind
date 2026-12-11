@@ -1093,7 +1093,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
       <Experiment<AgenticResult>
         command={data?.run_commands?.[0] ?? 'uv run --python .venv python learn/lab/run_trainer.py local_agent_rate_x50 ...'}
         result="agentic_rl.json"
-        what={<>One run of <code>trainer/train_agent.py</code> on {data?.split ? n(data.split.training) : 400} prompts written by <code>{RUN} prepare</code>, none of which asks a question of the scoring prompts, then <code>{RUN} score</code> for the weights of its last step on the held-out prompts.</>}
+        what={<>One run of <code>trainer/train_agent.py</code> on {data?.split ? n(data.split.training) : 400} prompts written by <code>{RUN} prepare</code>, none of which asks a question of the scoring prompts, then <code>{RUN} score</code> for the weights of its last step on the held-out prompts, and <code>{RUN} kept</code> for a few unscored rollouts of the weights kept on the way.</>}
       >
         {d => {
           if (d.runs.length === 0) {
