@@ -71,7 +71,7 @@ function Home() {
             </div>
             <div>
               <dt>GPU and time</dt>
-              <dd>One GPU is enough, and lesson 1 needs none. The repository estimates 1.2 hours of pretraining and 1.1 hours of fine-tuning on an RTX 3090. On this setup&rsquo;s RTX 4500 Ada, pretraining took 2.3 hours and fine-tuning 8.7 on a shared card.</dd>
+              <dd>One GPU is enough, and lesson 1 needs none. The repository estimates 1.2 hours of pretraining and 1.1 hours of fine-tuning on an RTX 3090. On this setup&rsquo;s RTX 4500 Ada, pretraining took 2.3 hours. Fine-tuning took 8.7 hours, with other jobs running on the same GPU.</dd>
             </div>
             <div>
               <dt>Left out</dt>

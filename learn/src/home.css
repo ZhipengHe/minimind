@@ -1,5 +1,5 @@
 /* The contents page: every lesson with its done mark, and what to have ready before lesson 2. */
-.home { max-width: 1280px; margin-inline: auto; padding: calc(var(--nav) + 36px) 24px 28px; }
+.home { max-width: 1280px; margin-inline: auto; padding: calc(var(--nav) + 36px) 24px 20px; }
 
 .home__head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 24px 48px; }
 .home__head > div { flex: 1 1 32rem; }
