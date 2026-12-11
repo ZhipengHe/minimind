@@ -373,7 +373,7 @@ export default function Serving() {
       <Experiment<ServingResult>
         command={`${RUN} score`}
         result="serving.json"
-        what={<>The same {arc ? n(arc.questions) : ''} questions and the same scorer, with the question wrapped in four ways for the released chat model, and in the two plain ways for the model before fine-tuning. The last chart compares a row of the released model with its first row, question by question.</>}
+        what={<>The same {arc ? n(arc.questions) : ''} questions and the same scorer, with the question wrapped in four ways for the released chat model, and in the two plain ways for the released pretrained model. The last chart compares a row of the released model with its first row, question by question.</>}
       >
         {d => {
           const a = d.arc_easy;
@@ -432,7 +432,7 @@ export default function Serving() {
               )}
               {tuned && tokenBefore && before && beforeWithToken && (
                 <p>
-                  The second chart is the model before fine-tuning. It never saw a chat template, so it is read without one.
+                  The second chart is the released pretrained model, the author’s <code>pretrain_768.pth</code> and not this machine’s run of lesson 7. It never saw a chat template, so it is read without one.
                   Without the start token it scores {pct(before.accuracy.share)}, {nearGuessing(before) ? 'within' : 'more than'} twice its standard error {nearGuessing(before) ? 'of' : 'from'} guessing.
                   With the token it scores {pct(beforeWithToken.accuracy.share)}, a change of {signedPoints(tokenBefore.difference)} points ± {points(tokenBefore.standard_error_as_a_pair)} as a pair{nearGuessing(before) && !nearGuessing(beforeWithToken) ? ': a reader who left the token out would have concluded that pretraining taught nothing this test can see' : ''}.
                   With the token in both, the fine-tuned model scores {points(Math.abs(tuned.difference))} points {tuned.difference > 0 ? 'above' : 'below'} the pretrained one, ± {points(tuned.standard_error_as_a_pair)} as a pair{tunedWithout ? <> ({signedPoints(tunedWithout.difference)} ± {points(tunedWithout.standard_error_as_a_pair)} without it)</> : null}.
@@ -936,7 +936,7 @@ export default function Serving() {
           { at: 'max_tokens: int = 8192', text: 'A request that does not set a cap gets 8,192 new tokens. The model usually ends its reply long before that. The section on what the server leaves out shows when this default costs something.' },
           { at: 'stream: bool = True', text: 'Streaming is the default here. In the API this server imitates, it is off unless asked for.' },
           { at: 'self.queue.put(text)', text: 'The library’s streamer receives token ids from the generation loop and decodes them. It holds text back until it forms whole words or characters, then calls this method. This subclass puts each piece on a queue instead of printing it.' },
-          { at: 'Thread(target=_generate).start()', text: 'Generation runs in its own thread so that the function can hand pieces to the client while the model is still working. Nothing keeps a handle to the thread, and nothing can stop it.' },
+          { at: 'Thread(target=_generate).start()', text: 'Generation runs in its own thread so that the function can hand pieces to the client while the model is still working.' },
           { at: '(f"data: {chunk}\\n\\n" for chunk in generate_stream_response(', text: 'The wire format of a stream: each piece is one line that starts with “data: ”, followed by an empty line. This is the browser standard called server-sent events, declared by the media type at the end of the same call.' },
           { at: 'uvicorn.run(app, host="0.0.0.0", port=8998)', text: 'The address 0.0.0.0 means every network interface of the machine. The server has no key and no login, so as written it answers anyone who can reach port 8998.' },
         ]}

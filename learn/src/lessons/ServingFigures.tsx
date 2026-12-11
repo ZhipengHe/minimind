@@ -195,7 +195,7 @@ export function WrapperPieces({ wrappers }: { wrappers: { name: string; read: st
 
 export interface AccuracyOfAWrapper { name: string; accuracy: number; error: number }
 
-/** The accuracy under each wrapper for the released chat model and for the model before fine-tuning, and each wrapper's change against the first as a pair. */
+/** The accuracy under each wrapper for the released chat model and for the released pretrained model, and each wrapper's change against the first as a pair. */
 export function AccuracyByWrapper({ questions, guessing, released, before, changes }: {
   questions: number; guessing: number; released: AccuracyOfAWrapper[]; before: AccuracyOfAWrapper[];
   /** The change against the first of the released model's rows, as a share, with the standard error of the pair. */
@@ -218,11 +218,11 @@ export function AccuracyByWrapper({ questions, guessing, released, before, chang
   return (
     <Figure
       title={`ARC-Easy under each wrapper: accuracy on the same ${n(questions)} questions`}
-      label={`Dot charts of the accuracy on ARC-Easy under each wrapper, with standard errors and a line at what guessing scores, for the released chat model${before.length ? ' and for the model before fine-tuning' : ''}. A last chart gives the change of the released model's accuracy against its first row, in points, with the standard error of the pair.`}
+      label={`Dot charts of the accuracy on ARC-Easy under each wrapper, with standard errors and a line at what guessing scores, for the released chat model${before.length ? ' and for the released pretrained model' : ''}. A last chart gives the change of the released model's accuracy against its first row, in points, with the standard error of the pair.`}
       note={`The line through a dot is one standard error either side${changes.length ? ', in the last chart that of the pair' : ''}. The dashed line is what guessing scores, ${pct(guessing)}${changes.length ? ', and in the last chart no change' : ''}.`}
     >
       <Panel title="The released chat model: accuracy, %">{accuracy(released, RELEASED)}</Panel>
-      {before.length > 0 && <Panel title="The model before fine-tuning: accuracy, %">{accuracy(before, BEFORE_FINE_TUNING)}</Panel>}
+      {before.length > 0 && <Panel title="The released pretrained model: accuracy, %">{accuracy(before, BEFORE_FINE_TUNING)}</Panel>}
       {changes.length > 0 && (
         <Panel title={`The released chat model against its row “${released[0].name}”, question by question`}>
           <Dots
@@ -299,10 +299,10 @@ export function ScoresByLength({ groups }: { groups: CandidatesOfALength[] }) {
       label="Two bar charts over the candidates grouped by their number of tokens: the mean of their summed log-probabilities, and the mean of the same sums divided by the number of tokens. Every value is below zero, and a longer bar is a lower score."
       note="Every bar runs to the left of zero, so a longer bar is a lower score."
     >
-      <Panel title="Mean sum of the log-probabilities">
+      <Panel title="Mean sum of the log-probabilities, in nats">
         <Bars names="15rem" format={v => minus(v)} rows={groups.map(g => ({ name: name(g), detail: `${n(g.candidates)} candidates`, value: g.mean_sum, tone: RELEASED }))} />
       </Panel>
-      <Panel title="Mean of the sum divided by the number of tokens">
+      <Panel title="Mean of the sum divided by the number of tokens, in nats per token">
         <Bars names="15rem" format={v => minus(v)} rows={groups.map(g => ({ name: name(g), value: g.mean_per_token, tone: RELEASED }))} />
       </Panel>
     </Figure>
@@ -316,6 +316,7 @@ export function PicksByPosition({ positions, answerKey, picks, shortest }: { pos
     <Figure
       title="By the position of the candidate in the question’s list"
       label="Two bar charts over the four positions of a candidate. The first gives the share of the questions in which the model's pick, by the highest sum, is at that position, with the share for the answer key marked. The second gives the share of the questions in which the position holds a shortest candidate."
+      note="A few questions have three candidates or five. A fifth candidate is left out of these charts."
     >
       <Panel title="Questions in which the model’s pick, by the highest sum, is at this position">
         <Bars names="11rem" domain={[0, most]} format={v => pct(v)} rows={positions.map((p, i) => ({ name: p, detail: `key ${pct(answerKey[i])}`, value: picks[i], against: answerKey[i], tone: RELEASED }))} />
@@ -523,9 +524,9 @@ export function LogitDifferences({ classes, merged, adapter }: { classes: { larg
     <Figure
       title="How far a logit moves: converting, merging, and the adapter itself"
       label="A dot chart on a logarithmic axis of the largest difference in a logit between three pairs of models: the library's class against the repository's class with the same weights, the model with the adapter merged in against the model with the adapter kept beside its weights, and the model with the adapter against the model without it."
-      note={`The first row is over ${classes.positions} positions of ${classes.texts} prompts.`}
+      note={`Every row is over the same ${classes.texts} prompts, ${classes.positions} positions in all.`}
     >
-      <Panel title="Largest difference in a logit" total={`the largest logit is ${classes.largest_logit.toFixed(1)}`}>
+      <Panel title="Largest difference in a logit" total={`the largest size of a logit is ${classes.largest_logit.toFixed(1)}`}>
         <Dots
           names="17rem"
           log
@@ -595,6 +596,7 @@ export function ReplyArrival({ first, last, whole }: { first: number; last: numb
     <Figure
       title="When the reply reaches the client"
       label="A bar chart of three times after the request was sent: the first event of the stream, the last event of the stream, and the whole reply in one piece."
+      note="The stream and the reply in one piece are two requests with the same question. The one in one piece was the first call to the model after it was loaded."
     >
       <Panel title="Seconds after the request was sent">
         <Bars
@@ -619,6 +621,7 @@ export function SortingAStream() {
     <Figure
       title="Sorting a stream: one tag watched at a time"
       label="A diagram of how the server sorts streamed text into fields. The sorter is in one of three states. In a thought, text is sent as reasoning_content until the closing think tag. In the answer, text is sent as content until the opening tag of a tool call. In a tool call, text is kept until the closing tag, and the whole call is sent as one event in tool_calls, after which the sorter is back in the answer. A second drawing shows text that ends with the first characters of the watched tag: those characters are held back until the next piece arrives."
+      note="A call whose text is not valid JSON, and a call that is still open when the reply ends, are sent as content."
     >
       <Panel>
         <Diagram width={640} height={248} label="Three states in a row: a thought, the answer, a tool call. The closing think tag leads from the first to the second, the opening tool call tag from the second to the third, and the closing tool call tag back to the second. Under each state is the field of a streamed event its text is sent in: reasoning_content, content, tool_calls.">
@@ -723,6 +726,7 @@ export function ClientsAtOnce({ runs }: { runs: ClientsTogether[] }) {
     <Figure
       title="Several clients asking at the same moment"
       label={`A line chart of tokens a second against the number of clients asking at once (${runs.map(r => r.clients).join(', ')}): the speed each client gets and the speed of all clients together. A bar chart of the seconds until all of them are answered.`}
+      note="A client’s own speed is timed over its generation alone. The speed of all together is timed over the requests from start to finish, so with one client it is a little lower."
     >
       <Panel>
         <Lines

@@ -264,7 +264,7 @@ export function QuestionsInThePretrainingFile({ characters, found, searched, con
   return (
     <Figure
       title="Searched for in the pretraining file, word for word"
-      label={`A bar chart of two shares: the openings of first questions that were found in the pretraining file, ${n(found)} of ${n(searched)}, and the control pieces cut from the pretraining file that were found, ${n(controlFound)} of ${n(control)}.`}
+      label={`A bar chart of two shares: the openings of the first questions of held-back conversations that were found in the pretraining file, ${n(found)} of ${n(searched)}, and the control pieces cut from the pretraining file that were found, ${n(controlFound)} of ${n(control)}.`}
     >
       <Panel title="Share that was found">
         <Bars
@@ -272,7 +272,7 @@ export function QuestionsInThePretrainingFile({ characters, found, searched, con
           domain={[0, 1]}
           format={v => pct(v, 1)}
           rows={[
-            { name: `First ${characters} characters of a first question`, detail: `${n(found)} of ${n(searched)}`, value: found / searched, tone: 'blue' },
+            { name: `First ${characters} characters of a held-back conversation’s first question`, detail: `${n(found)} of ${n(searched)}`, value: found / searched, tone: 'blue' },
             { name: `Control: ${characters} characters of a pretraining text`, detail: `${n(controlFound)} of ${n(control)}`, value: controlFound / control, tone: 'soft' },
           ]}
         />
@@ -598,14 +598,14 @@ export function TemplateByDepthIntoTheReply({ depths, step }: { depths: GapAtADe
 export interface PretrainingTextAtAStep { step: number; change: number; error: number; recentChange: number; recentError: number }
 
 /** The loss on pretraining text at every snapshot, as a change against the pretrained model. */
-export function PretrainingTextByStep({ snapshots, texts, startingLoss }: { snapshots: PretrainingTextAtAStep[]; texts: number; startingLoss: number }) {
+export function PretrainingTextByStep({ snapshots, texts, startingLoss, recentStartingLoss }: { snapshots: PretrainingTextAtAStep[]; texts: number; startingLoss: number; recentStartingLoss: number }) {
   return (
     <Figure
       title="The loss on pretraining text through the run"
       label={`A line chart against the step on a logarithmic axis: the change in loss on ${n(texts)} texts from the middle of pretraining and on the ${n(texts)} texts pretraining used last, each against the pretrained model, with its standard error.`}
       note="A rise is a higher loss than the pretrained model’s. The short lines through the points are one standard error either side, over the texts."
     >
-      <Panel title="Change in loss per text, against the pretrained model" total={`${f3(startingLoss)} nats before fine-tuning`}>
+      <Panel title="Change in loss per text, against the pretrained model" total={`before fine-tuning ${f3(startingLoss)} nats per token on the texts from the middle, ${f3(recentStartingLoss)} on the texts used last`}>
         <Lines
           height={220}
           x={axisOfSteps(snapshots.map(s => s.step))}
@@ -632,7 +632,7 @@ export function UngradedTextByStep({ steps, text, markers }: { steps: number[]; 
     <Figure
       title="What is never graded, through the run"
       label="Two grids of the change in loss per token against the pretrained model at every snapshot: one for the text of the turns that are not graded, one for the turn markers and role names that are not graded."
-      note={`Each cell is the loss at that step minus the loss before fine-tuning, in nats per token. Orange is a lower loss and blue a higher one, and each grid has its own depth of colour. The last column is step ${n(steps[steps.length - 1])}.`}
+      note={`Each cell is the loss at that step minus the loss before fine-tuning, in nats per token. Orange is a lower loss and blue a higher one, and each grid has its own depth of colour. The last column is step ${n(steps[steps.length - 1])}, a snapshot that has trained once on the conversations these losses are measured on.`}
     >
       <Panel title="Text of the turns that are not graded">{grid(text)}</Panel>
       <Panel title="Turn markers and role names that are not graded">{grid([markers])}</Panel>
@@ -714,7 +714,7 @@ export function BeforeAReply({ kept }: { kept: number }) {
     <Figure
       title="What stands before a reply, at inference and in training"
       label={`A diagram of three renderings of an assistant turn without written reasoning. At inference with thinking switched off, an empty thinking block stands between the role name and the reply. In training the dataset class keeps that block ${pct(kept)} of the times such a conversation is drawn and removes it the other ${pct(1 - kept)}.`}
-      note="A box is a run of tokens and is not drawn to its length. ↵ is a line break and … is text that differs from one conversation to the next."
+      note="A box is a run of tokens and is not drawn to its length. ↵ is a line break and … is text that differs from one conversation to the next. The boxes leave out the line breaks that the template writes inside and after an empty thinking block."
     >
       <Panel>
         <Diagram width={660} height={246} label="At inference: start marker, role name, an empty thinking block, then the reply the model writes. In training with the block kept: start marker, role name, the empty thinking block, the reply text, end marker, line break. In training with the block removed: start marker, role name, the reply text, end marker, line break.">
@@ -739,14 +739,14 @@ export function BeforeAReply({ kept }: { kept: number }) {
           <TokenRun x={386} y={196} w={72} run="marker" text="<|im_end|>" lines={['end marker']} />
           <TokenRun x={462} y={196} w={64} run="marker" text="↵" lines={['line break']} />
         </Diagram>
-        <Key items={[{ name: 'reply text', tone: 'blue' }, { name: 'graded markers and tags', tone: 'orange' }, { name: 'never graded', mark: 'outline' }]} />
+        <Key items={[{ name: 'reply text', tone: 'blue' }, { name: 'markers and tags that training grades', tone: 'orange' }, { name: 'never graded', mark: 'outline' }]} />
       </Panel>
     </Figure>
   );
 }
 
 /** The cost of an empty thinking block in front of a reply, at every snapshot of the run. */
-export function EmptyBlockByStep({ before, snapshots, conversations }: { before: Gap; snapshots: { step: number; gap: Gap }[]; conversations: number }) {
+export function EmptyBlockByStep({ before, snapshots, conversations }: { before: Gap; snapshots: { step: number; seen: boolean; gap: Gap }[]; conversations: number }) {
   return (
     <Figure
       title="The same replies with the empty thinking block kept and removed"
@@ -761,7 +761,7 @@ export function EmptyBlockByStep({ before, snapshots, conversations }: { before:
           formatError={e => e.toFixed(4)}
           formatTick={v => (v === 0 ? '0' : signed(v, 3))}
           reference={{ value: 0 }}
-          rows={snapshots.map(s => ({ name: rowOfStep(s.step), value: s.gap.value, error: s.gap.error }))}
+          rows={snapshots.map(s => ({ name: rowOfStep(s.step), detail: s.seen ? 'trained on these once' : undefined, value: s.gap.value, error: s.gap.error }))}
         />
       </Panel>
     </Figure>
@@ -778,7 +778,7 @@ export function BesideTheReleasedWeights({ scored, weights }: { scored: string[]
     <Figure
       title="This run and the released chat model, on the same conversations and texts"
       label={`Bar charts of the loss of ${weights.length} sets of weights, one chart for each of: ${scored.join(', ')}.`}
-      note="Every bar is a loss in nats per token."
+      note="Every bar is a loss in nats per token. The snapshot at the last step has trained once on the conversations of every chart but the one on pretraining text."
     >
       {scored.map((what, i) => (
         <Panel key={what} title={what}>

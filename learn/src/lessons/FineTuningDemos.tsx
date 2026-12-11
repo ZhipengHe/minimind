@@ -32,7 +32,7 @@ export interface TuningSnapshot {
   graded_change_from_the_snapshot_before: number | null; graded_change_standard_error: number | null;
   reply_in_two_forms: TwoForms;
   loss_by_kind: Record<string, number | null>;
-  pretraining_text_loss: number; pretraining_text_loss_standard_error: number;
+  pretraining_text_loss: number; recent_pretraining_text_loss: number; pretraining_text_loss_standard_error: number;
   pretraining_text_change: number; pretraining_text_change_standard_error: number;
   recent_pretraining_text_change: number; recent_pretraining_text_change_standard_error: number;
   empty_thinking_block: { kept: number; removed: number; difference_per_conversation: number; difference_standard_error: number; conversations: number; conversations_with_the_block?: number };

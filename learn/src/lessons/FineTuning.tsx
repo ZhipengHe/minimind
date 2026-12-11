@@ -232,7 +232,7 @@ export default function FineTuning() {
       <Experiment<FineTuningResult>
         command={RUN}
         result="fine_tuning.json"
-        what={<>A random sample of {data ? n(data.data_shape.conversations) : ''} of the {run ? n(run.conversations) : ''} conversations in <code>sft_t2t_mini.jsonl</code>, rendered through the chat template and counted. Then a search of the whole pretraining file for the opening of the first question of {data ? n(data.overlap.conversations_searched) : ''} conversations, with a control: the same search for pieces cut from the pretraining file itself.</>}
+        what={<>A random sample of {data ? n(data.data_shape.conversations) : ''} of the {run ? n(run.conversations) : ''} conversations in <code>sft_t2t_mini.jsonl</code>, rendered through the chat template and counted. Then a search of the whole pretraining file for the opening of the first question of {data ? n(data.overlap.conversations_searched) : ''} of the held-back conversations that the later sections score, with a control: the same search for pieces cut from the pretraining file itself.</>}
       >
         {d => (
           <>
@@ -862,6 +862,7 @@ export default function FineTuning() {
               <PretrainingTextByStep
                 texts={d.pretraining_texts.texts_per_group}
                 startingLoss={zero.pretraining_text_loss}
+                recentStartingLoss={zero.recent_pretraining_text_loss}
                 snapshots={all.slice(1).map(s => ({ step: s.step, change: s.pretraining_text_change, error: s.pretraining_text_change_standard_error, recentChange: s.recent_pretraining_text_change, recentError: s.recent_pretraining_text_change_standard_error }))}
               />
               <p>
@@ -1046,7 +1047,7 @@ export default function FineTuning() {
           const largest = Math.max(...later.map(s => Math.abs(s.empty_thinking_block.difference_per_conversation)));
           return (
             <>
-              <EmptyBlockByStep before={gapOf(zero)} snapshots={later.map(s => ({ step: s.step, gap: gapOf(s.empty_thinking_block) }))} conversations={zero.conversations} />
+              <EmptyBlockByStep before={gapOf(zero)} snapshots={later.map(s => ({ step: s.step, seen: s.has_seen_the_late_conversations, gap: gapOf(s.empty_thinking_block) }))} conversations={zero.conversations} />
               <p>
                 Before fine-tuning, an empty block in front of a reply costs
                 it {signed(zero.difference_per_conversation)} ± {f3(zero.difference_standard_error)} nats per
