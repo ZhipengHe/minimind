@@ -3,6 +3,8 @@ import { Check, Code, Experiment, NeedsResult, Predict, Tex, useResult } from '.
 import { pickReferences } from '../references';
 import { Deeper, makeReferences } from '../theory';
 import { Pair, englishFor, type PairExample } from './DpoDemos';
+import { DefaultRunAtItsEnd, FirstSteps, HalfwayWeight, LossOfTheGap, PairThroughTwoModels, RateOverTheRun, ReferencePrefers, RepliesBehindEachGap, RoundingPlaces, RunsAtEachRate, StepsTooSmall } from './DpoFigures';
+import { TrainingPath } from './OverviewFigures';
 import { RunLines, type RunLine } from './RunLines';
 import './pretraining.css';
 
@@ -136,6 +138,7 @@ export default function Dpo() {
         implement it, and then measures what the trainer’s default run changes. That last part turns
         out to be a lesson about rounding.
       </p>
+      <TrainingPath lesson={11} />
 
       <h2 id="pairs">Pairs in place of labels</h2>
       <p>
@@ -234,6 +237,7 @@ export default function Dpo() {
           { at: 'dpo_loss_val = dpo_loss(ref_log_probs, policy_log_probs, mask, beta=beta)', text: 'Everything the loss needs: two sets of per-token log-probabilities and the mask.' },
         ]}
       />
+      {data && <PairThroughTwoModels beta={data.defaults.beta} pairsInABatch={data.defaults.batch_size} />}
       <p>
         The gradient shows what the loss asks for. Writing <Tex>{String.raw`\Delta_\theta`}</Tex> for
         the policy’s gap, the only part of <Tex>{String.raw`u`}</Tex> that depends on the weights:
@@ -259,6 +263,7 @@ export default function Dpo() {
             options: ['0, because the two models agree on everything', 'About 0.693, whatever the batch holds', 'It depends on which pairs are in the batch'],
             correct: Math.abs(data.at_the_start.loss_in_32_bit - data.at_the_start.log_2) < 1e-4 ? 1 : 2,
           }}
+          after={<LossOfTheGap beta={data.defaults.beta} log2={data.at_the_start.log_2} />}
         >
           <p>
             Measured on a batch of training pairs: {data.at_the_start.loss_in_32_bit.toFixed(6)}, and
@@ -276,8 +281,8 @@ export default function Dpo() {
 
       <h2 id="before">What the reference already prefers</h2>
       <p>
-        Subtracting the reference’s gap is easy to read past, and it does real work. The table
-        scores the held-back pairs with the released chat model before any tuning. One detail of
+        Subtracting the reference’s gap is easy to read past, and it does real work. The charts
+        below score the held-back pairs with the released chat model before any tuning. One detail of
         the rendering first. The chat template opens every reply with an empty thinking block. The
         trainer removes it from four pairs in five, picked at random, and in the fifth leaves it
         inside the graded reply of both sides. Every score in this lesson is taken on the rendering
@@ -292,16 +297,7 @@ export default function Dpo() {
           const b = d.before;
           return (
             <>
-              <div className="table-wrap">
-                <table className="data">
-                  <thead><tr><th></th><th>Chosen reply</th><th>Rejected reply</th><th>Pairs where the chosen reply is ahead</th></tr></thead>
-                  <tbody>
-                    <tr><td>Tokens, mean (median)</td><td>{f1(b.chosen_tokens_mean)} ({b.chosen_tokens_median})</td><td>{f1(b.rejected_tokens_mean)} ({b.rejected_tokens_median})</td><td>{pct(b.share_where_the_chosen_reply_is_longer)} are longer</td></tr>
-                    <tr><td>Summed log-probability, mean</td><td>{f1(b.chosen_sum)}</td><td>{f1(b.rejected_sum)}</td><td>{pct(b.share_where_the_chosen_reply_has_the_higher_sum)}</td></tr>
-                    <tr><td>Log-probability per token, mean</td><td>{f3(b.chosen_per_token)}</td><td>{f3(b.rejected_per_token)}</td><td>{pct(b.share_where_the_chosen_reply_is_higher_per_token)}</td></tr>
-                  </tbody>
-                </table>
-              </div>
+              <ReferencePrefers before={b} />
               <p>
                 Among pairs whose replies differ in length, the shorter reply has the higher summed
                 log-probability in {pct(b.share_where_the_shorter_reply_has_the_higher_sum)}. Every
@@ -371,6 +367,7 @@ export default function Dpo() {
             about three times as long. The median weight of the model
             is {f3(data.grid.median_size_of_a_weight)} in size.
           </p>
+          <RateOverTheRun rate={data.defaults.learning_rate} steps={data.data.steps} summed={data.grid.summed_learning_rates_of_the_default_run} />
           <p>
             The gradient is worth a look before the run. On a first batch it
             is {f1(data.at_the_start.gradient_in_32_bit)} long, and the trainer clips
@@ -390,8 +387,10 @@ export default function Dpo() {
         two<Cite id="micikevicius2018" />. This run is small enough to show what each rounding
         does.
       </p>
+      {data && <RoundingPlaces grid={data.grid} rate={data.defaults.learning_rate} />}
       <h3>The weights the optimizer updates</h3>
       {data ? (
+        <>
         <p>
           A 32-bit float has 24 binary digits. Around a weight
           of {f3(data.grid.median_size_of_a_weight)} its neighbouring values
@@ -407,6 +406,8 @@ export default function Dpo() {
           is not what stops a default step. It removes the small steps, the ones a noisy gradient
           produces.
         </p>
+        <StepsTooSmall grid={data.grid} />
+        </>
       ) : <NeedsResult command={RUN} />}
       <h3>The weights the forward pass sees</h3>
       <p>
@@ -424,7 +425,8 @@ export default function Dpo() {
       <Experiment<DpoResult>
         command={RUN}
         result="dpo.json"
-        what={<>The first {data ? data.first_steps.length : ''} steps from the released chat model: the trainer’s optimizer, rate, clipping and 16-bit forward pass, on batches of {data ? data.defaults.batch_size : ''} training pairs taken from the first lines of the training file. “Trainer” columns are computed as the trainer computes its loss, “32-bit” columns from the same weights with every number in 32 bits.</>}
+        what={<>The first {data ? data.first_steps.length : ''} steps from the released chat model: the trainer’s optimizer, rate, clipping and 16-bit forward pass, on batches of {data ? data.defaults.batch_size : ''} training pairs taken from the first lines of the training file. Each loss is drawn twice: as the trainer computes its loss, and from the same weights with every number in 32 bits.</>}
+        hold
       >
         {d => {
           const rows = d.first_steps, first = rows[0], last = rows[rows.length - 1], g = d.grid, log2 = d.at_the_start.log_2;
@@ -437,26 +439,9 @@ export default function Dpo() {
           const later32 = rows.length > 1 ? mean(rows.slice(1).map(r => r.same_batch_after_the_update_in_32_bit - r.the_same_loss_in_32_bit)) : after32;
           return (
             <>
-              <div className="table-wrap">
-                <table className="data">
-                  <thead>
-                    <tr><th rowSpan={2}>Step</th><th colSpan={2}>The batch, before its update</th><th colSpan={2}>The same batch, after</th><th colSpan={2}>A held-back batch, after</th><th colSpan={2}>Weights changed since the start</th></tr>
-                    <tr><th>Trainer</th><th>32-bit</th><th>Trainer</th><th>32-bit</th><th>Trainer</th><th>32-bit</th><th>In 32 bits</th><th>As the forward pass sees them</th></tr>
-                  </thead>
-                  <tbody>
-                    {rows.map(r => (
-                      <tr key={r.step}>
-                        <td>{r.step}</td><td>{f4(r.loss_the_trainer_would_log)}</td><td>{f4(r.the_same_loss_in_32_bit)}</td>
-                        <td>{f4(r.same_batch_after_the_update_as_the_trainer_computes_it)}</td><td>{f4(r.same_batch_after_the_update_in_32_bit)}</td>
-                        <td>{f4(r.held_out_batch_as_the_trainer_computes_it)}</td><td>{f4(r.held_out_batch_in_32_bit)}</td>
-                        <td>{pct(r.share_of_weights_changed_so_far, 1)}</td><td>{pct(r.share_changed_as_the_16_bit_forward_pass_sees_them, 1)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <FirstSteps steps={rows} log2={log2} />
               <p>
-                Read the 32-bit columns first, which are free of the forward pass’s rounding. One
+                Read the 32-bit lines first, which are free of the forward pass’s rounding. One
                 update at {sci(first.learning_rate)} takes the first batch’s loss
                 from {f4(first.the_same_loss_in_32_bit)} to {f4(first.same_batch_after_the_update_in_32_bit)}.{' '}
                 {Math.abs(first.same_batch_after_the_update_in_32_bit - first.the_same_loss_in_32_bit) > 20 * held32
@@ -464,11 +449,11 @@ export default function Dpo() {
                   : <>Over these steps an update changes the loss of its own batch by {signed(after32, 4)} on average. The held-back batch stays within {f4(held32)} of the logarithm of 2.</>}
               </p>
               <p>
-                Now the trainer’s columns. After its first update the trainer’s forward pass gives
+                Now the trainer’s lines. After its first update the trainer’s forward pass gives
                 the same batch a loss
                 of {first.same_batch_after_the_update_as_the_trainer_computes_it < 0.001 ? sci(first.same_batch_after_the_update_as_the_trainer_computes_it) : f4(first.same_batch_after_the_update_as_the_trainer_computes_it)}.
                 {first.same_batch_after_the_update_as_the_trainer_computes_it < first.same_batch_after_the_update_in_32_bit / 2 ? <> To that forward pass, one update has all but solved the batch.</> : null}
-                {' '}The last column says how. After one step of {sci(first.learning_rate)}, {pct(first.share_changed_as_the_16_bit_forward_pass_sees_them, 1)} of
+                {' '}The last chart says how. After one step of {sci(first.learning_rate)}, {pct(first.share_changed_as_the_16_bit_forward_pass_sees_them, 1)} of
                 the weights look different to the forward pass, and a weight that looks different
                 there has jumped by a whole bfloat16 step. Around the median weight that step
                 is {sci(g.median_spacing_in_the_16_bit_forward_pass)}, {n(Math.round(g.median_spacing_in_the_16_bit_forward_pass / first.learning_rate))} times
@@ -488,7 +473,7 @@ export default function Dpo() {
                 lowers this batch’s loss.
               </p>
               <p>
-                The loss in the training log is the first column: a fresh batch, before its update.
+                The loss in the training log is the first chart: a fresh batch, before its update.
                 It wanders up to {f4(drift16)} from the logarithm of 2 over these {last.step} steps,
                 where the 32-bit value of the same batches stays within {f4(drift32)}, and the
                 held-back batch wanders up to {f4(held16)} as the trainer computes
@@ -515,6 +500,7 @@ export default function Dpo() {
           );
         }}
       </Experiment>
+      {data && <HalfwayWeight grid={data.grid} rate={data.defaults.learning_rate} />}
       <h3>The file that is saved</h3>
       {data ? (
         <p>
@@ -540,23 +526,7 @@ export default function Dpo() {
           const h = exact.held_out_pairs, c = exact.conversations, logged = run.logged_loss;
           return (
             <>
-              <div className="table-wrap">
-                <table className="data data--long">
-                  <tbody>
-                    <tr><th scope="row">Move of the gap, u, mean over held-back pairs</th><td>{signed(h.logit)} ± {f3(h.logit_standard_error)} nats</td></tr>
-                    <tr><th scope="row">Pairs whose gap moved towards the chosen reply</th><td>{pct(h.share_of_pairs_with_a_positive_logit, 1)}</td></tr>
-                    <tr><th scope="row">Change of the chosen reply’s log-probability</th><td>{signed(h.chosen_change)} ± {f3(h.chosen_change_standard_error)}</td></tr>
-                    <tr><th scope="row">Change of the rejected reply’s log-probability</th><td>{signed(h.rejected_change)} ± {f3(h.rejected_change_standard_error)}</td></tr>
-                    <tr><th scope="row">The loss on held-back pairs, in 32 bits</th><td>{f4(h.loss)} (the logarithm of 2 is {f4(d.at_the_start.log_2)})</td></tr>
-                    <tr><th scope="row">The same move on {d.data.scored_sets ? 'a random sample of ' : ''}{n(d.data.training_pairs_scored)} training pairs</th><td>{signed(exact.training_pairs.logit)} ± {f3(exact.training_pairs.logit_standard_error)}</td></tr>
-                    {c && <tr><th scope="row">Loss on fine-tuning conversations, change from the reference’s {f3(c.reference_loss)}</th><td>{signed(c.loss_change, 4)} ± {f4(c.loss_change_standard_error)}</td></tr>}
-                    {c && <tr><th scope="row">Distance from the reference on those conversations, nats per token</th><td>{sci(c.distance_from_the_reference)}</td></tr>}
-                    {run.mean_move_of_a_weight !== undefined && <tr><th scope="row">Mean move of a weight</th><td>{sci(run.mean_move_of_a_weight)}, which is {pct(run.mean_move_of_a_weight / run.summed_learning_rates, 1)} of the summed learning rates</td></tr>}
-                    {run.share_of_weights_unchanged_in_32_bit !== undefined && <tr><th scope="row">32-bit weights exactly where they started</th><td>{pct(run.share_of_weights_unchanged_in_32_bit, 1)}</td></tr>}
-                    {run.share_of_stored_values_unchanged !== undefined && <tr><th scope="row">Values of the saved 16-bit file equal to the starting file’s</th><td>{pct(run.share_of_stored_values_unchanged, 1)}</td></tr>}
-                  </tbody>
-                </table>
-              </div>
+              <DefaultRunAtItsEnd run={run} trainingPairs={d.data.training_pairs_scored} sampled={Boolean(d.data.scored_sets)} conversations={d.data.conversations_scored} log2={d.at_the_start.log_2} fileSpacing={d.grid.median_spacing_in_16_bit} />
               <p>
                 {apart(h.logit, h.logit_standard_error)
                   ? <>The run did move the model {h.logit > 0 ? 'towards' : 'away from'} the chosen replies, by {f3(Math.abs(h.logit))} nats on a held-back pair. For scale, a move of {f1(1 / d.defaults.beta)} nats is what it takes for β times u to reach 1 and the loss to fall noticeably.</>
@@ -754,6 +724,7 @@ export default function Dpo() {
         command={RUN}
         result="dpo.json"
         what={<>The end of each run, from the 32-bit weights the trainer keeps for resuming. Gains are on the {data ? n(data.data.held_out_pairs_scored) : ''} held-back pairs, with a random sample of {data ? n(data.data.training_pairs_scored) : ''} training pairs beside them, costs on {data ? n(data.data.conversations_scored) : ''} fine-tuning conversations cut at {data ? data.data.conversation_window : ''} tokens. Changes are per pair or per conversation against the reference, with standard errors.</>}
+        hold
       >
         {d => {
           const rows = arms(d).filter(r => r.from_the_trainer_s_own_weights);
@@ -763,26 +734,8 @@ export default function Dpo() {
           const sharp = rows.filter(r => Math.abs(r.from_the_trainer_s_own_weights!.held_out_pairs.logit) * d.defaults.beta >= 1);
           return (
             <>
-              <div className="table-wrap">
-                <table className="data data--long">
-                  <thead><tr><th>Learning rate</th><th>Move of the gap, held-back pairs</th><th>Moved the right way</th><th>Loss on held-back pairs</th><th>Move of the gap, training pairs</th><th>Chosen reply</th><th>Rejected reply</th><th>Loss on conversations</th><th>Distance from the reference</th><th>Mean move of a weight, share of summed rates</th></tr></thead>
-                  <tbody>
-                    {rows.map(r => {
-                      const e = r.from_the_trainer_s_own_weights!, h = e.held_out_pairs, c = e.conversations;
-                      return (
-                        <tr key={r.name}>
-                          <td>{sci(r.learning_rate)}{r.times_the_default_rate === 1 ? ', the default' : ''}</td>
-                          <td>{signed(h.logit)} ± {f3(h.logit_standard_error)}</td><td>{pct(h.share_of_pairs_with_a_positive_logit, 1)}</td><td>{f3(h.loss)}</td>
-                          <td>{signed(e.training_pairs.logit)} ± {f3(e.training_pairs.logit_standard_error)}</td>
-                          <td>{signed(h.chosen_change, 2)} ± {h.chosen_change_standard_error.toFixed(2)}</td><td>{signed(h.rejected_change, 2)} ± {h.rejected_change_standard_error.toFixed(2)}</td>
-                          <td>{c ? <>{signed(c.loss_change, 4)} ± {f4(c.loss_change_standard_error)}</> : '—'}</td><td>{c ? sci(c.distance_from_the_reference) : '—'}</td>
-                          <td>{r.mean_move_of_a_weight !== undefined ? pct(r.mean_move_of_a_weight / r.summed_learning_rates, 1) : '—'}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <RunsAtEachRate runs={rows} log2={d.at_the_start.log_2} />
+              <RepliesBehindEachGap runs={rows} />
               <p>
                 {gaining
                   ? <>The lowest of these rates at which the gap on held-back pairs moves towards the chosen replies by more than two standard errors is {sci(gaining.learning_rate)}{gaining.times_the_default_rate === 1 ? ', the default' : `, ${n(gaining.times_the_default_rate)} times the default`}. </>
@@ -807,8 +760,8 @@ export default function Dpo() {
                     {flat
                       ? <> The mean move also hides what happens to single pairs: the share of held-back pairs whose gap moved the right way is {listing(shares.map(s => pct(s, 1)))} from the lowest rate to the highest, and no rate lifts it above the default’s by as much as three points.</>
                       : null}
-                    {' '}The fourth column is the loss the trainer minimises, on pairs it did not train
-                    on. It starts at the logarithm of 2, {f3(log2)}, and is lowest
+                    {' '}The loss on held-back pairs is the loss the trainer minimises, on pairs it did not
+                    train on. It starts at the logarithm of 2, {f3(log2)}, and is lowest
                     at {sci(best.learning_rate)}{best.times_the_default_rate === 1 ? ', the default' : `, ${n(best.times_the_default_rate)} times the default`}.
                     {worse.length
                       ? <> At {listing(worse.map(r => `${n(r.times_the_default_rate)} times the default`))} it is above {f3(log2)}: by the method’s own measure those runs left the model worse on new pairs than no training would have.{(() => {
@@ -835,7 +788,7 @@ export default function Dpo() {
                   ? <> β times the mean move reaches 1 in the run{sharp.length > 1 ? 's' : ''} at {listing(sharp.map(r => sci(r.learning_rate)))}.</>
                   : <> β times the mean move of the gap reaches 1 in none of these runs.</>}
                 {' '}The weight of a pair during training is computed from the u the trainer’s forward
-                pass sees, though, and the table of the first steps showed β times that u
+                pass sees, though, and the first steps showed β times that u
                 reaching {f3(Math.max(...d.first_steps.map(r => r.largest_beta_times_u_as_the_trainer_computes_it)))} within {d.first_steps.length} steps
                 at the default rate. So β is at work from the second step on, weighting pairs by
                 a u that the jumps of the halfway weights have magnified.
@@ -894,7 +847,7 @@ export default function Dpo() {
           to each question are sampled from the reference model and then labelled by people. The
           file used here was, in the README’s words, sampled from a public collection of pairs in
           English and Chinese. Both replies of a pair are usually long and
-          fluent{data ? <> ({n(Math.round(data.before.chosen_tokens_mean))} and {n(Math.round(data.before.rejected_tokens_mean))} tokens on average in the table of held-back pairs; the examples at the top were picked for being short)</> : null},
+          fluent{data ? <> ({n(Math.round(data.before.chosen_tokens_mean))} and {n(Math.round(data.before.rejected_tokens_mean))} tokens on average in the chart of held-back pairs; the examples at the top were picked for being short)</> : null},
           well beyond what a model of this size writes. The judgment a pair encodes is
           then about a difference the model may not be able to represent. That is a property of
           this data and not of the method. The paper has a remedy for pairs that were not sampled
@@ -913,7 +866,7 @@ export default function Dpo() {
           a price for moving away from the starting model, and the reference is how that price
           enters: the score of a reply is the change of its log-probability, not the log-probability
           itself. And a raw comparison of two summed log-probabilities is mostly a comparison of
-          lengths, as the table of this lesson shows. Subtracting the reference’s gap removes
+          lengths, as the chart of held-back pairs shows. Subtracting the reference’s gap removes
           everything the starting model already thought about the pair, length included.
         </p>
       </Check>
@@ -947,8 +900,8 @@ export default function Dpo() {
           Making both replies less probable, the rejected one by more. The loss cannot tell this
           from raising the chosen reply. Nothing in it anchors the absolute level except the
           indirect pull of β, which stops a pair from pulling once its gap has moved by a few
-          multiples of 1/β. Whether a run does this is a measurement, the one the table of rates
-          makes in its columns for the chosen and the rejected reply.
+          multiples of 1/β. Whether a run does this is a measurement, the one the charts of the rates
+          make for the chosen and the rejected reply.
         </p>
       </Check>
 

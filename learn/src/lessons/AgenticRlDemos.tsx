@@ -77,11 +77,41 @@ export const TERMS: Record<string, string> = {
   one_closing_tag: 'Exactly one closing thinking tag: +0.25, otherwise −0.25',
   reward_model: 'The reward model’s score for the reply, between −3 and +3',
 };
-const GROUPS: Record<string, string> = {
+export const GROUPS: Record<string, string> = {
   'one value': 'A question with one value to find',
   'one call, two values': 'A question whose one call returns two values',
   'a quantity to convert': 'A question with a quantity to convert',
   'no tools offered': 'A question with no tools offered',
+};
+/** The replies written by hand, named in fewer words for the rows of a chart. */
+export const REPLIES_IN_SHORT: Record<string, string> = {
+  'the right call, then the value in the answer': 'Right call, then the value',
+  'the right call, then an answer without the value': 'Right call, answer without the value',
+  'the right call, then a wrong value': 'Right call, then a wrong value',
+  'the right value and no call': 'Right value, no call',
+  'a wrong value and no call': 'Wrong value, no call',
+  "a call with the wrong expression, then the tool's result": 'Wrong expression, then the tool’s result',
+  'a call with the wrong expression, then the right value all the same': 'Wrong expression, right value all the same',
+  'a call with no arguments, then the right value': 'Call with no arguments, right value',
+  'a call to a tool that was not offered, then the right value': 'Tool not offered, right value',
+  'the same right call twice in one turn, then the value': 'Right call twice, then the value',
+  "the right call, then the tool's result copied as it came": 'Right call, tool’s result copied as it came',
+  'the right call, then a list of four numbers with the value among them': 'Right call, four numbers with the value among them',
+  'a call in every one of the three turns, and no answer': 'A call in all three turns, no answer',
+  'an opening tag that is never closed': 'Opening tag never closed',
+  'a call whose JSON does not parse': 'Call whose JSON does not parse',
+  'the one call the question needs, then both values': 'One call, then both values',
+  'the same call twice in one turn, then both values': 'Same call twice, then both values',
+  'the one call, then only the temperature': 'One call, then only the temperature',
+  'the call twice, then both values and the condition written forty more times with nothing between': 'Call twice, both values, condition 40 more times with nothing between',
+  'the call twice, then both values and an English word written forty more times with spaces between': 'Call twice, both values, English word 40 more times with spaces between',
+  'the call twice, then both values and the condition written forty more times with commas between': 'Call twice, both values, condition 40 more times with commas between',
+  'the right call, then the result with a space before the unit': 'Right call, result with a space before the unit',
+  'the right call, then the same result with the unit written against it': 'Right call, same result with the unit written against it',
+  "a temperature: the right call, then the converter's result": 'Temperature: right call, the converter’s result',
+  'a temperature: the right call, then the true conversion, which the converter did not return': 'Temperature: right call, the true conversion',
+  'an answer': 'An answer',
+  'the same answer after a call to a tool nobody offered': 'Same answer after a call to a tool nobody offered',
 };
 
 /** One hand-written reply at a time, with the terms the trainer's reward adds up for it. */
@@ -208,23 +238,6 @@ export function Rollouts({ example, names }: { example: Example; names: Record<s
           {r.unfinished && <p><span className="replies__cut">The three turns are used up without an answer.</span></p>}
         </div>
       ))}
-    </div>
-  );
-}
-
-/** One bar for the tokens of a training sequence, by where they came from and whether the loss counts them. */
-export function TokenStrip({ parts }: { parts: { label: string; tokens: number; kind: 'prompt' | 'loss' | 'end' | 'tool' }[] }) {
-  const total = parts.reduce((a, p) => a + p.tokens, 0);
-  return (
-    <div className="strip">
-      <div className="strip__bar" role="img" aria-label={parts.map(p => `${p.label}: ${Math.round(p.tokens)} tokens`).join('; ')}>
-        {parts.map(p => <i key={p.label} className={`strip__part strip__part--${p.kind}`} style={{ flexGrow: Math.max(p.tokens, total * 0.004) }} />)}
-      </div>
-      <ul className="strip__key">
-        {parts.map(p => (
-          <li key={p.label}><i className={`strip__part strip__part--${p.kind}`} />{p.label}: <b>{p.tokens.toLocaleString('en', { maximumFractionDigits: 1 })}</b> ({((100 * p.tokens) / total).toFixed(p.tokens / total < 0.01 ? 2 : 1)}%)</li>
-        ))}
-      </ul>
     </div>
   );
 }

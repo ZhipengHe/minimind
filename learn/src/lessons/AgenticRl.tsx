@@ -1,8 +1,10 @@
 import agentSource from '@repo/trainer/train_agent.py?raw';
-import { Check, Code, Experiment, Predict, Tex, useResult } from '../components';
+import { Check, Code, Experiment, NeedsResult, Predict, Tex, useResult } from '../components';
 import { pickReferences } from '../references';
 import { makeReferences } from '../theory';
-import { RewardLedger, Rollouts, TokenStrip, signed, type Example, type ProbeCase } from './AgenticRlDemos';
+import { GROUPS, REPLIES_IN_SHORT, RewardLedger, Rollouts, signed, type Example, type ProbeCase } from './AgenticRlDemos';
+import { ChangesByPrompt, RepliesByReward, RewardDrawing, RewardsToAdvantages, RolloutDrawing, RowsOfTheFile, SequenceDrawing, StepsInNumbers, TokensByKind, ValuesAgainstTheTools, WeightsOnTheScoringPrompts, toneOfWeights } from './AgenticRlFigures';
+import { TrainingPath } from './OverviewFigures';
 import { RunLines, type RunLine } from './RunLines';
 import './pretraining.css';
 
@@ -131,12 +133,9 @@ const known = (d: Diff | undefined): d is Diff & { difference: number; standard_
 const apart = (d: { difference: number; standard_error: number }) => Math.abs(d.difference) > 2 * d.standard_error;
 const pm = (d: { difference: number; standard_error: number }, digits = 2) => `${signed(d.difference, digits)} ± ${d.standard_error.toFixed(digits)}`;
 const points = (d: { difference: number; standard_error: number }) => `${signed(d.difference * 100, 0)} ± ${(d.standard_error * 100).toFixed(0)} points`;
-const strip = (t: Tokens) => [
-  { label: 'The prompt, mask 0', tokens: t.prompt, kind: 'prompt' as const },
-  { label: 'Written by the model, mask 1', tokens: t.written_and_in_the_loss, kind: 'loss' as const },
-  { label: 'End tokens written by the model, mask 0', tokens: t.end_tokens_written, kind: 'end' as const },
-  { label: 'Tool results and the template around them, mask 0', tokens: t.tool_results_and_template, kind: 'tool' as const },
-];
+/** What the rollouts on prompts with tools contain, in the order of the fields of a summary. */
+const CONTENTS = ['Rollouts with a parsed call', 'Share of a prompt’s values found', 'Rollouts with every value found', 'Rollouts whose counted calls equal the values', 'Unfinished rollouts', 'Rollouts at +3'];
+const contents = (m: Summary) => [m.share_with_a_call, m.share_of_values_found ?? 0, m.share_with_every_value_found ?? 0, m.share_with_as_many_counted_calls_as_values ?? 0, m.share_unfinished ?? 0, m.share_with_the_highest_reward];
 
 /** The log of a run in bins of `width` steps: the mean of each column and, for the reward, its standard error over the steps of the bin. */
 function binned(run: Run, width: number) {
@@ -181,6 +180,7 @@ export default function AgenticRl() {
         find out what it pays for, and looks at which tokens of the long sequence an update
         touches.
       </p>
+      <TrainingPath lesson={13} />
       <p>
         Every measurement below is one mode of the lab script, and all but the training run
         take their forward passes on the processor in 32-bit arithmetic. The trainer itself runs
@@ -245,6 +245,7 @@ export default function AgenticRl() {
         trajectory, so a call in the first turn and the wording of the final answer are pushed up
         or down together. The loop that produces a trajectory is one function.
       </p>
+      {o ? <RolloutDrawing turns={o.max_turns} tokensPerTurn={o.max_gen_len} temperature={o.temperature} rollouts={o.num_generations} /> : <NeedsResult command={RUN} />}
       <Code
         source={agentSource}
         file="trainer/train_agent.py"
@@ -282,6 +283,7 @@ export default function AgenticRl() {
         command={`${RUN} score`}
         result="agentic_rl.json"
         what={<>The first rollout of the starting model and of the released agent weights on {data?.examples.length === 5 ? 'five' : 'a few'} prompts, picked by hand from the prompts kept out of this machine’s runs because each shows something the later sections count. The rollouts are made by the trainer’s own rollout function with its default options: up to {turns} turns of up to {data ? n(data.options.max_gen_len) : ''} tokens each. Run <code>{RUN} prepare</code> once before it, which writes the scoring prompts and this machine’s training file.</>}
+        hold
       >
         {d => d.examples.length === 0 ? <p className="empty">No rollouts have been chosen for printing yet.</p> : (
           <>
@@ -341,19 +343,15 @@ export default function AgenticRl() {
           const several = sum(Object.entries(c.values_per_row).filter(([k]) => Number(k) > 1).map(([, v]) => v));
           return (
             <>
-              <div className="table-wrap">
-                <table className="data data--long">
-                  <thead><tr><th></th><th>Rows with tools and values</th><th>Rows without</th></tr></thead>
-                  <tbody>
-                    <tr><th scope="row">Rows</th><td>{n(c.with_tools)}</td><td>{n(c.without_tools)}</td></tr>
-                    <tr><th scope="row">Of them after earlier turns on other subjects</th><td>{n(c.rows_with_earlier_turns.with_tools)}</td><td>{n(c.rows_with_earlier_turns.without_tools)}</td></tr>
-                    <tr><th scope="row">Prompt length in tokens, median</th><td>{n(w.median)}</td><td>{n(p.median)}</td></tr>
-                    <tr><th scope="row">Nineteen prompts in twenty are shorter than</th><td>{n(w.nineteen_in_twenty_below)}</td><td>{n(p.nineteen_in_twenty_below)}</td></tr>
-                    <tr><th scope="row">Longest prompt</th><td>{n(w.longest)}</td><td>{n(p.longest)}</td></tr>
-                    <tr><th scope="row">Prompts longer than {n(d.options.max_seq_len)} tokens</th><td>{pct(w.share_longer_than_the_window, 1)}</td><td>{pct(p.share_longer_than_the_window, 1)}</td></tr>
-                  </tbody>
-                </table>
-              </div>
+              <RowsOfTheFile
+                window={d.options.max_seq_len}
+                sampled={c.prompt_tokens.sampled_rows_of_each_kind}
+                valuesPerRow={Object.entries(c.values_per_row).map(([values, rows]) => ({ values: Number(values), rows })).sort((a, b) => a.values - b.values)}
+                kinds={[
+                  { name: 'With tools and values', inHeading: 'with tools and values', rows: c.with_tools, afterEarlierTurns: c.rows_with_earlier_turns.with_tools, spread: w },
+                  { name: 'Without tools', inHeading: 'without tools', rows: c.without_tools, afterEarlierTurns: c.rows_with_earlier_turns.without_tools, spread: p },
+                ].map(({ spread, ...k }) => ({ ...k, median: spread.median, mostAreShorterThan: spread.nineteen_in_twenty_below, longest: spread.longest, shareOverTheWindow: spread.share_longer_than_the_window }))}
+              />
               <p>
                 Half of the {n(c.rows)} rows are ordinary questions with no tools, the kind lesson
                 12 trained on, and on them the reward is close to lesson 12’s. In the other half, {n(c.values_per_row['1'])} rows have one value to find
@@ -407,6 +405,16 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                   </p>
                 );
               })()}
+              {c.clock && c.converter && (
+                <ValuesAgainstTheTools
+                  defaultZone={c.clock.zone_the_tool_uses_when_none_is_given}
+                  zones={Object.entries(c.clock.rows_by_the_zone_whose_time_is_expected).map(([zone, rows]) => ({ zone, rows }))}
+                  conversions={[
+                    { name: 'Lengths and weights', conversions: c.converter.other_units.conversions, returned: c.converter.other_units.the_tool_returns_the_expected_value },
+                    { name: 'Temperatures', conversions: c.converter.temperature.conversions, returned: c.converter.temperature.the_tool_returns_the_expected_value },
+                  ]}
+                />
+              )}
               <p>
                 The prompts are long. A tool list costs tokens for every tool, and many rows open
                 with several exchanges about something else before the question that counts. The
@@ -428,6 +436,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         In the code it is one function with two branches, and which branch a rollout takes
         depends on one thing only: whether any well-formed call could be parsed from it.
       </p>
+      <RewardDrawing />
       <Code
         source={agentSource}
         file="trainer/train_agent.py"
@@ -474,6 +483,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         command={`${RUN} probes`}
         result="agentic_rl.json"
         what={<>{data?.probes ? data.probes.cases.length : 'Twenty'} replies written by hand, each scored by <code>calculate_rewards</code> with the reward model in 32-bit arithmetic on the processor. The terms shown were recomputed one by one, and their sum is checked against the function’s own result.</>}
+        hold
       >
         {d => {
           if (!d.probes) return <p className="empty">The replies have not been scored yet.</p>;
@@ -486,6 +496,12 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
           return (
             <>
               <RewardLedger cases={cases} />
+              <RepliesByReward
+                groups={[...new Set(cases.map(c => c.group))].map(g => ({
+                  name: GROUPS[g] ?? g,
+                  replies: cases.filter(c => c.group === g).map(c => ({ name: REPLIES_IN_SHORT[c.label] ?? c.label, reward: c.reward, callParsed: c.calls > 0 })),
+                }))}
+              />
               <p>
                 Set side by side, the replies say what the four decisions of the first section
                 are worth to this reward.
@@ -661,6 +677,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         command={`${RUN} score`}
         result="agentic_rl.json"
         what={<>{data?.split ? <>{data.split.kept_for_scoring_with_tools} prompts with tools and {data.split.kept_for_scoring_without} without, drawn at random from the training file and kept out of this machine’s runs</> : 'Prompts drawn at random from the training file and kept out of this machine’s runs'}, {group} rollouts per prompt. Rewards are averaged within a prompt first, and each ± is one standard error over prompts.</>}
+        hold
       >
         {d => {
           const keys = Object.keys(d.models).filter(k => !k.startsWith('local_'));  // this machine's run is met in its own section
@@ -672,36 +689,18 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
           const loops = pair?.with_tools.final_answer_loops_on_weather_prompts;
           return (
             <>
-              <div className="table-wrap">
-                <table className="data data--long">
-                  <caption>Prompts with tools and values</caption>
-                  <thead><tr><th></th><th>Reward</th><th>Rollouts with a parsed call</th><th>Share of a prompt’s values found</th><th>Rollouts with every value found</th><th>Counted calls equal to the values</th><th>Unfinished</th><th>Rollouts at +3</th></tr></thead>
-                  <tbody>
-                    {keys.map(k => {
-                      const m = d.models[k].with_tools;
-                      return m && (
-                        <tr key={k}>
-                          <th scope="row">{NAMES[k] ?? k}</th><td>{signed(m.reward)} ± {f2(m.reward_standard_error)}</td><td>{pct(m.share_with_a_call)}</td>
-                          <td>{pct(m.share_of_values_found ?? 0)}</td><td>{pct(m.share_with_every_value_found ?? 0)}</td>
-                          <td>{pct(m.share_with_as_many_counted_calls_as_values ?? 0)}</td><td>{pct(m.share_unfinished ?? 0)}</td><td>{pct(m.share_with_the_highest_reward)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              <div className="table-wrap">
-                <table className="data data--long">
-                  <caption>Prompts without tools</caption>
-                  <thead><tr><th></th><th>Reward</th><th>Rollouts with a parsed call</th><th>Tokens written per rollout</th></tr></thead>
-                  <tbody>
-                    {keys.map(k => {
-                      const m = d.models[k].without_tools;
-                      return m && <tr key={k}><th scope="row">{NAMES[k] ?? k}</th><td>{signed(m.reward)} ± {f2(m.reward_standard_error)}</td><td>{pct(m.share_with_a_call)}</td><td>{f1(m.tokens_written_per_rollout)}</td></tr>;
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <WeightsOnTheScoringPrompts
+                shares={CONTENTS}
+                weights={keys.map(k => {
+                  const tooled = d.models[k].with_tools, plain = d.models[k].without_tools;
+                  return {
+                    name: NAMES[k] ?? k,
+                    tone: toneOfWeights(k),
+                    withTools: tooled && { prompts: tooled.prompts, reward: tooled.reward, error: tooled.reward_standard_error, shares: contents(tooled) },
+                    withoutTools: plain && { prompts: plain.prompts, reward: plain.reward, error: plain.reward_standard_error, shareWithACall: plain.share_with_a_call, tokensWritten: plain.tokens_written_per_rollout },
+                  };
+                })}
+              />
               <p>
                 The starting model, which this trainer has never touched, writes a parsed call
                 in {pct(s.share_with_a_call)} of its rollouts on prompts with tools, and the
@@ -871,6 +870,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         on. The training pass runs the model over the whole sequence once, with gradients, and a
         mask of zeros and ones picks the positions whose log-probabilities enter the loss.
       </p>
+      {o ? <SequenceDrawing cap={o.max_total_len} turns={o.max_turns} /> : <NeedsResult command={RUN} />}
       <Experiment<AgenticResult>
         command={`${RUN} score`}
         result="agentic_rl.json"
@@ -882,9 +882,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
           const t = start.tokens, all = t.prompt + t.written_and_in_the_loss + t.end_tokens_written + t.tool_results_and_template;
           return (
             <>
-              <h4>The starting model</h4>
-              <TokenStrip parts={strip(t)} />
-              {released && <><h4>The released weights</h4><TokenStrip parts={strip(released.tokens)} /></>}
+              <TokensByKind weights={[{ name: 'The starting model', tokens: t }, ...(released ? [{ name: 'The released weights', tokens: released.tokens }] : [])]} />
               <p>
                 Of the {n(Math.round(all))} tokens the starting model’s average rollout passes
                 through the network, {f1(t.written_and_in_the_loss)} are in the loss. The model is
@@ -987,20 +985,8 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
           const clipped = norms.filter(g => g > u.clip).length;
           return (
             <>
-              <div className="table-wrap">
-                <table className="data">
-                  <thead><tr><th>Step</th><th>Prompts with tools</th><th>Tokens in the sequences</th><th>Tokens in the loss</th><th>Groups with one reward {u.group} times</th><th>Mean reward</th><th>Loss in the log</th><th>Loss recomputed</th><th>Gradient size</th></tr></thead>
-                  <tbody>
-                    {steps.map((s, i) => (
-                      <tr key={i}>
-                        <td>{i + 1}</td><td>{s.prompts_with_tools} of {u.batch_size}</td><td>{n(s.tokens_in_the_pass)}</td><td>{n(s.tokens_in_the_loss)}</td>
-                        <td>{s.groups_with_one_reward_four_times} of {s.groups}</td><td>{signed(s.mean_reward_the_trainer_logged)}</td>
-                        <td>{s.loss_the_trainer_logged.toFixed(4).replace('-', '−')}</td><td>{s.loss_recomputed.toFixed(4).replace('-', '−')}</td><td>{f2(s.gradient_size_before_the_clip)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <RewardsToAdvantages steps={steps} group={u.group} />
+              <StepsInNumbers steps={steps} batch={u.batch_size} clip={u.clip} />
               <p>
                 The recomputed loss is within {u.largest_gap_between_the_logged_and_the_recomputed_loss < 1e-4 ? '0.0001' : u.largest_gap_between_the_logged_and_the_recomputed_loss.toFixed(4)} of
                 the logged one at every step, so the reading of the code above is the code’s own
@@ -1079,21 +1065,15 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                 axis={name => `${name}, mean over 25 steps`}
                 runs={d.runs.map((r, i) => ({ label: NAMES[r.name] ?? r.name, tone: tones[i] ?? 'contrast', points: binned(r, 25) }))}
               />
-              <div className="table-wrap">
-                <table className="data data--long">
-                  <thead><tr><th>Change by prompt</th><th>Reward, prompts with tools</th><th>Values found</th><th>Reward, prompts without tools</th></tr></thead>
-                  <tbody>
-                    {rows.map(p => (
-                      <tr key={p.from + p.to}>
-                        <th scope="row">{p.from === 'start' ? `From the starting model to ${(NAMES[p.to] ?? p.to).toLowerCase()}` : 'From the first run to the second'}</th>
-                        <td>{known(p.with_tools.reward) ? pm(p.with_tools.reward) : '?'}</td>
-                        <td>{known(p.with_tools.share_of_values_found) ? points(p.with_tools.share_of_values_found) : '?'}</td>
-                        <td>{known(p.without_tools.reward) ? pm(p.without_tools.reward) : '?'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ChangesByPrompt
+                changes={rows.map(p => ({
+                  name: p.from === 'start' ? `From the starting model to ${(NAMES[p.to] ?? p.to).toLowerCase()}` : 'From the first run to the second',
+                  tone: toneOfWeights(p.to),
+                  rewardWithTools: known(p.with_tools.reward) ? { value: p.with_tools.reward.difference, error: p.with_tools.reward.standard_error } : null,
+                  valuesFound: known(p.with_tools.share_of_values_found) ? { value: p.with_tools.share_of_values_found.difference, error: p.with_tools.share_of_values_found.standard_error } : null,
+                  rewardWithoutTools: known(p.without_tools.reward) ? { value: p.without_tools.reward.difference, error: p.without_tools.reward.standard_error } : null,
+                }))}
+              />
               <p>
                 {d.runs.length > 1 ? 'The runs' : 'The run'} took {d.runs.map(r => `${Math.round(r.seconds / 60)} minutes`).join(' and ')}.
                 {d.runs.length === 1 && <> Every difference below is against the starting model, with a standard error over prompts. The spread between runs with different seeds is not in it.</>}

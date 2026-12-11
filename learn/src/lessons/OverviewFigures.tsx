@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, type CSSProperties, type ReactNode } from 'react';
 import { Stage } from '../stage';
 import { lessonList } from './list';
+import './overview.css';
 
 /** The address of a lesson, by its number. */
 export const to = (lesson: number) => `#/${lessonList[lesson].slug}`;

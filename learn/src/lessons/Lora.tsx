@@ -811,10 +811,12 @@ export default function Lora() {
           { at: "state_dict[f'{name}.weight'] = state_dict[f'{name}.weight'].half()", text: 'The sum is rounded to 16 bits. A change smaller than half the spacing of the 16-bit values at that weight is lost, as lesson 8 measured for a whole run.' },
         ]}
       />
+      {data && data.checks.run ? <FileSizes adapter={data.checks.adapter_file_bytes} model={data.checks.whole_model_file_bytes} merged={data.checks.merged_file_bytes} rank={data.defaults.rank} /> : null}
       <Experiment<LoraResult>
         command={RUN}
         result="lora.json"
         what={<>The adapter file the rank {data ? data.defaults.rank : ''} run saved, loaded the repository’s way and compared, on one batch of conversations, with the model the trainer had in memory. Differences are the largest over every score the model outputs for that batch.</>}
+        hold
       >
         {d => {
           const c = d.checks;
@@ -822,7 +824,6 @@ export default function Lora() {
           const released = d.writers.filter(w => w.keys_in_the_file !== undefined);
           return (
             <>
-              <FileSizes adapter={c.adapter_file_bytes} model={c.whole_model_file_bytes} merged={c.merged_file_bytes} rank={d.defaults.rank} />
               <div className="table-wrap">
                 <table className="data data--text">
                   <thead><tr><th>Compared</th><th>Largest difference in a score</th></tr></thead>
