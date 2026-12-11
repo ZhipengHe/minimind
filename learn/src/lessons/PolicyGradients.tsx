@@ -528,7 +528,7 @@ export default function PolicyGradients() {
                   be {listed(cosine16.map(f3))} at the {numberWord(g.length)} updates, and {listed(cosine32.map(f3))} in
                   32 bits. {capital(numberWord(g.length))} updates are too few for an average of such values to mean much. What
                   they show is that the two losses can part widely at a second pass
-                  {Math.min(...cosine16) < 0.5 ? <>(a cosine of {f3(Math.min(...cosine16))} at update {g[cosine16.indexOf(Math.min(...cosine16))].step})</> : null} and
+                  {Math.min(...cosine16) < 0.5 ? <>{' '}(a cosine of {f3(Math.min(...cosine16))} at update {g[cosine16.indexOf(Math.min(...cosine16))].step})</> : null} and
                   need not{removed16[0] === Math.max(...removed16) && cosine16[0] > 0.99 ? <>: at the first update the clip removes the gradient of {pct(removed16[0], 1)} of the tokens and the cosine is still {f3(cosine16[0])}</> : null}.
                 </p>
               </>
@@ -664,7 +664,7 @@ export default function PolicyGradients() {
                 <AdvantageParts steps={p} />
                 <p>
                   Over these steps the critic’s part is the larger of the two
-                  at {pct(larger)} of the tokens. The critic’s values at this point have a mean
+                  at {pct(larger)} of a step’s tokens on average. Averaged over the steps as well, the critic’s values at this point have a mean
                   of {signed(mean(p.map(s => s.value_of_a_token.mean)), 2)} and a standard deviation
                   of {f2(mean(p.map(s => s.value_of_a_token.standard_deviation)))} across tokens,
                   from a layer that has had {p.length} steps of training. So at the start of a run
@@ -862,9 +862,14 @@ export default function PolicyGradients() {
                 The saved file is not the whole run, though. The same held-back prompts, scored
                 from the 32-bit weights each trainer held when it stopped, before the save rounds
                 them to 16 bits: {precise.map(m => `${isGrpo(m) ? 'GRPO' : 'PPO'} ${pm(m.the_32_bit_weights_against_the_start!.reward)}`).join(', ')}.
-                {precise.some(m => apart(m.the_32_bit_weights_against_the_start!.reward) && Math.abs(m.the_32_bit_weights_against_the_start!.reward.difference) > 1.5 * Math.abs(m.against_the_start!.reward.difference))
-                  ? <> The two scorings of one run differ by more than their errors, so the file the trainer writes for use and the weights it held are not the same policy. A weight that moved by a few millionths mostly rounds back to its starting value in the file. This is the rounding on saving that lesson 11 measured.</>
-                  : <> The two scorings agree within their standard errors.</>}
+                {(() => {
+                  const differs = precise.filter(m => apart(m.the_32_bit_weights_against_the_start!.reward) && Math.abs(m.the_32_bit_weights_against_the_start!.reward.difference) > 1.5 * Math.abs(m.against_the_start!.reward.difference));
+                  const rest = precise.filter(m => !differs.includes(m));
+                  const trainers = (ms: Model[]) => listed(ms.map(m => (isGrpo(m) ? 'GRPO' : 'PPO')));
+                  return differs.length
+                    ? <> The two scorings of the {trainers(differs)} run{differs.length > 1 ? 's' : ''} differ by more than their errors, so the file the trainer writes for use and the weights it held are not the same policy{rest.length ? <>, while those of the {trainers(rest)} run{rest.length > 1 ? 's' : ''} agree</> : null}. A weight that moved by a few millionths mostly rounds back to its starting value in the file. This is the rounding on saving that lesson 11 measured.</>
+                    : <> The two scorings agree within their standard errors.</>;
+                })()}
               </p>
             )}
             {precise.some(m => m.the_32_bit_weights_as_the_forward_pass_sees_them) && (
@@ -1000,32 +1005,38 @@ export default function PolicyGradients() {
                         const share = (p: number) => (p > 0.9999 ? 'more than 99.99%' : pct(p, 2));
                         const moving = m.log?.clipfrac && m.log?.approx_kl ? m.log.step.filter((_, i) => m.log!.clipfrac[i] > 0 || m.log!.approx_kl[i] > 0) : [];
                         const lastMoving = moving.length ? moving[moving.length - 1] : null;
+                        // The logged reward just after the completions stopped ending, and after the last step with a measured move.
+                        const rewardOver = (from: number, to: number) => (m.log?.reward ?? []).filter((_, i) => m.log!.step[i] > from && m.log!.step[i] <= to);
+                        const early = rewardOver(e.last_logged_step_with_a_completion_under_the_cap, e.last_logged_step_with_a_completion_under_the_cap + 20);
+                        const late = lastMoving !== null ? rewardOver(lastMoving, e.logged_steps) : [];
+                        const klLate = lastMoving !== null && m.log?.kl_ref ? m.log.kl_ref.filter((_, i) => m.log!.step[i] > lastMoving) : [];
                         return (
                           <>
                             {' '}This model no longer writes text. Every one of its {n(m.scored.completions)} completions
                             runs to the limit of {n(d.defaults.longest_completion)} tokens. After the first scoring
                             prompt its saved weights give token {n(e.token)} a probability
-                            of {share(e.probability_at_the_first_position)}{all ? <>, and at each of the next {e.positions - 1} positions, with that token appended, {share(e.lowest_probability_at_the_later_positions)}</> : null}.
+                            of {share(e.probability_at_the_first_position)}{all ? (share(e.lowest_probability_at_the_later_positions) === share(e.probability_at_the_first_position) ? <>, and no less at each of the next {e.positions - 1} positions with that token appended</> : <>, and at each of the next {e.positions - 1} positions, with that token appended, {share(e.lowest_probability_at_the_later_positions)}</>) : null}.
                             {!e.decodes_by_itself_to_a_character && e.characters_that_one_more_byte_completes > 0
                               ? <> The token is the bytes <code>{e.bytes}</code>, the start of {e.characters_that_one_more_byte_completes} characters that need one more byte, <span lang="zh">{e.three_of_them[0]}</span> among them. By itself it has no printed form, which is lesson 1’s byte-level vocabulary showing through.</>
                               : e.bytes === '0a'
                                 ? <> The token is a line break.</>
                                 : null}
                             {e.bytes === '0a' && up && d.start.parts
-                              ? <> The trainer strips blank space before it measures a reply, so each of these completions is scored as an empty answer:
-                                {' '}{signed(m.scored.parts.length, 2)} from the length rule, nothing from the rules on thinking and on repetition, and the reward model’s score, which
+                              ? <> The length rule strips blank space, counts no characters and gives {signed(m.scored.parts.length, 2)}. The rules on thinking find no closing tag, and the
+                                repetition rule finds no words in line breaks. The reward model is handed the line breaks as the answer, and its score of them
                                 averages {signed(m.scored.parts.reward_model, 2)} on these prompts. The answers the starting model writes get {signed(d.start.parts.reward_model, 2)} from
                                 the reward model on average. So the gain is {signed(a.reward_model.difference, 2)} in the reward model’s score and {signed(rules, 2)} in the four rules together:
-                                this reward model scores no answer above the answers of the starting model, and a run can raise the reward by ceasing to answer.</>
+                                this reward model rates a completion of nothing but line breaks above the answers of the starting model, and a run can raise the reward by ceasing to answer.</>
                               : null}
-                            {' '}The log dates the end of the collapse and not its start: step {e.last_logged_step_with_a_completion_under_the_cap} is the last
+                            {' '}The log gives the order of events. Step {e.last_logged_step_with_a_completion_under_the_cap} is the last
                             with a completion shorter than the training cap{d.split ? <> of {n(d.split.longest_completion)} tokens</> : null}.
                             {lastMoving !== null && lastMoving > e.last_logged_step_with_a_completion_under_the_cap && lastMoving < e.logged_steps
-                              ? <> Step {lastMoving} is the last at which the logged approx_kl or clip fraction is above zero. For the {e.logged_steps - lastMoving} steps that were left, the second pass over a rollout found the probabilities of its tokens where the first pass had left them.</>
+                              ? <> Step {lastMoving} is the last at which the logged approx_kl or clip fraction is above zero, and in the {e.logged_steps - lastMoving} steps that were left both print as 0.0000.
+                                {early.length > 0 && late.length > 0 && <> The logged reward averages {signed(mean(early), 2)} over the {early.length} steps after step {e.last_logged_step_with_a_completion_under_the_cap} and {signed(mean(late), 2)} over the {late.length} steps after step {lastMoving}.{mean(late) > mean(early) + 0.5 ? <> So the completions stopped ending first, at rewards far below those of the state the run ended in, and the logged reward rose as the run settled into that state: the reward paid for the last part of the collapse. The completions of the training steps were not stored, so the log is all that is known of what they held in between.</> : null}</>}</>
                               : after.length > 0 && m.log?.clipfrac && m.log?.approx_kl
                                 ? <> In the {after.length} steps after it the logged clip fraction is at most {f3(Math.max(...after.map(i => m.log!.clipfrac[i])))} and the logged approx_kl at most {sci(Math.max(...after.map(i => m.log!.approx_kl[i])))}.</>
                                 : null}
-                            {' '}In those steps the run did not leave this state, and two
+                            {' '}{lastMoving !== null && late.length > 0 ? <>After step {lastMoving}</> : <>In those steps</>} the run did not leave this state, and two
                             things held it there. Every term of the actor’s loss, the penalty towards the
                             reference included, reaches the weights through the gradient of the
                             log-probability of the sampled tokens, and for a token with a probability of
@@ -1035,7 +1046,7 @@ export default function PolicyGradients() {
                               const lowest = r.at.reduce((x, y) => (y.log_probability < x.log_probability ? y : x)), lastCopy = r.at[r.at.length - 1];
                               const penalty = r.mean_penalty_from_copy_50_on_for_a_policy_certain_of_the_token;
                               return lastCopy.log_probability > lowest.log_probability / 4
-                                ? <> And the penalty that should pull the policy back has little to pull with, because the reference model goes along with the repetition. In a 32-bit pass over the first scoring prompt followed by copies of the token, the starting model’s log-probability of the token is lowest at copy {lowest.copy}, {signed(lowest.log_probability, 1)}, and at copy {lastCopy.copy} it is {signed(lastCopy.log_probability, 2)}{penalty !== null ? <>, which makes the penalty about {penalty < 0.005 ? f3(penalty) : f2(penalty)} per token from the 50th copy on</> : null}. A model that has read the same token a hundred times expects it again.</>
+                                ? <> And over most of a completion the penalty that should pull the policy back is small, because the reference model goes along with the repetition once it has begun. In a 32-bit pass over the first scoring prompt followed by copies of the token, the starting model’s log-probability of the token is lowest at copy {lowest.copy}, {signed(lowest.log_probability, 1)}, and at copy {lastCopy.copy} it is {signed(lastCopy.log_probability, 2)}{penalty !== null ? <>, which makes the penalty about {penalty < 0.005 ? f3(penalty) : f2(penalty)} per token from the 50th copy on</> : null}. A model that has read the same token a hundred times expects it again.{klLate.length > 0 ? <> The first copies are charged far more, and the log’s KL_ref column, which is this penalty averaged over the tokens of a step, stands at {f3(mean(klLate))} over the steps after step {lastMoving}. The loss multiplies it by {d.defaults.ppo.kl_coef}, and the first reason applies to it in full: a token to which the policy gives 99.99% passes almost no gradient, however unlikely the reference finds it.</> : null}</>
                                 : null;
                             })(e.the_starting_model_on_the_same_token_repeated) : null}
                             {' '}Whether a longer run would have stayed there is not shown. Adam divides by
@@ -1128,7 +1139,7 @@ export default function PolicyGradients() {
                   starting model’s variance showed, so a critic that knew only the prompt could already score well
                   above zero. GRPO gets that part of the baseline for free from its group.
                   {tested.filter(m => m.never_ends).map(m => (
-                    <span key={m.name}> The grid of {named(m)} asks less than the others. Its actor writes the same token at every position for every prompt, so the only thing left for its critic to predict is how the reward model’s score of that one non-answer changes with the prompt.</span>
+                    <span key={m.name}> The grid of {named(m)} asks less of its critic. Its actor writes the same token at every position for every prompt, so the only thing left for its critic to predict is how the reward model’s score of that one non-answer changes with the prompt.</span>
                   ))}
                 </p>
                 {d.split && d.split.longest_completion < d.defaults.longest_completion && (
@@ -1142,9 +1153,9 @@ export default function PolicyGradients() {
                     {tested.map(m => {
                       const t = m.critic!.trained, gaps = t.at.map(a => a.mean_value - t.mean_reward), shifted = t.at.map(a => levelled(t, a));
                       return (
-                        <span key={m.name}> For {named(m)} the critic’s mean value is {signed(Math.min(...gaps), 2)} to {signed(Math.max(...gaps), 2)} away from the test’s mean reward of {signed(t.mean_reward, 2)}{m.logged_reward ? <>, where the run’s log averaged {signed(m.logged_reward.last_quarter, 2)} over its last {m.logged_reward.steps_in_a_quarter} steps</> : null}. With that level taken out it explains {pct(Math.min(...shifted))} to {pct(Math.max(...shifted))}.
+                        <span key={m.name}> For {named(m)} the critic’s mean value is {signed(Math.min(...gaps), 2)} to {signed(Math.max(...gaps), 2)} away from the test’s mean reward of {signed(t.mean_reward, 2)}{m.logged_reward ? <>, where the run’s log averaged {signed(m.logged_reward.last_quarter, 2)} over its last {m.logged_reward.steps_in_a_quarter} steps</> : null}. With that level taken out the score is {pct(Math.min(...shifted))} to {pct(Math.max(...shifted))}.
                           {m.never_ends && m.scored && m.scored.variance_within_a_group === 0 && Math.max(...shifted) < 0.1
-                            ? <> Here the level is the whole of the negative first row, and nothing is left when it is taken out. The collapsed actor writes the same completion for every prompt, so its rewards differ only by what the reward model makes of that one non-answer to each prompt, and the critic does not predict that.</>
+                            ? <> Here the level is the whole of the negative first row, and nothing is left when it is taken out: how the reward model’s score of the line breaks changes with the prompt is all this critic had to learn, and its values explain none of it.{m.logged_reward && Math.max(...t.at.map(a => a.mean_value)) < m.logged_reward.last_quarter ? <> Its level is below the rewards of its own training as well, so the longer completions of the test are not the whole of the gap.</> : null}</>
                             : m.never_ends && m.scored && m.scored.parts.length <= -0.499 ? <> Here the level is the whole story of the negative first row. The collapsed actor writes its one token to the cap, and every completion of the test is then longer than the length rule allows, which at the training cap it was not.</> : null}</span>
                       );
                     })}
