@@ -1,33 +1,136 @@
-/* Overview: the pass through the model and the chain of training stages, both drawn as lists */
-.article .ov-fig { margin: 28px 0 0; padding: 8px 20px 16px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--raised); font: 400 15.5px/1.5 var(--font-text); font-size-adjust: none; container-type: inline-size; }
-.article .ov-fig figcaption { margin-top: 14px; font-size: 14px; color: var(--muted); max-inline-size: 70ch; }
-.article .ov-list { list-style: none; margin: 0; padding: 0; }
-
-/* One row: what it is, what it does, and what it holds or writes */
-.article .ov-step { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 4px 20px; align-items: start; margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line); }
-.ov-step__name { font-weight: 500; }
-.ov-step__lesson { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
-.ov-step__side { display: block; margin-top: 6px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.ov-step__side code { color: var(--ink); }
-.ov-bar { display: block; block-size: 6px; margin-block: 2px 5px; border-radius: 3px; background: var(--surface); }
-.ov-bar > span { display: block; block-size: 100%; inline-size: calc(var(--share) * 100%); border-radius: inherit; background: var(--accent); }
-
-/* Rows that belong together: the repeated block, the stages that start from the same file */
-.article .ov-group { margin: 0; padding: 12px 0 0 16px; border-inline-start: 3px solid var(--accent); border-bottom: 1px solid var(--line); }
-.ov-group__label { display: block; font-size: 14px; font-weight: 500; color: var(--accent); }
-.article .ov-group .ov-step:last-child { border-bottom: 0; }
-
-/* The two things done with the scores */
-.ov-uses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; padding-top: 14px; }
-.ov-uses__label { grid-column: 1 / -1; font-size: 14px; font-weight: 500; color: var(--muted); }
-.ov-uses p { margin: 0; }
-.ov-uses b { display: block; font-weight: 500; }
-
-@container (width < 460px) {
-  .article .ov-step { grid-template-columns: minmax(0, 1fr); }
-  .ov-step__lesson { display: inline; margin-inline-start: 8px; }
-  .ov-uses { grid-template-columns: minmax(0, 1fr); }
+/* Overview: the model drawn, the order of training, what each stage is told, and what the runs cost */
+.ov {
+  /* three hues for the three places the parameters sit; checked together against the stage for colour-blind readers */
+  --ov-ff: #00a888; --ov-attn: #3d8bd9; --ov-table: #e76624; --ov-text: #d6dade;
+  container-type: inline-size;
 }
+.lab.ov a { color: var(--paper); }
+.ov h4 b { font-weight: 500; }
+.ov-foot { margin: 0; padding: 0 20px 16px; font-size: 13px; line-height: 1.45; color: var(--soft); }
+.ov-keys { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--soft); }
+.article .ov-keys li { display: flex; align-items: center; gap: 7px; margin: 0; }
+.ov-key { flex: none; inline-size: 10px; block-size: 10px; border-radius: 2px; }
+.ov-key--feedforward { background: var(--ov-ff); }
+.ov-key--attention { background: var(--ov-attn); }
+.ov-key--table { background: var(--ov-table); }
 
-/* In the two tables a file name stays on one line, and so does a stage with its citation */
-.ov-table code, .ov-table td:first-child { white-space: nowrap; }
+/* the model */
+.ov-map { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 20px; align-items: start; padding: 20px; }
+.ov-map__drawing { display: block; inline-size: 100%; block-size: auto; font-family: var(--font-text); }
+.ov-frame { fill: rgb(255 255 255 / 0.03); stroke: rgb(255 255 255 / 0.3); stroke-dasharray: 4 4; }
+.ov-wire { fill: none; stroke: var(--soft); stroke-width: 1.5; }
+.ov-wire--shared { stroke: var(--ov-table); stroke-dasharray: 2 4; }
+.ov-arrowhead, .ov-dot { fill: var(--soft); }
+.ov-note { font-size: 11px; fill: var(--soft); }
+.ov-note--end { text-anchor: end; }
+.ov-note--middle { text-anchor: middle; }
+.ov-part { cursor: pointer; outline-offset: 3px; transform-box: fill-box; transform-origin: center; transition: transform 0.12s var(--ease-out); }
+.ov-part:active { transform: scale(0.97); }
+.ov-part__shape { fill: var(--tile); stroke: transparent; stroke-width: 2; transition: fill 0.16s, stroke 0.16s; }
+.ov-part__hit { fill: transparent; }
+.ov-part--feedforward .ov-part__shape { fill: color-mix(in oklab, var(--ov-ff) 30%, var(--tile)); }
+.ov-part--attention .ov-part__shape { fill: color-mix(in oklab, var(--ov-attn) 30%, var(--tile)); }
+.ov-part--table .ov-part__shape { fill: color-mix(in oklab, var(--ov-table) 30%, var(--tile)); }
+.ov-part--feedforward .ov-part__key { fill: var(--ov-ff); }
+.ov-part--attention .ov-part__key { fill: var(--ov-attn); }
+.ov-part--table .ov-part__key { fill: var(--ov-table); }
+.ov-part__name { font-size: 13px; font-weight: 500; fill: var(--paper); text-anchor: middle; }
+.ov-part__sub { font-size: 11px; fill: var(--ov-text); text-anchor: middle; }
+.ov-part__plus { fill: none; stroke: var(--paper); stroke-width: 1.5; stroke-linecap: round; }
+.ov-part[aria-pressed="true"] .ov-part__shape { stroke: var(--paper); }
+@media (hover: hover) and (pointer: fine) { .ov-part:hover .ov-part__shape { stroke: rgb(255 255 255 / 0.45); } .ov-part[aria-pressed="true"]:hover .ov-part__shape { stroke: var(--paper); } }
+
+.ov-map__panel { min-block-size: 17em; font-size: 14.5px; line-height: 1.5; color: var(--ov-text); }
+.ov-map__panel p { margin: 0; }
+.ov-map__kicker { font-size: 12.5px; color: var(--soft); }
+.ov-map__panel .ov-map__name { margin: 2px 0 10px; font: 500 19px/1.25 var(--font-display); color: var(--paper); }
+.ov-map__panel dl { display: grid; gap: 8px; margin: 14px 0; }
+.ov-map__panel dt { font-size: 12.5px; color: var(--soft); }
+.ov-map__panel dd { margin: 0; color: var(--paper); }
+
+.ov-budget { padding: 16px 20px 18px; border-top: 1px solid var(--rule); }
+.ov-budget__bar { display: flex; gap: 2px; }
+.ov-budget__part { flex: 0 1 0; min-inline-size: 0; block-size: 28px; padding: 0 0 0 8px; border: 0; border-radius: 4px; font: 500 12.5px/28px var(--font-text); text-align: start; color: #fff; cursor: pointer; outline: 2px solid transparent; outline-offset: 2px; transition: outline-color 0.16s, filter 0.12s; }
+.ov-budget__part--feedforward { background: var(--ov-ff); }
+.ov-budget__part--attention { background: var(--ov-attn); }
+.ov-budget__part--table { background: var(--ov-table); }
+.ov-budget__part[aria-pressed="true"] { outline-color: var(--paper); }
+.ov-budget__part:active { filter: brightness(0.88); }
+
+/* the order of training */
+.ov-path { padding: 20px 20px 14px; }
+.ov-start { inline-size: fit-content; padding: 6px 14px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3); font-size: 14px; }
+.ov-handover { display: flex; align-items: center; gap: 10px; padding: 3px 0 3px 22px; font-size: 13px; color: var(--soft); }
+.ov-handover svg { flex: none; fill: none; stroke: var(--soft); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ov-handover code { flex: none; }
+.lab.ov a.ov-card { display: grid; gap: 6px; padding: 13px 16px 14px; border-radius: 10px; background: var(--tile); text-decoration: none; transition: background-color 0.16s, transform 0.12s var(--ease-out); }
+.lab.ov a.ov-card:active { transform: scale(0.985); }
+@media (hover: hover) and (pointer: fine) { .lab.ov a.ov-card:hover { background: color-mix(in oklab, var(--paper) 7%, var(--tile)); } }
+.ov-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.ov-card__head b { font: 500 16px/1.3 var(--font-display); }
+.ov-card__head span, .ov-card__writes { font-size: 12.5px; color: var(--soft); }
+.ov-card__does { font-size: 14px; color: var(--ov-text); }
+.ov-card__data { display: grid; grid-template-columns: minmax(60px, 36%) minmax(0, 1fr); gap: 10px; align-items: center; font-size: 12.5px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.ov-track { display: block; block-size: 6px; border-radius: 0 3px 3px 0; background: rgb(255 255 255 / 0.08); }
+.ov-track > span { display: block; block-size: 100%; border-radius: 0 3px 3px 0; background: var(--blue); }
+.ov-path__fork { margin: 2px 0 10px; font-size: 13.5px; color: var(--ov-text); }
+.article .ov-branches { list-style: none; margin: 0; padding: 0 0 0 52px; display: grid; gap: 10px; }
+.article .ov-branches li { position: relative; margin: 0; }
+/* the rail the five stages hang from, and the stub that joins each one to it */
+.ov-branches li::before { content: ""; position: absolute; inset-inline-start: -24px; inset-block-start: 26px; inline-size: 24px; border-top: 1.5px solid var(--soft); }
+.ov-branches li::after { content: ""; position: absolute; inset-inline-start: -24px; inset-block: -10px 0; border-inline-start: 1.5px solid var(--soft); }
+.ov-branches li:last-child::after { inset-block-end: auto; block-size: 37px; }
+
+/* what each stage is told */
+.ov-keys--tiles { margin: 0; padding: 16px 20px 4px; }
+.ov-signals { padding: 4px 20px; }
+.ov-signal { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 6px 16px; padding: 14px 0; border-top: 1px solid var(--rule); }
+.ov-signal__name { grid-row: span 2; font-size: 15px; font-weight: 500; }
+.ov-signal__name span { display: block; font-size: 12.5px; font-weight: 400; color: var(--soft); }
+.ov-signal__strips { display: grid; gap: 5px; }
+.ov-signal__strips > span { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+.ov-signal__told { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--ov-text); }
+.ov-t { flex: none; display: inline-block; inline-size: 12px; block-size: 16px; border-radius: 3px; }
+/* a token with a right answer is filled and underlined, so the mark does not rest on colour alone */
+.ov-t--graded { background: var(--blue); box-shadow: inset 0 -3px 0 #b9d8f6; }
+.ov-t--taught { background: var(--blue); box-shadow: inset 0 -3px 0 #b9d8f6, inset 0 4px 0 var(--ov-ff); }
+.ov-t--read { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.32); }
+.ov-t--own { border-radius: 6px; background: #5b6877; }
+.ov-t--tool { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.32); background: repeating-linear-gradient(135deg, transparent 0 2px, rgb(255 255 255 / 0.3) 2px 3.5px); }
+.ov-chip { flex: none; margin-inline-start: 5px; padding: 0 8px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--ov-table); font: 400 12px/18px var(--font-text); color: var(--paper); white-space: nowrap; }
+.ov-keys .ov-chip { margin-inline-start: 0; }
+
+/* the learning rates: a dot on a log axis, one row per stage */
+.ov-rates { padding: 16px 34px 10px 20px; }
+.ov-rate { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 20px; align-items: stretch; min-block-size: 32px; }
+.ov-rate__name { align-self: center; font-size: 14px; }
+.ov-rate__plot { position: relative; border-inline-end: 1px solid var(--rule); background: linear-gradient(to right, var(--rule) 1px, transparent 1px) 0 0 / 20% 100%; }
+.ov-rate__dot { position: absolute; inset-block-start: 50%; inset-inline-start: calc(var(--at) * 100%); inline-size: 10px; block-size: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 2px var(--stage); }
+.ov-rate__dot b { position: absolute; inset-block-start: -5px; inset-inline-start: 17px; font: 500 12.5px/20px var(--font-mono); color: var(--paper); white-space: nowrap; }
+.ov-rate__dot--left b { inset-inline: auto 17px; }
+.ov-rate--axis { min-block-size: 26px; }
+.ov-rate--axis .ov-rate__plot { border: 0; background: none; }
+.ov-rate__tick { position: absolute; inset-block-start: 6px; inset-inline-start: calc(var(--at) * 100%); translate: -50% 0; font: 400 11.5px/1.4 var(--font-mono); color: var(--soft); }
+
+/* the two bar lists */
+.ov-bars { padding: 18px 20px 14px; }
+.ov-bars + .ov-bars { border-top: 1px solid var(--rule); }
+.ov-bar { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 16px; align-items: center; min-block-size: 30px; }
+.ov-bar__name { font-size: 14px; }
+.ov-bar__name span { margin-inline-start: 8px; font-size: 12.5px; color: var(--soft); }
+.ov-bar__plot { display: flex; align-items: center; gap: 8px; }
+.ov-bar__mark { flex: none; block-size: 12px; inline-size: calc(var(--share) * (100% - 44px)); min-inline-size: 2px; border-radius: 0 4px 4px 0; background: var(--blue); }
+.ov-bar__plot b { font: 500 13px/1 var(--font-text); font-variant-numeric: tabular-nums; }
+
+@container (width < 520px) {
+  .ov-map { grid-template-columns: minmax(0, 1fr); }
+  .ov-map__drawing { max-inline-size: 360px; margin-inline: auto; }
+  .ov-map__panel { min-block-size: 19em; }
+  .ov-signal { grid-template-columns: minmax(0, 1fr); }
+  .ov-signal__name { grid-row: auto; }
+  .ov-signal__name span { display: inline; margin-inline-start: 8px; }
+  .ov-rate { grid-template-columns: 6.5rem minmax(0, 1fr); gap: 14px; }
+  .ov-bar { grid-template-columns: minmax(0, 1fr); gap: 2px; padding-block: 5px; }
+  .article .ov-branches { padding-inline-start: 40px; }
+  .ov-handover { padding-inline-start: 10px; flex-wrap: wrap; }
+}
