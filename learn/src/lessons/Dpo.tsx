@@ -63,6 +63,7 @@ interface DpoResult {
       size_in_the_previous_run_of_this_script: number | null;
       the_loss_is_the_same_both_times?: boolean;
       in_32_bit?: { share_of_entries_that_differ: number; length_of_the_difference_over_the_length_of_the_gradient: number; the_loss_is_the_same_both_times: boolean };
+      with_attention_written_out?: { share_of_entries_that_differ: number; length_of_the_difference_over_the_length_of_the_gradient: number; size: number; cosine_with_the_gradient_through_the_fused_function: number };
     };
   };
   first_steps: {
@@ -637,7 +638,7 @@ export default function Dpo() {
                         weights and the first batch it computes the gradient through the
                         trainer’s 16-bit pass twice in one process.
                         {within
-                          ? <> The two differ in {pct(g.share_of_entries_that_differ, 1)} of their entries, and the difference is {pct(g.length_of_the_difference_over_the_length_of_the_gradient, 1)} of the gradient’s length. Nothing in that computation is drawn at random, so the first gradient of a run is already not repeatable on this card.{g.the_loss_is_the_same_both_times !== undefined ? (g.the_loss_is_the_same_both_times ? <> The loss comes out the same both times, so the forward pass repeats and the backward pass does not.</> : <> The loss differs as well, so the forward pass does not repeat either.</>) : null}{g.in_32_bit ? (g.in_32_bit.share_of_entries_that_differ === 0 ? <> With every number in 32 bits the two gradients are equal, entry for entry: the difference belongs to the 16-bit pass.</> : <> With every number in 32 bits the two gradients differ too, in {pct(g.in_32_bit.share_of_entries_that_differ, 1)} of their entries, by {sci(g.in_32_bit.length_of_the_difference_over_the_length_of_the_gradient)} of the gradient’s length. So the order of some sum is open in either precision, and 16-bit numbers make the difference {Math.round(g.length_of_the_difference_over_the_length_of_the_gradient / g.in_32_bit.length_of_the_difference_over_the_length_of_the_gradient).toLocaleString('en')} times larger.</>) : null}</>
+                          ? <> The two differ in {pct(g.share_of_entries_that_differ, 1)} of their entries, and the difference is {pct(g.length_of_the_difference_over_the_length_of_the_gradient, 1)} of the gradient’s length. Nothing in that computation is drawn at random, so the first gradient of a run is already not repeatable on this card.{g.the_loss_is_the_same_both_times !== undefined ? (g.the_loss_is_the_same_both_times ? <> The loss comes out the same both times, so the forward pass repeats and the backward pass does not.</> : <> The loss differs as well, so the forward pass does not repeat either.</>) : null}{g.in_32_bit ? (g.in_32_bit.share_of_entries_that_differ === 0 ? <> With every number in 32 bits the two gradients are equal, entry for entry: only the 16-bit pass fails to repeat.</> : <> With every number in 32 bits the two gradients differ too, in {pct(g.in_32_bit.share_of_entries_that_differ, 1)} of their entries, by {sci(g.in_32_bit.length_of_the_difference_over_the_length_of_the_gradient)} of the gradient’s length. So the order of some sum is open in either precision, and 16-bit numbers make the difference {Math.round(g.length_of_the_difference_over_the_length_of_the_gradient / g.in_32_bit.length_of_the_difference_over_the_length_of_the_gradient).toLocaleString('en')} times larger.</>) : null}</>
                           : <> The two are equal, entry for entry.</>}
                         {between
                           ? <> {within ? 'Between two runs of the script the same gradient differs as well' : 'Between two runs of the script they are not'}: its size was {before!.toFixed(3)} the last time the script ran and is {now.toFixed(3)} this time, from the same weights and the same batch. {within ? 'So' : 'So a process repeats itself, two processes do not, and'} two runs of the trainer can part at their first update.</>
@@ -645,9 +646,21 @@ export default function Dpo() {
                       </>
                     );
                   })(d.at_the_start.the_same_gradient_computed_again)}
-                  {' '}Lesson 12’s trainers set the same seed, also compute in 16 bits, and do repeat to
-                  the last bit. Which step of this trainer’s backward pass leaves its order open,
-                  and why theirs does not, was not traced.
+                  {(g => {
+                    const w = g?.with_attention_written_out;
+                    if (!g || !w || g.share_of_entries_that_differ === 0) return <> Lesson 12’s trainers set the same seed, also compute in 16 bits, and do repeat to the last bit. Which step of this trainer’s backward pass leaves its order open, and why theirs does not, was not traced.</>;
+                    return (
+                      <>
+                        {' '}The model’s code has two ways through attention. When it is given no
+                        padding mask, as by this trainer, it calls PyTorch’s fused attention
+                        function. When a mask holds padding, it writes the matrix products out
+                        itself. The same test with the written-out path
+                        {w.share_of_entries_that_differ === 0
+                          ? <> gives two 16-bit gradients that are equal, entry for entry. So on this card it is the backward pass of the fused function, in 16 bits, that does not repeat. That fits the other lessons. Lesson 12’s trainers set the same seed and also compute in 16 bits, but they pad the prompts of a batch to one length and pass the mask, which sends them down the written-out path whenever two prompts differ in length, and their runs repeat to the last bit. Lesson 9’s trainer passes no mask, and its second run was not its first. Why the fused function repeats in 32 bits and not in 16 was not traced.</>
+                          : <> still gives two gradients that differ, in {pct(w.share_of_entries_that_differ, 1)} of their entries and by {pct(w.length_of_the_difference_over_the_length_of_the_gradient, 1)} of the gradient’s length. So the fused function is not the place, or not the only one. Lesson 12’s trainers set the same seed, also compute in 16 bits, and do repeat to the last bit. Which step of this trainer’s backward pass leaves its order open, and why theirs does not, was not traced.</>}
+                      </>
+                    );
+                  })(d.at_the_start.the_same_gradient_computed_again)}
                 </p>
               )}
             </>

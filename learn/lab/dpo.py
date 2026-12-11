@@ -334,8 +334,28 @@ def measure(quick=False):
     g16_again = flat_gradient(policy, loss16_again)
     loss32_again = trainer_loss(policy, first_batches[:batch_size], autocast=False)[0]
     g32_again = flat_gradient(policy, loss32_again)
+    # With no padding mask, as here and in the trainer, the model sends attention through PyTorch's
+    # fused function. With a mask that holds zeros, as in lesson 12's trainers whenever the prompts
+    # of a batch differ in length, it takes the matrix products written out in its own code. The
+    # same test once more with the written-out path, to see whether the fused function is the place.
+    attentions = [m for m in policy.modules() if hasattr(m, "flash")]
+    fused = [m.flash for m in attentions]
+    for m in attentions:
+        m.flash = False
+    g16_written = flat_gradient(policy, trainer_loss(policy, first_batches[:batch_size])[0])
+    g16_written_again = flat_gradient(policy, trainer_loss(policy, first_batches[:batch_size])[0])
+    for m, was in zip(attentions, fused):
+        m.flash = was
+    with_attention_written_out = {
+        "attention_layers": len(attentions), "layers_that_use_the_fused_function_otherwise": sum(fused),
+        "size": g16_written.norm().item(), "share_of_entries_that_differ": (g16_written_again != g16_written).float().mean().item(),
+        "length_of_the_difference_over_the_length_of_the_gradient": ((g16_written_again - g16_written).norm() / g16_written.norm()).item(),
+        "cosine_with_the_gradient_through_the_fused_function": (torch.dot(g16_written, g16) / (g16_written.norm() * g16.norm())).item(),
+    }
+    del g16_written, g16_written_again
     last_result = DATA / "dpo_quick.json" if quick else OUT
     the_same_gradient_again = {
+        "with_attention_written_out": with_attention_written_out,
         "size": g16_again.norm().item(), "share_of_entries_that_differ": (g16_again != g16).float().mean().item(),
         "length_of_the_difference_over_the_length_of_the_gradient": ((g16_again - g16).norm() / g16.norm()).item(),
         "size_in_the_previous_run_of_this_script": json.loads(last_result.read_text(encoding="utf-8")).get("at_the_start", {}).get("gradient_as_the_trainer_computes_it") if last_result.exists() else None,

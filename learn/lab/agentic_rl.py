@@ -914,10 +914,35 @@ def paired(a, b, key=lambda p: mean([r["reward"] for r in p["rollouts"]])):
 
 def one_character_only(prompts):
     """The rollouts whose whole text is one character written over and over, and which characters those are."""
-    texts = ["".join(t["text"] for t in r["turns"]) for p in prompts for r in p["rollouts"]]
-    single = [text[0] for text in texts if len(text) > 1 and len(set(text)) == 1]
+    rollouts = [("".join(t["text"] for t in r["turns"]), r["reward"]) for p in prompts for r in p["rollouts"]]
+    of_one = [(text[0], reward) for text, reward in rollouts if len(text) > 1 and len(set(text)) == 1]
+    single = [c for c, _ in of_one]
     counts = {c: single.count(c) for c in sorted(set(single), key=single.count, reverse=True)[:3]}
-    return {"rollouts": len(texts), "writing_one_character_only": len(single), "characters": [[c, k] for c, k in counts.items()]}
+    return {"rollouts": len(rollouts), "writing_one_character_only": len(single), "characters": [[c, k] for c, k in counts.items()],
+            # The trainer limits a reward to the range from -3 to 3.
+            "of_those_with_the_reward_at_its_lower_limit": sum(reward <= -3.0 for _, reward in of_one)}
+
+
+def moves_between_saved_steps(name):
+    """How far the stored weights of a run moved from one saved step to the next, as the length of the difference. Needs no GPU.
+
+    The files store 16-bit values, so a weight that moved by less than half a 16-bit step shows no move here.
+    """
+    import torch
+
+    load = lambda path: {k: v.float() for k, v in torch.load(path, map_location="cpu", weights_only=True).items()}  # noqa: E731
+    files = sorted((RUNS / name).glob("step_*.pth"), key=lambda p: int(p.stem.split("_")[1]))
+    before, at, out = load(MODELS["start"][1]), 0, []
+    table = before["model.embed_tokens.weight"]
+    # The output layer shares its weights with the embedding table and is stored a second time: count it once.
+    keys = [k for k, v in before.items() if k == "model.embed_tokens.weight" or v.shape != table.shape or not torch.equal(v, table)]
+    for path in files:
+        now, step = load(path), int(path.stem.split("_")[1])
+        out.append({"from_step": at, "to_step": step,
+                    "length_of_the_move": sum(((now[k] - before[k]) ** 2).sum().item() for k in keys) ** 0.5,
+                    "share_of_stored_values_changed": sum((now[k] != before[k]).sum().item() for k in keys) / sum(before[k].numel() for k in keys)})
+        before, at = now, step
+    return out
 
 
 def origin_of_the_released_weights():
@@ -942,7 +967,7 @@ def origin_of_the_released_weights():
 
 
 def parse_log(path):
-    names = {"Reward": "reward", "KL": "gap_to_the_reference", "GrpStd": "spread_within_a_group", "AdvStd": "advantage_spread", "Loss": "loss", "AvgLen": "tokens_in_the_loss"}
+    names = {"Reward": "reward", "KL": "gap_to_the_reference", "GrpStd": "spread_within_a_group", "AdvStd": "advantage_spread", "Loss": "loss", "AvgLen": "tokens_in_the_loss", "LR": "learning_rate"}
     out = {v: [] for v in names.values()}
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         if "Reward:" not in line:
@@ -1011,6 +1036,7 @@ def measure():
         facts = json.loads(record.read_text(encoding="utf-8"))
         memory = RUNS / name / "card_memory.json"
         out["runs"].append({"name": name, "seconds": facts["seconds"], "exit_code": facts["exit_code"], "gpu": facts["gpu"], "log": parse_log(log),
+                            "moves_between_saved_steps": moves_between_saved_steps(name),
                             "card_memory": json.loads(memory.read_text(encoding="utf-8")) if memory.exists() else None})
     RESULT.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     print("wrote", RESULT.relative_to(REPO), "missing:", out["missing"] or "nothing")

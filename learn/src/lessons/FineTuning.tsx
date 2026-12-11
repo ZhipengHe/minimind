@@ -3,7 +3,7 @@ import utilsSource from '@repo/trainer/trainer_utils.py?raw';
 import { Check, Code, Experiment, NeedsResult, Predict, Tex, useResult } from '../components';
 import { pickReferences } from '../references';
 import { Deeper, makeReferences } from '../theory';
-import { FineTuningRun, englishFor, type Reply, type TuningSnapshot, type TwoForms, type TwoFormsSide } from './FineTuningDemos';
+import { FineTuningRun, englishFor, type DepthCell, type Reply, type TuningSnapshot, type TwoForms, type TwoFormsSide } from './FineTuningDemos';
 import './pretraining.css';
 
 interface Budget { steps: number; updates: number; sum_of_learning_rates: number }
@@ -390,7 +390,7 @@ export default function FineTuning() {
                       is {f3(zero.graded_loss_per_token_before_the_edge)} before
                       the {ordinal(at)} token and {f3(zero.graded_loss_per_token_from_the_edge_on)} from it
                       on.
-                      {zero.graded_loss_per_token_from_the_edge_on > zero.graded_loss_per_token_before_the_edge ? <> The later places cost more: nothing the model was trained on reached them.</> : null}
+                      {zero.graded_loss_per_token_from_the_edge_on > zero.graded_loss_per_token_before_the_edge ? <> The later places cost more: nothing the model was trained on reached them.{zero.reply_in_two_forms.parts_of_the_difference?.at_the_costly_distance_from_the_reply_s_start_marker ? <> They also hold the same habit a second time. The section on the run finds that the model expects a text to end as many tokens after a later start marker as after the first, and the template writes one for every turn.</> : null}</> : null}
                       {' '}So part of what fine-tuning has to do has nothing to do with conversations. The
                       section on the run keeps the two sides apart where it matters.
                     </p>
@@ -669,7 +669,7 @@ export default function FineTuning() {
       <Experiment<FineTuningResult>
         command={RUN}
         result="fine_tuning.json"
-        what={<>The {data ? n(data.snapshots[0].reply_in_two_forms.conversations) : ''} held-back conversations that are one question and one answer, with no system turn, tools or written reasoning, and short enough not to be cut. Every snapshot scores each of them twice: rendered through the chat template, and as the question followed directly by the reply. The reply is the same tokens in both. Losses are per reply token, averaged per conversation, and the fourth column is the difference per conversation with its standard error.{data?.position && data.snapshots[0].reply_in_two_forms.before_the_edge ? <> The last two columns take that difference on part of the reply: on the reply tokens that stand before the {ordinal(data.position.edge + 1)} token in both forms, and on those that stand past the {ordinal(pastCostly(data.position))} in both, for the conversations with at least 20 such tokens.</> : null}</>}
+        what={<>The {data ? n(data.snapshots[0].reply_in_two_forms.conversations) : ''} held-back conversations that are one question and one answer, with no system turn, tools or written reasoning, and short enough not to be cut. Every snapshot scores each of them twice: rendered through the chat template, and as the question followed directly by the reply. The reply is the same tokens in both. Losses are per reply token, averaged per conversation, and the fourth column is the difference per conversation with its standard error.{data?.position && data.snapshots[0].reply_in_two_forms.before_the_edge ? <> The last two columns take that difference on part of the reply: on the reply tokens that stand before the {ordinal(data.position.edge + 1)} token in both forms, and on those that stand past the {ordinal(pastCostly(data.position))} in both{data.snapshots[0].reply_in_two_forms.parts_of_the_difference?.at_the_costly_distance_from_the_reply_s_start_marker ? ', without the few tokens that the text below the table calls the second meeting' : ''}, for the conversations with at least 20 such tokens.</> : null}</>}
       >
         {d => {
           const fresh = unseen(d);
@@ -711,10 +711,22 @@ export default function FineTuning() {
                 const lb = last.reply_in_two_forms.before_the_edge, la = last.reply_in_two_forms.past_the_costly_places;
                 if (!zb || !za || !fb || !fa || !lb || !la || !d.position || zero.share_of_reply_tokens_from_the_edge_on_as_plain_text === undefined) return null;
                 const at = ordinal(d.position.edge + 1), past = ordinal(pastCostly(d.position));
-                const gap = (t: TwoFormsSide) => <>{signed(t.difference_per_conversation)} ± {f3(t.difference_standard_error)}</>;
+                const gap = (t: { difference_per_conversation: number; difference_standard_error: number }) => <>{signed(t.difference_per_conversation)} ± {f3(t.difference_standard_error)}</>;
                 const parts = zero.parts_of_the_difference;
                 const part = (v: { mean: number; standard_error: number }) => <>{signed(v.mean)} ± {f3(v.standard_error)}</>;
+                const list = (v: string[]) => v.join(', ').replace(/, ([^,]*)$/, ' and $1');
+                // The same costly places, counted from the start marker that opens the assistant's turn.
+                const costly = d.position.costly_places ?? [];
+                const near = zero.by_distance_from_the_reply_s_start_marker ?? [];
+                const met = near.filter(p => costly.includes(p.distance)), beside = near.filter(p => !costly.includes(p.distance));
+                const later = (first.reply_in_two_forms.by_distance_from_the_reply_s_start_marker ?? []).filter(p => costly.includes(p.distance));
+                const second = parts?.at_the_costly_distance_from_the_reply_s_start_marker;
+                const twice = !!second && met.length > 0 && beside.length > 0
+                  && Math.min(...met.map(p => p.through_the_template)) > 1.5 * Math.max(...beside.map(p => p.through_the_template))
+                  && met.every(p => p.through_the_template > 2 * p.after_the_question_as_plain_text);
+                const both = zero.on_the_conversations_counted_on_both_sides;
                 return (
+                  <>
                   <p>
                     The plain form is like a pretraining text in what it holds and not in how long it
                     is. In it, {pct(zero.share_of_reply_tokens_from_the_edge_on_as_plain_text, 1)} of a
@@ -722,34 +734,79 @@ export default function FineTuning() {
                     text to be over. The two forms also put the same reply token at different places,
                     because the template’s markers push it back. The few places that cost the
                     pretrained model most, the {at} to the {past}, therefore fall on different reply
-                    tokens in the two forms, and a comparison token by token has to keep three cases
-                    apart. The last two columns give two of them. On reply tokens that stand before
+                    tokens in the two forms.
+                    {twice && second && (
+                      <>
+                        {' '}And the template form meets them twice. A pretraining text has one start
+                        marker, at its beginning. The template writes a second one to open the
+                        assistant’s turn, and the pretrained model expects a text to end as many
+                        tokens after that marker as after the first. The reply tokens that
+                        stand {list(met.map(p => n(p.distance)))} tokens after it
+                        cost {list(met.map(p => f2(p.through_the_template)))} nats through the template,
+                        where the same tokens cost {list(met.map(p => f2(p.after_the_question_as_plain_text)))} in
+                        the plain form and the reply tokens just before and after them
+                        cost {f2(Math.min(...beside.map(p => p.through_the_template)))} to {f2(Math.max(...beside.map(p => p.through_the_template)))} through
+                        the template.{later.length === met.length ? <> At step {n(first.step)} the same tokens cost {list(later.map(p => f2(p.through_the_template)))}.</> : null} That
+                        the model counts from the marker is a reading of this step in the loss. No
+                        other explanation was tested.
+                      </>
+                    )}
+                  </p>
+                  <p>
+                    A comparison token by token therefore keeps {twice ? 'four' : 'three'} cases
+                    apart, and the last two columns give two of them. On reply tokens that stand before
                     the {at} in both forms ({n(zb.conversations)} conversations) the template
                     costs {gap(zb)} before fine-tuning, {gap(fb)} at step {n(first.step)} and {gap(lb)} at
                     step {n(last.step)}. On reply tokens past the {past} in both
-                    forms ({n(za.conversations)} conversations) the three
+                    forms{twice ? ', with the tokens of the second meeting left out' : ''} ({n(za.conversations)} conversations) the three
                     are {gap(za)}, {gap(fa)} and {gap(la)}.
                     {parts && (
                       <>
-                        {' '}The third case is the rest: tokens that stand at one of the costly places
-                        in one form, or between the two. What each case adds to the difference over
-                        all positions can be counted, and the three add up to it. Before fine-tuning
-                        the tokens before the {at} add {part(parts.before_the_edge)}, the tokens past
-                        the {past} {part(parts.past_the_costly_places)}, and the
-                        rest {part(parts.around_the_costly_places)}.
+                        {' '}The {twice ? 'other cases are' : 'third case is'} the tokens that stand at one of the costly places
+                        in one form, or between the two{twice ? <>, and the tokens of the second meeting, which {n(zero.conversations_with_a_token_at_the_costly_distance_from_the_reply_s_start_marker ?? 0)} of the {n(zero.conversations)} conversations are long enough to have</> : ''}. What each case adds to the difference over
+                        all positions can be counted, and they add up to it. Before fine-tuning
+                        the tokens before the {at} add {part(parts.before_the_edge)}, the tokens at or between the costly places {part(parts.around_the_costly_places)}{twice && second ? <>, the tokens of the second meeting {part(second)}</> : ''} and
+                        the other tokens past the {past} {part(parts.past_the_costly_places)}.
                         {within(parts.around_the_costly_places.mean, parts.around_the_costly_places.standard_error)
-                          ? <> The rest adds nothing that can be told from zero: each form meets the costly places once, on different tokens, and the two meetings cancel.</>
+                          ? <> At the first meeting each form pays once, on different tokens, and the two cancel.</>
                           : null}
-                        {parts.past_the_costly_places.mean > parts.before_the_edge.mean && zero.difference_per_conversation > 0 && zb.difference_per_conversation > 0
-                          ? <> So {pct(parts.past_the_costly_places.mean / zero.difference_per_conversation)} of the template’s cost before fine-tuning arises past the pretraining window, at places the pretrained model never read a token at. Per token the template costs {Math.round(za.difference_per_conversation / zb.difference_per_conversation)} times as much there as inside the window. What the markers cost the pretrained model on text of a length it was trained on is the smaller number, {signed(zb.difference_per_conversation)}.</>
+                        {twice && second && zero.difference_per_conversation > 0 && second.mean > Math.max(parts.before_the_edge.mean, parts.past_the_costly_places.mean)
+                          ? <> So {pct(second.mean / zero.difference_per_conversation)} of the template’s cost before fine-tuning is the habit of ending a text, set off a second time on {met.length} tokens of a conversation. {pct(parts.before_the_edge.mean / zero.difference_per_conversation)} comes from the tokens inside the window and {pct(parts.past_the_costly_places.mean / zero.difference_per_conversation)} from every other token past it. Apart from that habit the markers cost the pretrained model little on either side of the edge.{both?.before_the_edge && both.past_the_costly_places ? <> In the {n(both.before_the_edge.conversations)} conversations counted on both sides the two columns read {gap(both.before_the_edge)} inside the window and {gap(both.past_the_costly_places)} past it.</> : null}</>
                           : null}
                       </>
                     )}
-                    {lb.difference_per_conversation < -2 * lb.difference_standard_error && within(la.difference_per_conversation, la.difference_standard_error)
-                      ? <> And the advantage the template has later is found only inside the window: past it the two forms cost the same.</>
-                      : lb.difference_per_conversation < -2 * lb.difference_standard_error && la.difference_per_conversation < -2 * la.difference_standard_error
-                        ? <> The advantage the template has later is found on both sides, and at step {n(last.step)} it is {(lb.difference_per_conversation / la.difference_per_conversation).toFixed(1)} times as large inside the window as past it.</>
-                        : null}
+                  </p>
+                  </>
+                );
+              })()}
+              {(() => {
+                // The template's later advantage by how far into its reply a token stands.
+                const depths = last.reply_in_two_forms.by_depth_into_the_reply, before = zero.by_depth_into_the_reply;
+                if (!depths || !before || depths.length < 3 || !d.position) return null;
+                const opening = depths[0], deep = depths[depths.length - 1], opening0 = before[0], deep0 = before[before.length - 1];
+                if (!opening.either_side || !deep.before_the_edge || !deep.past_the_costly_places || !opening0.either_side || !deep0.either_side) return null;
+                const cell = (c: DepthCell) => <>{signed(c.difference_per_conversation)} ± {f3(c.difference_standard_error)}</>;
+                const span = (r: { from: number; to: number | null }) => (r.to === null ? `from the ${ordinal(r.from)} on` : `${n(r.from)} to ${n(r.to)}`);
+                const steady = Math.abs(deep.before_the_edge.difference_per_conversation - deep.past_the_costly_places.difference_per_conversation)
+                  <= 2 * Math.hypot(deep.before_the_edge.difference_standard_error, deep.past_the_costly_places.difference_standard_error);
+                const front = Math.abs(opening.either_side.difference_per_conversation) > 5 * Math.abs(deep.before_the_edge.difference_per_conversation);
+                if (!front) return null;
+                return (
+                  <p>
+                    The two columns differ later in the run as well, and the edge of the window is not
+                    the reason. What the template gives a reply depends on how far into the reply a
+                    token stands. At step {n(last.step)}, by the rank of a token in its reply and with
+                    the costly places left out, the difference
+                    is {depths.filter(r => r.either_side).map((r, i, all) => <span key={r.from}>{i > 0 ? (i === all.length - 1 ? ' and ' : ', ') : ''}{signed(r.either_side!.difference_per_conversation)} on tokens {span(r)}</span>)}.
+                    {' '}From the {ordinal(deep.from)} reply token on it is {cell(deep.before_the_edge)} where
+                    the token stands inside the window and {cell(deep.past_the_costly_places)} where it
+                    stands past it{steady ? ', which the errors do not tell apart' : ''}. A reply always
+                    opens inside the window, so the column for the tokens before the {ordinal(d.position.edge + 1)} holds
+                    every opening and the other column holds none. Before fine-tuning the cost of the
+                    template lies in the same place: {cell(opening0.either_side)} on the
+                    first {n(opening0.to ?? 0)} reply tokens and {cell(deep0.either_side)} from
+                    the {ordinal(deep0.from)} on. Whatever the markers do to the prediction of a reply, they do
+                    most of it near themselves.
                   </p>
                 );
               })()}

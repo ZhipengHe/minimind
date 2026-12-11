@@ -300,42 +300,85 @@ def main(quick=False):
             continue
         plain_rows.append((plain + [tok.pad_token_id] * (max_len - len(plain)), None))
         template_rows.append(row)
-        reply_places.append((places, list(range(1 + len(question), len(plain)))))
+        # The template opens the assistant's turn with a start marker of its own: the last one before the reply.
+        marker = max(j for j in range(places[0]) if row[0][j] == START)
+        reply_places.append((places, list(range(1 + len(question), len(plain))), marker))
     print("conversations of one question and one answer", len(plain_rows), flush=True)
 
     ENOUGH = 20  # reply tokens a conversation must have on one side of the edge to be counted there
+    FEW = 10  # reply tokens a conversation must have in one stretch of the reply to be counted there
+    DEPTHS = [(1, 20), (21, 50), (51, 100), (101, 200), (201, None)]  # a token's rank in its reply
+    SECOND_MEETING = "at_the_costly_distance_from_the_reply_s_start_marker"
 
     def reply_in_two_forms(model):
         """The same reply tokens in both forms, also apart by where a token stands.
 
         The template form puts a reply token later than the plain form does, by the tokens of its
         markers, so the places at which the starting model expects a text to end fall on different
-        reply tokens in the two forms. Three cases are kept apart: a token before the edge in both
-        forms, a token past those places in both forms, and the rest, which stand at those places
-        in one form or between the two.
+        reply tokens in the two forms. The template form also holds a second start marker, the one
+        that opens the assistant's turn, and the costly places may be counted from it as well.
+        Four cases are kept apart: a token before the edge in both forms, a token at or between
+        the costly places counted from the start of the text, a token at the same distances from
+        the start marker of the assistant's turn, and every other token past the costly places.
         """
-        zone_of = lambda p: "before_the_edge" if max(p) < edge else "past_the_costly_places" if min(p) >= past_the_costly_places else "around_the_costly_places"  # noqa: E731
-        sides = {"all": ([], []), "before_the_edge": ([], []), "past_the_costly_places": ([], [])}
-        shares = {zone: [] for zone in ("before_the_edge", "around_the_costly_places", "past_the_costly_places")}
-        for (in_template, in_plain), a, b in zip(reply_places, token_losses(model, template_rows), token_losses(model, plain_rows)):
+        def zone_of(p, marker):
+            if max(p) < edge:
+                return "before_the_edge"
+            if min(p) < past_the_costly_places:
+                return "around_the_costly_places"
+            return SECOND_MEETING if p[0] - marker in costly else "past_the_costly_places"
+
+        columns = ("before_the_edge", "past_the_costly_places")
+        sides = {"all": ([], []), **{side: ([], []) for side in columns}}
+        shares = {zone: [] for zone in ("before_the_edge", "around_the_costly_places", SECOND_MEETING, "past_the_costly_places")}
+        in_both = ([], [])  # the two columns again, on the conversations that are counted in both
+        depth = {(span, side): [] for span in DEPTHS for side in ("either_side",) + columns}
+        near = {d: ([], []) for d in range(min(costly) - 4, max(costly) + 5)} if costly else {}
+        with_a_second_meeting = 0
+        for (in_template, in_plain, marker), a, b in zip(reply_places, token_losses(model, template_rows), token_losses(model, plain_rows)):
             pairs = list(zip(in_template, in_plain))
-            chosen = {"all": pairs, **{zone: [p for p in pairs if zone_of(p) == zone] for zone in shares}}
+            zones = [zone_of(p, marker) for p in pairs]
+            chosen = {"all": pairs, **{zone: [p for p, z in zip(pairs, zones) if z == zone] for zone in shares}}
+            with_a_second_meeting += bool(chosen[SECOND_MEETING])
             for side, (through, as_text) in sides.items():
                 if side == "all" or len(chosen[side]) >= ENOUGH:
                     through.append(mean([a[j] for j, _ in chosen[side]]))
                     as_text.append(mean([b[j] for _, j in chosen[side]]))
-            # What the tokens of each case add to this conversation's difference: the three sum to it.
+            if all(len(chosen[side]) >= ENOUGH for side in columns):
+                for values, side in zip(in_both, columns):
+                    values.append(mean([a[j] - b[k] for j, k in chosen[side]]))
+            # What the tokens of each case add to this conversation's difference: the four sum to it.
             for zone in shares:
                 shares[zone].append(sum(a[j] - b[k] for j, k in chosen[zone]) / len(pairs))
+            # The same difference by how far into its reply a token stands, with the costly places left out.
+            for lo, hi in DEPTHS:
+                here = [(a[j] - b[k], z) for rank, ((j, k), z) in enumerate(zip(pairs, zones), 1) if rank >= lo and (hi is None or rank <= hi) and z in columns]
+                for side in ("either_side",) + columns:
+                    gaps = [gap for gap, z in here if side in ("either_side", z)]
+                    if len(gaps) >= FEW:
+                        depth[((lo, hi), side)].append(mean(gaps))
+            # Around the costly distances from the assistant's start marker, the loss of each form on the same reply tokens.
+            for (j, k), z in zip(pairs, zones):
+                if z in (SECOND_MEETING, "past_the_costly_places") and j - marker in near:
+                    near[j - marker][0].append(a[j])
+                    near[j - marker][1].append(b[k])
 
         def summary(through, as_text):
             gap = [a - b for a, b in zip(through, as_text)]
             return {"through_the_template": mean(through), "after_the_question_as_plain_text": mean(as_text),
                     "difference_per_conversation": mean(gap), "difference_standard_error": stderr(gap), "conversations": len(gap)}
 
+        def cell(values):
+            return {"difference_per_conversation": mean(values), "difference_standard_error": stderr(values), "conversations": len(values)} if len(values) > 1 else None
+
         return {**summary(*sides["all"]), "before_the_edge": summary(*sides["before_the_edge"]), "past_the_costly_places": summary(*sides["past_the_costly_places"]),
+                "on_the_conversations_counted_on_both_sides": {side: cell(values) for side, values in zip(columns, in_both)},
                 "parts_of_the_difference": {zone: {"mean": mean(values), "standard_error": stderr(values)} for zone, values in shares.items()},
-                "share_of_reply_tokens_from_the_edge_on_as_plain_text": mean([mean([j >= edge for j in in_plain]) for _, in_plain in reply_places])}
+                "conversations_with_a_token_at_the_costly_distance_from_the_reply_s_start_marker": with_a_second_meeting,
+                "by_depth_into_the_reply": [{"from": lo, "to": hi, **{side: cell(depth[((lo, hi), side)]) for side in ("either_side",) + columns}} for lo, hi in DEPTHS],
+                "by_distance_from_the_reply_s_start_marker": [
+                    {"distance": d, "through_the_template": mean(x), "after_the_question_as_plain_text": mean(y), "tokens": len(x)} for d, (x, y) in near.items() if x],
+                "share_of_reply_tokens_from_the_edge_on_as_plain_text": mean([mean([j >= edge for j in in_plain]) for _, in_plain, _ in reply_places])}
 
     # ---- pretraining texts, in the order of this machine's pretraining run -----------------
     pre = PretrainDataset(str(REPO / "dataset" / "pretrain_t2t_mini.jsonl"), tok, max_length=default(PRETRAINER, "max_seq_len", int))

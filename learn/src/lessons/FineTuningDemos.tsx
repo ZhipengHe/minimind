@@ -9,8 +9,14 @@ export interface TwoFormsSide { through_the_template: number; after_the_question
 /** The edge is the last position of the pretraining window: positions before it were covered by pretraining text, positions from it on were not. */
 export interface TwoForms extends TwoFormsSide {
   before_the_edge?: TwoFormsSide; past_the_costly_places?: TwoFormsSide; share_of_reply_tokens_from_the_edge_on_as_plain_text?: number;
-  parts_of_the_difference?: Record<'before_the_edge' | 'around_the_costly_places' | 'past_the_costly_places', { mean: number; standard_error: number }>;
+  parts_of_the_difference?: Record<'before_the_edge' | 'around_the_costly_places' | 'past_the_costly_places', { mean: number; standard_error: number }>
+    & { at_the_costly_distance_from_the_reply_s_start_marker?: { mean: number; standard_error: number } };
+  conversations_with_a_token_at_the_costly_distance_from_the_reply_s_start_marker?: number;
+  on_the_conversations_counted_on_both_sides?: Record<'before_the_edge' | 'past_the_costly_places', DepthCell | null>;
+  by_depth_into_the_reply?: ({ from: number; to: number | null } & Record<'either_side' | 'before_the_edge' | 'past_the_costly_places', DepthCell | null>)[];
+  by_distance_from_the_reply_s_start_marker?: { distance: number; through_the_template: number; after_the_question_as_plain_text: number; tokens: number }[];
 }
+export interface DepthCell { difference_per_conversation: number; difference_standard_error: number; conversations: number }
 export interface TuningSnapshot {
   graded_loss_before_the_edge?: number; graded_loss_before_the_edge_standard_error?: number;
   graded_change_before_the_edge_from_the_snapshot_before?: number | null; graded_change_before_the_edge_standard_error?: number | null;

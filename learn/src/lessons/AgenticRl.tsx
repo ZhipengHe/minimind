@@ -76,7 +76,7 @@ interface Summary {
   };
 }
 type Group = 'with_tools' | 'without_tools' | 'with_tools_and_no_earlier_turns' | 'with_tools_after_earlier_turns';
-type Scored = { name: string; weights: string; longest_turn: number; one_character_only?: { rollouts: number; writing_one_character_only: number; characters: [string, number][] } } & Record<Group, Summary | null>;
+type Scored = { name: string; weights: string; longest_turn: number; one_character_only?: { rollouts: number; writing_one_character_only: number; characters: [string, number][]; of_those_with_the_reward_at_its_lower_limit?: number } } & Record<Group, Summary | null>;
 interface Diff { prompts: number; difference: number | null; standard_error: number | null }
 type Pair = { from: string; to: string } & Record<Group, { reward: Diff; share_of_values_found?: Diff; more_weather_calls_than_temperatures?: Diff; final_answer_loops_on_weather_prompts?: Diff }>;
 interface UpdateStep {
@@ -91,7 +91,8 @@ interface Update {
   longest_turn: number; largest_gap_between_the_logged_and_the_recomputed_loss: number;
 }
 interface Run {
-  name: string; seconds: number; exit_code: number; log: Record<'reward' | 'gap_to_the_reference' | 'spread_within_a_group' | 'advantage_spread' | 'loss' | 'tokens_in_the_loss', number[]>;
+  name: string; seconds: number; exit_code: number; log: Record<'reward' | 'gap_to_the_reference' | 'spread_within_a_group' | 'advantage_spread' | 'loss' | 'tokens_in_the_loss', number[]> & { learning_rate?: number[] };
+  moves_between_saved_steps?: { from_step: number; to_step: number; length_of_the_move: number; share_of_stored_values_changed: number }[];
   card_memory: { peak_mib: number; card_mib: number } | null;
 }
 interface AgenticResult {
@@ -141,7 +142,7 @@ const strip = (t: Tokens) => [
 function binned(run: Run, width: number) {
   const out: RunLine<'reward' | 'spread' | 'tokens' | 'gap'>['points'] = [];
   for (let from = 0; from + width <= run.log.reward.length; from += width) {
-    const part = (key: keyof Run['log']) => run.log[key].slice(from, from + width);
+    const part = (key: Exclude<keyof Run['log'], 'learning_rate'>) => run.log[key].slice(from, from + width);
     const r = part('reward'), centre = mean(r);
     out.push({
       step: from + width,
@@ -1124,6 +1125,11 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                 const one = d.models[r.name]?.one_character_only;
                 const character = one?.characters[0]?.[0];
                 const lasting = tail >= 10 && settled.length >= 10;
+                // What the penalty would be if the gap of the log were the gap of every token.
+                const even = gap.map(g => Math.exp(g) - g - 1);
+                const uneven = settled.length ? mean(penalty) / mean(even) : 0;
+                const moves = r.moves_between_saved_steps, rates = r.log.learning_rate;
+                const sci = (v: number) => v.toExponential(1).replace('e-', ' × 10⁻').replace(/⁻(\d+)$/, (_, e: string) => `⁻${[...e].map(c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(c)]).join('')}`);
                 return (
                   <>
                     <p>
@@ -1147,33 +1153,50 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                       )}
                     </p>
                     {lasting && (
+                      <>
                       <p>
-                        What is left of the loss in a step with one reward is the penalty that
-                        holds the model near its starting weights. Divided by its weight
-                        of {d.options.beta}, the logged loss of those steps puts it
+                        What is left of the loss in a step with one reward is the penalty. It
+                        compares the two models on the tokens that were drawn, and only on
+                        those: for each, the starting model’s log-probability minus the trained
+                        model’s is a gap d, and the token is charged e<sup>d</sup> − d − 1.
+                        Divided by its weight of {d.options.beta}, the logged loss of those steps
+                        puts the penalty
                         between {Math.min(...penalty).toFixed(3)} and {Math.max(...penalty).toFixed(3)} per
-                        graded token. The log’s KL column, which is the starting model’s
-                        log-probability of a drawn token minus the trained model’s, averaged over
-                        the graded tokens, lies between {signed(Math.min(...gap))} and {signed(Math.max(...gap))}.
-                        {Math.max(...gap) < 0 && <> The starting model, reading the same sequences, finds the drawn tokens a little less likely than the model that drew them does. The penalty grows with that distance, so the one term that could pull the run back is small where the run has settled.</>}
+                        graded token. The log’s KL column is the gap averaged over the graded
+                        tokens, and it lies between {signed(Math.min(...gap))} and {signed(Math.max(...gap))}.
+                        {Math.max(...gap) < 0 && <> On average the starting model, reading the same sequences, finds the drawn tokens a little less likely than the model that drew them does.</>}
+                        {uneven > 2 && <> The average hides most of it. A gap of the logged size at every token would be charged {mean(even).toFixed(4)} on average over these steps, and the logged penalty averages {mean(penalty).toFixed(3)}, {uneven.toFixed(0)} times as much. So the gap is far from even over the tokens of a rollout. Where in a rollout it sits was not measured.</>}
+                        {' '}Either way the term that could pull the run back is small where the
+                        run has settled, and it is blind to what the model no longer writes: once
+                        every drawn token is of one kind, it compares the two models on that
+                        kind alone.
+                      </p>
+                      <p>
                         {one && one.writing_one_character_only > 0.9 * one.rollouts && (
                           <>
-                            {' '}The weights of the last step show what the rollouts
-                            were. On the held-out prompts, {one.writing_one_character_only === one.rollouts ? `all ${n(one.rollouts)}` : `${n(one.writing_one_character_only)} of ${n(one.rollouts)}`} of
+                            The weights of the last step show what the rollouts had
+                            become. On the held-out prompts, {one.writing_one_character_only === one.rollouts ? `all ${n(one.rollouts)}` : `${n(one.writing_one_character_only)} of ${n(one.rollouts)}`} of
                             their rollouts are one character written to the
                             limit{character === '\n' ? ', a line break' : character ? <>, <code>{character}</code></> : ''}.
                             {character && character.trim() === '' && (
-                              <> The trainer strips blank space before it scores, so each of them is an empty answer: {signed(-0.5, 1)} from the length rule and the reward model’s score of no answer at all, which depends on the prompt and not on the rollout. That is the one reward {d.options.num_generations} times.</>
+                              <> The trainer strips blank space before it scores, so each of them is an empty answer: {signed(-0.5, 1)} from the length rule and the reward model’s score of no answer at all, which depends on the prompt and not on the rollout{one.of_those_with_the_reward_at_its_lower_limit ? <>, with the sum held at the trainer’s lower limit of −3 in {n(one.of_those_with_the_reward_at_its_lower_limit)} of them</> : null}. That is the one reward {d.options.num_generations} times.</>
                             )}
+                            {' '}The rollouts of the training steps were not stored, and the weights
+                            saved at earlier steps were not scored, so the log is what says that
+                            the steps since step {n(from + 1)} looked the same to the reward.
                           </>
                         )}
                         {' '}One of lesson 12’s two trainers ended its run at 50 times its rate
                         in a state of this kind, with one token written to the cap. Like that
                         run, this one takes steps {d.split ? d.split.rate_factor : 50} times as
                         large as a default run’s. It shows that this state exists and that the
-                        penalty did not lead out of it at this rate in the steps that were
-                        left. It does not show that a default run arrives there.
+                        run did not leave it in the steps that were left.
+                        {moves && moves.length > 1 && rates && (
+                          <> The penalty is not the only reason. The schedule lowered the learning rate from {sci(rates[from])} at step {n(from + 1)} to {sci(rates[rates.length - 1])} at the last step, and the saved weights came to rest: taken over all the weights as the files store them, the length of their move was {moves.map(m => m.length_of_the_move.toFixed(3)).join(', ').replace(/, ([^,]*)$/, ' and $1')} over the stretches that end at steps {moves.map(m => n(m.to_step)).join(', ').replace(/, ([^,]*)$/, ' and $1')}. The files hold 16-bit values, so a move under half a 16-bit step does not show in them.</>
+                        )}
+                        {' '}None of this shows that a default run arrives there.
                       </p>
+                      </>
                     )}
                   </>
                 );
