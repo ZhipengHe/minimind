@@ -1,11 +1,12 @@
-import type { ReactNode } from 'react';
 import engineSource from '@repo/trainer/rollout_engine.py?raw';
 import grpoSource from '@repo/trainer/train_grpo.py?raw';
 import ppoSource from '@repo/trainer/train_ppo.py?raw';
 import { Check, Code, Experiment, NeedsResult, Predict, Tex, useResult } from '../components';
 import { pickReferences } from '../references';
 import { Deeper, makeReferences } from '../theory';
+import { TrainingPath } from './OverviewFigures';
 import { PRINTED, ScoredGroup, Writers, type Example, type Parts, type Sample } from './PolicyGradientsDemos';
+import { AdvantageParts, CriticScores, GroupAndCritic, PpoModels, PpoPasses, RatioCurves, ReleasedAgainstTheStart, RewardAtTheStart, RewardReach, RewardRules, RolloutDrawing, RunsAgainstTheStart, SingleUpdates, StoredValuesEqual, TrainingStep, levelled, type CriticTest } from './PolicyGradientsFigures';
 import { RunLines, type RunLine } from './RunLines';
 import './pretraining.css';
 
@@ -17,10 +18,6 @@ interface Summary {
 }
 interface Diff { difference: number; standard_error: number }
 type Against = Record<'reward' | keyof Parts | 'tokens' | 'ended', Diff>;
-interface CriticTest {
-  completions: number; mean_reward: number; variance_of_the_reward: number;
-  at: { where: string; mean_value: number; standard_deviation_of_the_value: number; mean_squared_error: number; share_of_the_reward_s_variance_explained: number; correlation_with_the_reward: number | null }[];
-}
 interface Model {
   name: string; kind: 'released' | 'run'; scored?: Summary; samples?: Sample[]; against_the_start?: Against;
   trainer?: string; times_the_default_rates?: number; command?: string; seconds?: number; log?: Record<string, number[]>;
@@ -140,10 +137,11 @@ const named = (m: Model) => `the ${isGrpo(m) ? 'GRPO' : 'PPO'} run${m.name.inclu
 const listed = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const numberWord = (v: number) => ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][v] ?? String(v);
+/** The terms of the reward in the order the code adds them, each with its rule in a few words. */
 const PART_ROWS: [keyof Parts, string, string][] = [
-  ['length', 'Length of the whole completion', '+0.5 for 20 to 800 characters, −0.5 otherwise'],
-  ['thinking_length', 'Length of the thinking', '+1.0 for 20 to 300 characters before the closing tag, −0.5 otherwise, 0 without a closing tag'],
-  ['one_closing_tag', 'Number of closing tags', '+0.25 for exactly one, −0.25 for more, 0 for none'],
+  ['length', 'Length of the whole completion', '+0.5 for 20 to 800 characters, else −0.5'],
+  ['thinking_length', 'Length of the thinking', '+1.0 for 20 to 300 characters, else −0.5'],
+  ['one_closing_tag', 'Number of closing tags', '+0.25 for exactly one, −0.25 for more'],
   ['repetition', 'Repetition in the answer', '0 down to −0.5'],
   ['reward_model', 'Score of the reward model', '−3 to +3'],
 ];
@@ -168,18 +166,8 @@ function binned(m: Model, width: number) {
   return points;
 }
 
-function AgainstRow({ name, a, lead, extra }: { name: string; a: Against; lead?: ReactNode; extra?: ReactNode }) {
-  return (
-    <tr>
-      <th scope="row">{name}</th>{lead}
-      <td>{pm(a.reward)}</td><td>{pm(a.reward_model)}</td><td>{pm(a.thinking_length)}</td><td>{pm(a.length)}</td><td>{pm(a.repetition)}</td>
-      <td>{signed(a.tokens.difference, 0)} ± {a.tokens.standard_error.toFixed(0)}</td><td>{signed(a.ended.difference * 100, 1)} ± {(a.ended.standard_error * 100).toFixed(1)}</td>
-      {extra}
-    </tr>
-  );
-}
-const againstHead = (first: string) => <><th>{first}</th><th>Reward model’s score</th><th>Thinking length term</th><th>Length term</th><th>Repetition term</th><th>Tokens</th><th>Ended by itself, points</th></>;
-const AGAINST_HEAD = againstHead('Change of the reward');
+/** A run named in fewer words, for the rows of a chart. */
+const runInShort = (m: Model) => `${isGrpo(m) ? 'GRPO' : 'PPO'}${m.name.includes('clip_loss') ? ', clipped loss' : ''}, ${m.times_the_default_rates === 1 ? 'default rates' : `${m.times_the_default_rates} times the rates`}`;
 
 export default function PolicyGradients() {
   const data = useResult<PolicyResult>('policy_gradients.json');
@@ -202,6 +190,7 @@ export default function PolicyGradients() {
         between them. The lesson derives the gradient that gets around the draw, reads the two
         trainers built on it, and measures what their default commands do and do not change.
       </p>
+      <TrainingPath lesson={12} />
 
       <h2 id="gradient">A gradient through a sample</h2>
       <p>
@@ -243,6 +232,7 @@ export default function PolicyGradients() {
         completions for a prompt and uses their mean. PPO trains a second network to predict the
         reward.
       </p>
+      <TrainingStep />
       <Predict
         id="pg-constant-reward"
         question="Every completion of a batch gets the same reward of +3, the highest the reward model can give. The baseline is the mean reward of the batch. What does the batch teach?"
@@ -301,6 +291,7 @@ export default function PolicyGradients() {
           { at: 'score = reward_model.get_score(messages, answer)', text: 'A second language model reads the conversation and the answer and returns one number, which the wrapper clips to between −3 and +3.' },
         ]}
       />
+      <RewardRules terms={PART_ROWS.map(([, name, rule]) => ({ name, rule }))} />
       <p>
         The second model is InternLM2-1.8B-Reward, a 1.8 billion parameter model of the InternLM2
         family<Cite id="cai2024" /> that its authors trained to score replies. It is about thirty
@@ -320,17 +311,7 @@ export default function PolicyGradients() {
           const between = s.variance_between_prompts, within = s.variance_within_a_group;
           return (
             <>
-              <div className="table-wrap">
-                <table className="data data--long">
-                  <thead><tr><th>Term</th><th>Rule</th><th>Mean</th><th>Standard deviation</th></tr></thead>
-                  <tbody>
-                    {PART_ROWS.map(([key, name, rule]) => (
-                      <tr key={key}><th scope="row">{name}</th><td>{rule}</td><td>{signed(s.parts[key])}</td><td>{f3(s.standard_deviation_of_each_part[key])}</td></tr>
-                    ))}
-                    <tr><th scope="row">The reward, their sum</th><td></td><td>{signed(s.reward)} ± {f3(s.reward_standard_error)}</td><td></td></tr>
-                  </tbody>
-                </table>
-              </div>
+              <RewardAtTheStart terms={PART_ROWS.map(([key, name]) => ({ key, name }))} start={s} />
               <p>
                 The term that varies most from one completion to the next
                 is the {widest[1].toLowerCase()}, with a standard deviation
@@ -387,6 +368,7 @@ export default function PolicyGradients() {
           { at: 'self.policy_model = model', text: 'This engine holds the very model object that the optimizer updates, so its samples always come from the current weights and this method changes nothing. The class below it in the file sends weights to a separate inference server and behaves differently.' },
         ]}
       />
+      {data && <RolloutDrawing temperature={data.sampling.temperature} topK={data.sampling.top_k} topP={data.sampling.top_p} />}
       <p>
         Two things in these lines shape everything that follows. The first is that the tokens are
         not sampled from the distribution whose log-probabilities are stored. Sampling divides the
@@ -449,6 +431,7 @@ export default function PolicyGradients() {
         deviation”<Cite id="shao2024" />. Every token of a completion gets the same advantage.
       </p>
       <Tex block>{String.raw`\hat{A}_i \;=\; \frac{R_i - \operatorname{mean}(R_1, \dots, R_G)}{\operatorname{std}(R_1, \dots, R_G) + 10^{-4}}`}</Tex>
+      {data && <GroupAndCritic group={data.defaults.group} />}
       <Code
         source={grpoSource}
         file="trainer/train_grpo.py"
@@ -513,24 +496,7 @@ export default function PolicyGradients() {
             const median = (v: number[]) => (s => (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2))([...v].sort((a, b) => a - b));
             return (
               <>
-                <div className="table-wrap">
-                  <table className="data">
-                    <thead>
-                      <tr><th rowSpan={2}>Update</th><th colSpan={3}>At the update</th><th colSpan={4}>The same rollout after the update</th></tr>
-                      <tr><th>Largest log of a ratio</th><th>Cosine between the two losses’ gradients</th><th>Logged loss, default (clipped)</th><th>Largest log of a ratio, trainer</th><th>In 32 bits</th><th>Tokens outside the clip, trainer</th><th>In 32 bits</th></tr>
-                    </thead>
-                    <tbody>
-                      {g.map(s => (
-                        <tr key={s.step}>
-                          <td>{s.step}</td><td>{sci(s.ratio_at_the_update.largest_log_ratio)}</td><td>{s.cosine_between_the_gradients_of_the_two_losses.toFixed(5)}</td>
-                          <td>{signed(s.loss.cispo, 4)} ({signed(s.loss.grpo, 4)})</td>
-                          <td>{f3(s.second_look_as_the_trainer_computes_it.largest_log_ratio)}</td><td>{sci(s.second_look_in_32_bit.largest_log_ratio)}</td>
-                          <td>{pct(s.second_look_as_the_trainer_computes_it.share_outside_the_clip, 1)}</td><td>{pct(s.second_look_in_32_bit.share_outside_the_clip, 1)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <SingleUpdates updates={g} epsilon={d.defaults.epsilon} />
                 <p>
                   At the update the largest logarithm of a ratio over all tokens of these rollouts
                   is {sci(largest)}{largest === 0 ? ', so every ratio is exactly 1' : largest < 1e-3 ? ', so every ratio is 1 for every purpose' : ''}, and the
@@ -538,7 +504,7 @@ export default function PolicyGradients() {
                   {cosine > 0.999 ? <> With one update per rollout, choosing between the clipped loss and the default one chooses nothing.</> : <> The two losses already part a little at the single update, through the arithmetic of the 16-bit forward pass.</>}
                 </p>
                 <p>
-                  The right half of the table shows where they would part. After one update
+                  The cells after the update show where they would part. After one update
                   at {sci(d.defaults.learning_rate)}, a second pass over the same rollout computed in
                   32 bits finds at most {pct(Math.max(...g.map(s => s.second_look_in_32_bit.share_outside_the_clip)), 1)} of
                   the tokens outside the clip range of 1 ± {d.defaults.epsilon}. The trainer’s own
@@ -575,6 +541,7 @@ export default function PolicyGradients() {
         weight”<Cite id="minimax2025" />.
       </p>
       <Tex block>{String.raw`\mathcal{L}_{\text{CISPO}} \;=\; -\,\operatorname{sg}\!\big(\hat{r}_t\big)\; \hat{A}\; \log \pi_\theta(y_t \mid \cdot), \qquad \hat{r}_t = \operatorname{clip}\big(r_t,\, 1 - \varepsilon_{\text{low}},\, 1 + \varepsilon_{\text{high}}\big)`}</Tex>
+      {data && <RatioCurves epsilon={data.defaults.epsilon} cap={data.defaults.epsilon_high} />}
       <p>
         Here <Tex>{String.raw`\operatorname{sg}`}</Tex> means that no gradient passes through the
         weight. Every token keeps a gradient, and the clip only limits how much one token can
@@ -610,8 +577,8 @@ export default function PolicyGradients() {
         the completions that scored above their group’s mean were also the ones the model found
         more probable per token, and positive in the opposite case. It is not a quantity that
         training drives down. With the clipped loss and a ratio of 1 the first part is the mean
-        advantage, which is zero, and the logged loss is the penalty alone, as the bracketed
-        values in the table above show. The README reads the loss as a measure of “how far the
+        advantage, which is zero, and the logged loss is the penalty alone, as the clipped loss
+        in the last grid of the single updates shows. The README reads the loss as a measure of “how far the
         current policy has drifted from the sampling distribution”. With one update per rollout
         there is no such drift to measure.
         {' '}“KL_ref” in this log is the mean of the reference’s log-probability minus the policy’s,
@@ -646,6 +613,7 @@ export default function PolicyGradients() {
           { at: 'advantages = (advantages - adv_mean) * torch.rsqrt(adv_var + 1e-8) * resp_policy_mask', text: 'Normalised over all the tokens of the batch, which by default is the tokens of two completions.' },
         ]}
       />
+      {data && <PpoModels gamma={data.defaults.ppo.gamma} lam={data.defaults.ppo.lam} klCoef={data.defaults.ppo.kl_coef} />}
       <p>
         The backward loop is generalized advantage estimation<Cite id="schulman2016" />.
         With <Tex>{String.raw`\delta_t = r_t + \gamma V_{t+1} - V_t`}</Tex> the advantage of
@@ -659,6 +627,7 @@ export default function PolicyGradients() {
       </p>
       <Tex block>{String.raw`A_t \;=\; \underbrace{(\gamma\lambda)^{\,T - t}\, R}_{\text{from the reward}} \;+\; \underbrace{\sum_{l \ge 0} (\gamma\lambda)^l \big(\gamma V_{t+l+1} - V_{t+l}\big)}_{\text{from the critic alone}}`}</Tex>
       {data ? (
+        <>
         <p>
           The defaults are <Tex>{String.raw`\gamma`}</Tex> = {data.defaults.ppo.gamma} and <Tex>{String.raw`\lambda`}</Tex> = {data.defaults.ppo.lam}.
           The reward’s part therefore halves every {f1(Math.log(0.5) / Math.log(data.defaults.ppo.gamma * data.defaults.ppo.lam))} tokens
@@ -670,6 +639,8 @@ export default function PolicyGradients() {
           complicate the training of a value function that is accurate at each
           token”<Cite id="shao2024" />.
         </p>
+        <RewardReach gamma={data.defaults.ppo.gamma} lam={data.defaults.ppo.lam} />
+        </>
       ) : <NeedsResult command={RUN} />}
       {updates ? (
         <Experiment<PolicyResult>
@@ -679,25 +650,10 @@ export default function PolicyGradients() {
         >
           {d => {
             const p = d.single_updates!.ppo;
-            const names = [...new Set(p.flatMap(s => s.advantage_before_it_is_normalised.map(a => a.tokens_from_the_end)))];
-            const rows = names.map(name => {
-              const all = p.flatMap(s => s.advantage_before_it_is_normalised.filter(a => a.tokens_from_the_end === name));
-              const tokens = all.reduce((a, b) => a + b.tokens, 0);
-              const weighted = (key: 'mean_size_of_the_reward_s_part' | 'mean_size_of_the_critic_s_part') => all.reduce((a, b) => a + b[key] * b.tokens, 0) / tokens;
-              return { name, tokens, reward: weighted('mean_size_of_the_reward_s_part'), critic: weighted('mean_size_of_the_critic_s_part') };
-            });
-            const total = rows.reduce((a, b) => a + b.tokens, 0);
             const larger = mean(p.map(s => s.share_of_tokens_where_the_critic_s_part_is_the_larger));
             return (
               <>
-                <div className="table-wrap">
-                  <table className="data">
-                    <thead><tr><th>Position</th><th>Share of the tokens</th><th>Size of the reward’s part</th><th>Size of the critic’s part</th></tr></thead>
-                    <tbody>
-                      {rows.map(r => <tr key={r.name}><th scope="row">{r.name === 'the last token' ? 'The last token' : r.name.includes('before') ? r.name : `${r.name} tokens before it`}</th><td>{pct(r.tokens / total, 1)}</td><td>{f3(r.reward)}</td><td>{f3(r.critic)}</td></tr>)}
-                    </tbody>
-                  </table>
-                </div>
+                <AdvantageParts steps={p} />
                 <p>
                   Over these steps the critic’s part is the larger of the two
                   at {pct(larger)} of the tokens. The critic’s values at this point have a mean
@@ -770,7 +726,7 @@ export default function PolicyGradients() {
         <Experiment<PolicyResult>
           command={`${RUN} steps`}
           result="policy_gradients.json"
-          what={<>{capital(numberWord(updates.ppo.length))} steps made with the PPO trainer’s lines, one row per pass. As in the GRPO experiment, the prompts are the first held-back ones and not the runs’ training prompts, and the critic’s value layer starts from a random draw of this script’s own, so these are not the first steps of the runs further down. “Trainer” columns are computed as the trainer computes them, through its 16-bit forward pass. “32-bit” columns come from the same weights with every number in 32 bits.</>}
+          what={<>{capital(numberWord(updates.ppo.length))} steps made with the PPO trainer’s lines, with every pass recorded by itself. As in the GRPO experiment, the prompts are the first held-back ones and not the runs’ training prompts, and the critic’s value layer starts from a random draw of this script’s own, so these are not the first steps of the runs further down. Values “as the trainer computes it” go through its 16-bit forward pass. Values “in 32 bits” come from the same weights with every number in 32 bits.</>}
         >
           {d => {
             const p = d.single_updates!.ppo, o = d.defaults.ppo;
@@ -786,23 +742,7 @@ export default function PolicyGradients() {
             const stoppedFor32 = stopped.filter(q => q.approximate_kl_in_32_bit > o.early_stop_kl);
             return (
               <>
-                <div className="table-wrap">
-                  <table className="data">
-                    <thead>
-                      <tr><th rowSpan={2}>Step</th><th rowSpan={2}>Pass</th><th colSpan={2}>Estimated move from the sampling policy</th><th colSpan={2}>Tokens outside the clip</th><th rowSpan={2}>Stopped</th><th rowSpan={2}>Mean move of a weight, in learning rates</th></tr>
-                      <tr><th>Trainer</th><th>32-bit</th><th>Trainer</th><th>32-bit</th></tr>
-                    </thead>
-                    <tbody>
-                      {passes.map(q => (
-                        <tr key={`${q.step}-${q.pass}`}>
-                          <td>{q.step}</td><td>{q.pass}</td><td>{sci(q.approximate_kl)}</td><td>{sci(q.approximate_kl_in_32_bit)}</td>
-                          <td>{pct(q.share_outside_the_clip, 1)}</td><td>{pct(q.share_outside_the_clip_in_32_bit, 1)}</td>
-                          <td>{q.stopped_early ? 'yes' : 'no'}</td><td>{f2(q.mean_move_of_a_weight_in_learning_rates)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <PpoPasses steps={p} limit={o.early_stop_kl} clip={o.clip_epsilon} />
                 <p>
                   The limit for a stop is {o.early_stop_kl}.
                   {stopped.length
@@ -811,7 +751,7 @@ export default function PolicyGradients() {
                 </p>
                 {first.length > 1 && (
                   <p>
-                    The second pass of the first step is the instructive row. Between the two
+                    The second pass of the first step is the instructive one. Between the two
                     passes lies one update at a rate of {sci(o.learning_rate)}. In 32 bits the
                     estimated move is {sci(first[1].approximate_kl_in_32_bit)}, and through the
                     trainer’s forward pass it is {sci(first[1].approximate_kl)}.
@@ -972,7 +912,7 @@ export default function PolicyGradients() {
             is training on.
             {(() => {
               const spiked = runs(data).filter(m => m.log?.kl_ref && !isGrpo(m) && !repeats(data, m) && m.log.kl_ref[0] > 10 * Math.max(...m.log.kl_ref.slice(10, 20)));
-              return spiked.length ? <> In the KL view the first point of {spiked.length === 1 ? 'a PPO line' : 'the PPO lines'} stands far above the rest, because of the first step alone: its logged value is {spiked.map(m => `${n(Math.round(m.log!.kl_ref[0]))} at ${m.times_the_default_rates === 1 ? 'the default rates' : `${m.times_the_default_rates} times the rates`}`).join(' and ')}. That is the second pass over the first rollout{data.single_updates ? ', the row that the experiment on PPO’s passes singles out' : ''}.</> : null;
+              return spiked.length ? <> In the KL view the first point of {spiked.length === 1 ? 'a PPO line' : 'the PPO lines'} stands far above the rest, because of the first step alone: its logged value is {spiked.map(m => `${n(Math.round(m.log!.kl_ref[0]))} at ${m.times_the_default_rates === 1 ? 'the default rates' : `${m.times_the_default_rates} times the rates`}`).join(' and ')}. That is the second pass over the first rollout{data.single_updates ? ', the pass that the experiment on PPO’s passes singles out' : ''}.</> : null;
             })()}
             {(() => {
               const left = runs(data).filter(m => m.log && repeats(data, m));
@@ -985,6 +925,7 @@ export default function PolicyGradients() {
         command={RUN}
         result="policy_gradients.json"
         what={<>Every finished run, scored like the starting model: the {data ? data.start.prompts : ''} held-back prompts, {data ? data.defaults.group : ''} completions each, completions of up to {data ? n(data.defaults.longest_completion) : ''} tokens, from the 16-bit file the run saved. Each number is the change against the starting model, averaged per prompt, with the standard error over prompts.</>}
+        hold
       >
         {d => {
           const scored = runs(d).filter(m => m.against_the_start);
@@ -1001,21 +942,16 @@ export default function PolicyGradients() {
           const versus = d.pairs.find(p => p.what === 'one trainer against the other');
           return (
             <>
-              <div className="table-wrap">
-                <table className="data data--long">
-                  <thead><tr><th>Run</th>{AGAINST_HEAD}<th>Mean move of a weight</th><th>Minutes</th></tr></thead>
-                  <tbody>
-                    {shown.map(m => (
-                      <AgainstRow
-                        key={m.name}
-                        name={label(m)}
-                        a={m.against_the_start!}
-                        extra={<><td>{m.mean_move_of_a_weight !== undefined && m.summed_learning_rates ? <>{sci(m.mean_move_of_a_weight)}, {pct(m.mean_move_of_a_weight / m.summed_learning_rates)} of the summed rates</> : '—'}</td><td>{m.seconds ? Math.round(m.seconds / 60) : '—'}</td></>}
-                      />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <RunsAgainstTheStart
+                runs={[...shown].sort((a, b) => Number(isGrpo(b)) - Number(isGrpo(a)) || (a.times_the_default_rates ?? 0) - (b.times_the_default_rates ?? 0)).map(m => ({
+                  name: runInShort(m),
+                  tone: m.times_the_default_rates === 1 ? 'ramp1' : 'ramp3',
+                  against: m.against_the_start!,
+                  move: m.mean_move_of_a_weight,
+                  summedRates: m.summed_learning_rates,
+                  seconds: m.seconds,
+                }))}
+              />
               {copies.length > 0 && (
                 <p>
                   {capital(listed(copies.map(c => short(c.m))))} {copies.length === 1 ? 'has' : 'have'} no
@@ -1089,12 +1025,12 @@ export default function PolicyGradients() {
                     </span>
                   );
                 })}
-                {' '}The other columns say where a change comes from. The runs trained with completions
+                {' '}The other measures say where a change comes from. The runs trained with completions
                 capped at {d.split ? n(d.split.longest_completion) : 512} tokens, so a model can gain
                 reward here just by ending sooner: a shorter completion is more often inside the
                 length rule and its thinking more often inside the thinking rule. A gain that
-                appears in the rule-based columns together with fewer tokens is of that kind. A
-                gain in the reward model’s column is a judgment about the answers themselves.
+                appears in the rule-based terms together with fewer tokens is of that kind. A
+                gain in the reward model’s score is a judgment about the answers themselves.
               </p>
               {clip && sameWeights(clip) && (
                 <p>
@@ -1147,12 +1083,10 @@ export default function PolicyGradients() {
         <Experiment<PolicyResult>
           command={RUN}
           result="policy_gradients.json"
-          what={<>The critic of each PPO run, tested on the completions its actor wrote for the held-back prompts. At five points of every completion the critic’s value is compared with the reward the completion went on to get. The score is the share of the reward’s variance that the value explains: 0 is what a constant equal to the mean reward scores, and below 0 is worse than that constant. The second row of each critic gives the same score after its values are shifted, at each point, so that their mean is the mean reward of this test.</>}
+          what={<>The critic of each PPO run, tested on the completions its actor wrote for the held-back prompts. At five points of every completion the critic’s value is compared with the reward the completion went on to get. The score is the share of the reward’s variance that the value explains: 0 is what a constant equal to the mean reward scores, and below 0 is worse than that constant. The second row of each grid gives the same score after the critic’s values are shifted, at each point, so that their mean is the mean reward of this test.</>}
         >
           {d => {
             const tested = runs(d).filter(m => m.critic && !repeats(d, m));
-            // The score with the gap between the critic's mean value and this test's mean reward taken out: a wrong level costs the squared gap and says nothing about what the critic can tell apart.
-            const levelled = (t: CriticTest, a: CriticTest['at'][number]) => 1 - (a.mean_squared_error - (a.mean_value - t.mean_reward) ** 2) / t.variance_of_the_reward;
             const best = Math.max(...tested.flatMap(m => m.critic!.trained.at.map(a => a.share_of_the_reward_s_variance_explained)));
             const top = tested.find(m => m.critic!.trained.at.some(a => a.share_of_the_reward_s_variance_explained === best))!;
             const topAt = top.critic!.trained.at.find(a => a.share_of_the_reward_s_variance_explained === best)!;
@@ -1160,32 +1094,21 @@ export default function PolicyGradients() {
             const byPrompt = top.scored ? (top.scored.variance_between_prompts - top.scored.variance_within_a_group / (d.defaults.group - 1)) / (top.scored.variance_between_prompts + top.scored.variance_within_a_group) : null;
             return (
               <>
-                <div className="table-wrap">
-                  <table className="data data--long">
-                    <thead><tr><th>Critic</th>{tested[0].critic!.trained.at.map(a => <th key={a.where}>At {a.where}</th>)}</tr></thead>
-                    <tbody>
-                      {tested.flatMap(m => [
-                        <tr key={m.name}><th scope="row">{label(m)}</th>{m.critic!.trained.at.map(a => <td key={a.where}>{signed(a.share_of_the_reward_s_variance_explained, 2)}</td>)}</tr>,
-                        <tr key={`${m.name} level`}><th scope="row">The same critic, its values shifted to the mean reward of this test</th>{m.critic!.trained.at.map(a => <td key={a.where}>{signed(levelled(m.critic!.trained, a), 2)}</td>)}</tr>,
-                        <tr key={`${m.name} before`}><th scope="row">The same completions, a critic with an untrained value layer</th>{m.critic!.before_training.at.map(a => <td key={a.where}>{signed(a.share_of_the_reward_s_variance_explained, 2)}</td>)}</tr>,
-                      ])}
-                    </tbody>
-                  </table>
-                </div>
+                <CriticScores critics={tested.map(m => ({ name: `the critic of ${named(m)}`, trained: m.critic!.trained, before: m.critic!.before_training }))} />
                 <p>
                   {best > 0.05
                     ? <>The critic of {named(top)} explains {pct(best)} of the reward’s variance at its best position, {topAt.where}, and {pct(top.critic!.trained.at[0].share_of_the_reward_s_variance_explained)} at {top.critic!.trained.at[0].where}. {best < 0.3 ? 'That is some knowledge of which completions will score well, and far from the accurate value function the method assumes.' : ''}{byPrompt !== null ? <> A yardstick for that number: a critic that knew each prompt’s expected reward and nothing about the completion would explain about {pct(byPrompt)} on the same completions, going by how the rewards split between and within prompts.{byPrompt > best ? ' After these steps the critic knows less about a completion’s reward than its prompt alone tells.' : ''}</> : null}</>
                     : <>None of these critics predicts the reward of a held-back completion better than a constant would{best > 0 ? ', beyond a few percent' : ''}. After {d.split ? n(d.split.steps) : 200} steps the baseline that PPO relies on carries no information about the completion in front of it.</>}
-                  {' '}Much of the reward’s variance lies between prompts, as the first table of this
-                  lesson showed, so a critic that knew only the prompt could already score well
+                  {' '}Much of the reward’s variance lies between prompts, as the split of the
+                  starting model’s variance showed, so a critic that knew only the prompt could already score well
                   above zero. GRPO gets that part of the baseline for free from its group.
                   {tested.filter(m => m.never_ends).map(m => (
-                    <span key={m.name}> The row of {named(m)} asks less than the others. Its actor writes the same token at every position for every prompt, so the only thing left for its critic to predict is how the reward model’s score of that one non-answer changes with the prompt.</span>
+                    <span key={m.name}> The grid of {named(m)} asks less than the others. Its actor writes the same token at every position for every prompt, so the only thing left for its critic to predict is how the reward model’s score of that one non-answer changes with the prompt.</span>
                   ))}
                 </p>
                 {d.split && d.split.longest_completion < d.defaults.longest_completion && (
                   <p>
-                    The second row of each critic is there because this test is not quite the
+                    The second row of each grid is there because this test is not quite the
                     critic’s training. The test lets a completion run
                     to {n(d.defaults.longest_completion)} tokens, and the runs capped it
                     at {n(d.split.longest_completion)}. A longer completion can earn a different
@@ -1195,7 +1118,7 @@ export default function PolicyGradients() {
                       const t = m.critic!.trained, gaps = t.at.map(a => a.mean_value - t.mean_reward), shifted = t.at.map(a => levelled(t, a));
                       return (
                         <span key={m.name}> For {named(m)} the critic’s mean value is {signed(Math.min(...gaps), 2)} to {signed(Math.max(...gaps), 2)} away from the test’s mean reward of {signed(t.mean_reward, 2)}{m.logged_reward ? <>, where the run’s log averaged {signed(m.logged_reward.last_quarter, 2)} over its last {m.logged_reward.steps_in_a_quarter} steps</> : null}. With that level taken out it explains {pct(Math.min(...shifted))} to {pct(Math.max(...shifted))}.
-                          {m.never_ends && m.scored && m.scored.parts.length <= -0.499 ? <> Here the level is the whole story of the negative row. The collapsed actor writes its one token to the cap, and every completion of the test is then longer than the length rule allows, which at the training cap it was not.</> : null}</span>
+                          {m.never_ends && m.scored && m.scored.parts.length <= -0.499 ? <> Here the level is the whole story of the negative first row. The collapsed actor writes its one token to the cap, and every completion of the test is then longer than the length rule allows, which at the training cap it was not.</> : null}</span>
                       );
                     })}
                   </p>
@@ -1218,7 +1141,7 @@ export default function PolicyGradients() {
       <Experiment<PolicyResult>
         command={RUN}
         result="policy_gradients.json"
-        what={<>The released weights of both trainers against this lesson’s starting model, the released chat model <code>full_sft_768.pth</code>, scored on the same {data ? data.start.prompts : ''} prompts with {data ? data.defaults.group : ''} completions each of up to {data ? n(data.defaults.longest_completion) : ''} tokens. Differences are averaged per prompt, with the standard error over prompts.{data?.origin_of_the_released_weights ? <> The second table compares the files themselves, value by value, and says how the first one may be read.</> : null}</>}
+        what={<>The released weights of both trainers against this lesson’s starting model, the released chat model <code>full_sft_768.pth</code>, scored on the same {data ? data.start.prompts : ''} prompts with {data ? data.defaults.group : ''} completions each of up to {data ? n(data.defaults.longest_completion) : ''} tokens. Differences are averaged per prompt, with the standard error over prompts.{data?.origin_of_the_released_weights ? <> The grid under it compares the files themselves, value by value, and says how the chart may be read.</> : null}</>}
       >
         {d => {
           const released = d.models.filter(m => m.kind === 'released' && m.against_the_start);
@@ -1227,14 +1150,7 @@ export default function PolicyGradients() {
           const origin = d.origin_of_the_released_weights;
           return (
             <>
-              <div className="table-wrap">
-                <table className="data data--long">
-                  <thead><tr><th>Weights</th><th>Reward</th>{againstHead('Reward minus the starting model’s')}</tr></thead>
-                  <tbody>
-                    {released.map(m => <AgainstRow key={m.name} name={label(m)} a={m.against_the_start!} lead={<td>{signed(m.scored!.reward, 2)}</td>} />)}
-                  </tbody>
-                </table>
-              </div>
+              <ReleasedAgainstTheStart weights={released.map(m => ({ name: label(m), reward: m.scored!.reward, against: m.against_the_start! }))} startingReward={base.reward} />
               <p>
                 The starting model’s reward on these prompts is {signed(base.reward, 2)}.
                 {released.map(m => {
@@ -1262,7 +1178,6 @@ export default function PolicyGradients() {
               {origin && (() => {
                 const GROUPS = ['token embeddings', 'normalisation gains', 'all other weights'] as const;
                 const START = 'the chat model the trainers start from', OWN = 'this lesson';
-                const title = (name: string) => (name === START ? 'this lesson’s starting model' : name === RELEASED.grpo ? 'the released GRPO weights' : name === RELEASED.ppo ? 'the released PPO weights' : name.replace('this lesson\'s', 'this lesson’s'));
                 const pair = (a: string, b: string) => origin.share_of_stored_values_equal.find(p => (p.first === a && p.second === b) || (p.first === b && p.second === a));
                 const released = pair(RELEASED.grpo, RELEASED.ppo), grpoStart = pair(RELEASED.grpo, START), ppoStart = pair(RELEASED.ppo, START);
                 const own = origin.share_of_stored_values_equal.filter(p => p.first.startsWith(OWN));
@@ -1273,18 +1188,9 @@ export default function PolicyGradients() {
                 const sameDirection = releasedMove.cosine_between_the_two_moves > 0.5 && Math.abs(ownMove.cosine_between_the_two_moves) < 0.1;
                 return (
                   <>
-                    <div className="table-wrap">
-                      <table className="data data--long">
-                        <thead><tr><th>Share of stored values that are equal in</th>{GROUPS.map(g => <th key={g}>{capital(g)} ({n(origin.stored_values[g])} values)</th>)}</tr></thead>
-                        <tbody>
-                          {origin.share_of_stored_values_equal.map(p => (
-                            <tr key={`${p.first} ${p.second}`}><th scope="row">{title(p.first)} and {title(p.second)}</th>{GROUPS.map(g => <td key={g}>{p[g] === 1 ? 'all' : pct(p[g], 1)}</td>)}</tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    <StoredValuesEqual groups={GROUPS} counts={origin.stored_values} pairs={origin.share_of_stored_values_equal} />
                     <p>
-                      The first table invites a reading that the files do not allow: that the two
+                      The chart of the released weights invites a reading that the files do not allow: that its two
                       rows show what each trainer did to the starting model. Both trainers start by
                       default from a file named <code>full_sft_768.pth</code>, and the README’s
                       commands pass nothing else. Whether the released file of that name is what
@@ -1316,7 +1222,7 @@ export default function PolicyGradients() {
                     </p>
                     {sharedTable && (
                       <p>
-                        So the differences of the first table
+                        So the differences in the chart of the released weights
                         ({released && listed(d.models.filter(m => m.kind === 'released' && m.against_the_start).map(m => signed(m.against_the_start!.reward.difference, 2)))}) are
                         differences between two released models and this lesson’s starting model.
                         They are not a measurement of what GRPO or PPO changed, because the model
