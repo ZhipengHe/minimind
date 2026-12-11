@@ -436,6 +436,8 @@ export default function Lora() {
         <RunLines
           title="Every run, on text it did not train on"
           measures={SETS}
+          plotted="Change in loss on"
+          note="against the released chat model"
           start={{ held_out_medical: 0, general_conversations: 0, pretraining_texts: 0 }}
           format={v => signed(v)}
           axis={name => `change in loss on ${name}, against the released chat model`}

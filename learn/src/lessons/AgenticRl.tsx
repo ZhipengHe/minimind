@@ -1074,7 +1074,8 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                   { value: 'tokens', label: 'graded tokens per rollout' },
                   { value: 'gap', label: 'the log’s KL column' },
                 ]}
-                format={v => v.toFixed(Math.abs(v) >= 10 ? 0 : 3)}
+                format={v => v.toFixed(Math.abs(v) >= 10 ? 0 : 3).replace('-', '−')}
+                note="mean over 25 steps"
                 axis={name => `${name}, mean over 25 steps`}
                 runs={d.runs.map((r, i) => ({ label: NAMES[r.name] ?? r.name, tone: tones[i] ?? 'contrast', points: binned(r, 25) }))}
               />

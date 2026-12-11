@@ -694,6 +694,7 @@ export default function Dpo() {
           format={digits}
           formatError={digits}
           scaleToTheChosenRun
+          note="from the saved 16-bit files"
           axis={name => `${name}, from the saved 16-bit files`}
           runs={arms(data).map((r, i) => ({
             label: rateName(r),

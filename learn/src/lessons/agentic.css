@@ -4,8 +4,10 @@
 .ledger__pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 20px; border-bottom: 1px solid var(--rule); }
 .ledger__pick label { font-size: 13px; color: var(--soft); }
 .ledger__pick select { flex: 1 1 16rem; inline-size: 100%; min-inline-size: 0; max-inline-size: 100%; block-size: 36px; padding: 0 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--tile); color: var(--paper); font: 400 14px/1 var(--font-text); }
-.ledger__pick button { block-size: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--paper); font: 500 13px/1 var(--font-text); cursor: pointer; }
-.ledger__pick button:hover:not(:disabled) { background: rgb(255 255 255 / 0.1); }
+.ledger__pick button { block-size: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--paper); font: 500 13px/1 var(--font-text); cursor: pointer; touch-action: manipulation; transition: background-color 0.15s, scale 0.12s var(--ease-out); }
+.ledger__pick button:active:not(:disabled) { scale: 0.96; background: rgb(255 255 255 / 0.1); }
+@media (hover: hover) and (pointer: fine) { .ledger__pick button:hover:not(:disabled) { background: rgb(255 255 255 / 0.1); } }
+@media (prefers-reduced-motion: reduce) { .ledger__pick button:active:not(:disabled) { scale: none; } }
 .ledger__pick button:disabled { color: var(--soft); opacity: 0.5; cursor: default; }
 .ledger__body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
 .ledger__talk { display: grid; align-content: start; gap: 10px; padding: 18px 20px 20px; }
@@ -29,6 +31,8 @@
 .ledger__foot p { margin: 0; min-block-size: 1.5em; font-size: 14px; color: #d6dade; }
 @media (pointer: coarse) {
   .ledger__pick select, .ledger__pick button { block-size: 44px; }
+  /* A phone zooms the page into a menu whose text is smaller than 16px, and does not zoom back out. */
+  .ledger__pick select { font-size: 16px; }
 }
 @media (max-width: 720px) {
   .ledger__body { grid-template-columns: minmax(0, 1fr); }

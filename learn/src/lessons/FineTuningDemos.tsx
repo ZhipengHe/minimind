@@ -152,7 +152,6 @@ export function FineTuningRun({ view }: { view: TuningView }) {
   return (
     <Stage
       title="Fine-tuning, snapshot by snapshot"
-      status={snap.step === 0 ? 'before fine-tuning' : `step ${snap.step.toLocaleString('en')}`}
       label={`An interactive figure: the loss curve of the fine-tuning run, and what the weights at ${view.snapshots.length} points of it do with a question`}
       className="run"
     >
@@ -185,7 +184,7 @@ export function FineTuningRun({ view }: { view: TuningView }) {
           </div>
           <div>
             <div className="mask__bar">
-              <Choice legend="Question" options={view.questions.map((_, i) => ({ value: i, label: `question ${i + 1}` }))} value={question} onChange={setQuestion} />
+              <Choice legend="Question" options={view.questions.map((_, i) => ({ value: i, label: String(i + 1) }))} value={question} onChange={setQuestion} />
             </div>
             <p className="run__prompt">{view.questions[question].text}{view.questions[question].english && <em> ({view.questions[question].english})</em>}</p>
             {(['chat template', 'question alone'] as const).map(form => (

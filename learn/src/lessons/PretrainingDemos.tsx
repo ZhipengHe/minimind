@@ -26,7 +26,6 @@ export function ScheduleFigure({ steps, lr, accumulation }: { steps: number; lr:
   return (
     <Stage
       title="The learning rate over a run"
-      status={`step ${at.toLocaleString('en')}: ${now.toExponential(2)}`}
       label="An interactive figure: the learning rate at every step of a run, and which steps move the weights"
     >
       <div className="lab__text">
@@ -141,7 +140,7 @@ export function TrainingRun({ run }: { run: RunView }) {
   return (
     <Stage
       title="One run, snapshot by snapshot"
-      status={`step ${snap.step.toLocaleString('en')}, ${snap.updates_so_far.toLocaleString('en')} updates`}
+      status={`${snap.updates_so_far.toLocaleString('en')} updates so far`}
       label={`An interactive figure: the loss curve of the pretraining run, and what the weights saved at ${run.snapshots.length} points of it can do`}
       className="run"
     >
@@ -246,7 +245,8 @@ export function MemoryTrace({ snapshots }: { snapshots: MemorySnapshot[] }) {
   const TOP = 0.06, BOTTOM = deepest * 1.12;
   const x = (steps: number) => (Math.log(steps / 2) / Math.log(far / 2)) * W;
   const y = (v: number) => ((TOP - v) / (TOP - BOTTOM)) * H;
-  const ticks = [8, 64, 512, 4096].filter(v => v < far);
+  // Only the values whose number has room between the words at the two ends of the axis.
+  const ticks = [64, 512, 4096].filter(v => x(v) / W < 0.8);
   return (
     <Stage
       title="What one use of a text leaves behind"
@@ -262,9 +262,9 @@ export function MemoryTrace({ snapshots }: { snapshots: MemorySnapshot[] }) {
           ))}
         </svg>
         <div className="run__ticks" aria-hidden="true">
-          <span style={{ insetInlineStart: '0%' }}>used in the last update</span>
-          {ticks.map(v => <span key={v} style={{ insetInlineStart: `${(x(v) / W) * 100}%` }}>{v.toLocaleString('en')} steps ago</span>)}
-          <span style={{ insetInlineStart: '100%' }}>long ago</span>
+          <span style={{ insetInlineStart: '0%' }}>last update</span>
+          {ticks.map(v => <span key={v} style={{ insetInlineStart: `${(x(v) / W) * 100}%` }}>{v.toLocaleString('en')}</span>)}
+          <span style={{ insetInlineStart: '100%' }}>steps ago</span>
         </div>
         <p className="lab__hint run__key">
           {snapshots.map((s, i) => (

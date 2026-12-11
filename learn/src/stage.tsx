@@ -47,7 +47,7 @@ export const wait = (ms: number) => new Promise<void>(resolve => setTimeout(reso
 interface StageProps {
   /** What the demo shows, in the bar across its top. */
   title: string;
-  /** Where the demo is now (a step, a layer, a setting), at the right of that bar. */
+  /** Something the demo shows nowhere else (a place in a sequence, a count that follows from the settings), at the right of that bar. Never the value of a control, which the control itself shows. */
   status?: ReactNode;
   /** Accessible name for the whole figure. */
   label: string;
@@ -159,18 +159,20 @@ export function SpeedSwitch({ value, onChange }: { value: number; onChange: (val
   );
 }
 
-/** A row of choices inside a stage (layers, heads, prompts), drawn as one switch. */
+/** A row of choices inside a stage (layers, heads, prompts), drawn as one switch with the name of what it switches in front of it. */
 export function Choice<T extends string | number>({ legend, options, value, onChange }: { legend: string; options: { value: T; label: string }[]; value: T; onChange: (value: T) => void }) {
   const name = useId();
   return (
-    <fieldset className="lab__choice">
-      <legend>{legend}</legend>
-      {options.map(o => (
-        <label key={String(o.value)}>
-          <input type="radio" name={name} checked={value === o.value} onChange={() => onChange(o.value)} />
-          <span>{o.label}</span>
-        </label>
-      ))}
-    </fieldset>
+    <div className="lab__pick" role="radiogroup" aria-labelledby={name}>
+      <span id={name}>{legend}</span>
+      <div className="lab__choice">
+        {options.map(o => (
+          <label key={String(o.value)}>
+            <input type="radio" name={name} checked={value === o.value} onChange={() => onChange(o.value)} />
+            <span>{o.label}</span>
+          </label>
+        ))}
+      </div>
+    </div>
   );
 }

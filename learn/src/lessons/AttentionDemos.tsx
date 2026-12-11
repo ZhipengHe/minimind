@@ -29,7 +29,6 @@ export function RotationDials({ frequency }: { frequency: number[] }) {
   return (
     <Stage
       title="Position as rotation"
-      status={`${distance} apart, starting at position ${start}`}
       label="Rotary position encoding shown as clock hands for four of the rotation pairs"
     >
       <div className="lab__text">
@@ -145,11 +144,11 @@ export function AttentionMap({ maps, heads }: { maps: MapPrompt[]; heads: HeadRo
       : `Reading ${name(at)}, this head puts ${pct(ranked[0].w)} of its attention on ${ranked[0].j === at ? 'the token itself' : name(ranked[0].j)}${ranked.length > 1 ? ` and ${pct(ranked[1].w)} on ${ranked[1].j === at ? 'the token itself' : name(ranked[1].j)}` : ''}.`;
   const cell = 100 / map.tokens.length;
   return (
-    <Stage title="Where one head looks" status={`Block ${block + 1}, head ${head + 1}`} label="Attention weights of one head on one sentence, token by token">
+    <Stage title="Where one head looks" label="Attention weights of one head on one sentence, token by token">
       <div className="lab__text amap__picks">
-        <span className="amap__pick"><span>Sentence</span><Choice legend="Sentence" value={which} onChange={v => { setWhich(v); setPlaying(false); setChosen(null); }} options={maps.map((m, i) => ({ value: i, label: m.label }))} /></span>
-        <span className="amap__pick"><span>Block</span><Choice legend="Block" value={block} onChange={setBlock} options={numbered(map.weights.length)} /></span>
-        <span className="amap__pick"><span>Head</span><Choice legend="Head" value={head} onChange={setHead} options={numbered(map.weights[0].length)} /></span>
+        <Choice legend="Sentence" value={which} onChange={v => { setWhich(v); setPlaying(false); setChosen(null); }} options={maps.map((m, i) => ({ value: i, label: m.label }))} />
+        <Choice legend="Block" value={block} onChange={setBlock} options={numbered(map.weights.length)} />
+        <Choice legend="Head" value={head} onChange={setHead} options={numbered(map.weights[0].length)} />
       </div>
       <div className="lab__spot amap__spot">
         <ol className="amap__strip">
@@ -224,9 +223,9 @@ type Measure = 'to_start_marker' | 'to_itself' | 'to_previous_token' | 'loss_inc
 const MEASURES: { value: Measure; label: string; about: string; share: boolean }[] = [
   { value: 'loss_increase_when_removed', label: 'Loss when removed', about: 'How much the loss on the sample rises when this one head’s output is set to zero.', share: false },
   { value: 'loss_increase_when_averaged', label: 'Loss when averaged', about: 'How much the loss rises when this one head’s output is replaced, at every position, by its average over the texts of the sample.', share: false },
-  { value: 'to_start_marker', label: 'To the start marker', about: 'Share of the head’s attention that falls on the first position, averaged over every later position.', share: true },
-  { value: 'to_itself', label: 'To itself', about: 'Share of the head’s attention that a token gives to its own position, averaged over every position after the first.', share: true },
-  { value: 'to_previous_token', label: 'To the token before', about: 'Share of the head’s attention that falls on the position just before. The token right after the start marker is left out, since for it that position is the start marker.', share: true },
+  { value: 'to_start_marker', label: 'Attention to the start marker', about: 'Share of the head’s attention that falls on the first position, averaged over every later position.', share: true },
+  { value: 'to_itself', label: 'Attention to itself', about: 'Share of the head’s attention that a token gives to its own position, averaged over every position after the first.', share: true },
+  { value: 'to_previous_token', label: 'Attention to the token before', about: 'Share of the head’s attention that falls on the position just before. The token right after the start marker is left out, since for it that position is the start marker.', share: true },
 ];
 
 /** Every head of the model in one table, shaded by one measure at a time. */
@@ -238,10 +237,10 @@ export function HeadGrid({ heads, uniform, perKeyHead, baseLoss }: { heads: Head
   const top = Math.max(...heads.map(h => h[measure]));
   const show = (v: number) => (info.share ? pct(v) : v.toFixed(2));
   return (
-    <Stage title="All 64 heads" status={info.label} label="One measure for every attention head, by block and head">
+    <Stage title="All 64 heads" label="One measure for every attention head, by block and head">
       <div className="lab__text">
         <div className="hgrid__pick">
-          <Choice legend="Measure" value={measure} onChange={setMeasure} options={MEASURES.map(m => ({ value: m.value, label: m.label }))} />
+          <Choice legend="Shaded by" value={measure} onChange={setMeasure} options={MEASURES.map(m => ({ value: m.value, label: m.label }))} />
         </div>
         <div className="hgrid__wrap">
           <table className="hgrid">

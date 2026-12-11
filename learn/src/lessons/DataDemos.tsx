@@ -78,7 +78,6 @@ export function ShiftView({ tokens, whole }: { tokens: LabelledToken[]; whole: {
           onChange={v => { setPlaying(false); setAt(v); }}
           label="Position in the example"
           valueText={`Position ${at + 1} of ${last + 1}`}
-          readout={`position ${at + 1}`}
           ends={['first token', 'last target']}
         />
         <SpeedSwitch value={speed} onChange={setSpeed} />
@@ -144,7 +143,7 @@ export function LengthExplorer({ pretraining, fineTuning, defaults }: { pretrain
   });
   const padding = 1 - kept / (total * maxLength);
   return (
-    <Stage title="Maximum length: what is cut against what is wasted" status={`Maximum length ${maxLength}`} label="Token-length histogram with an adjustable maximum length">
+    <Stage title="Maximum length: what is cut against what is wasted" label="Token-length histogram with an adjustable maximum length">
       <div className="lab__text">
         <div className="mask__bar">
           <Choice legend="Dataset" value={which} onChange={setWhich} options={[{ value: 'pre', label: 'Pretraining' }, { value: 'fine', label: 'Fine-tuning' }]} />

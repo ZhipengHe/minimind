@@ -19,7 +19,6 @@ export function SoftTargets({ example }: { example: SoftExample }) {
   return (
     <Stage
       title="One position, two targets"
-      status={`temperature ${temperature}`}
       label={`An interactive figure: the teacher's probabilities for its ${example.tokens.length} most probable next tokens at one position, at ${temperatures.length} temperatures`}
       className="run"
     >

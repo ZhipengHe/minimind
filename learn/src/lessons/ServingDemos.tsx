@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { resultChecks } from '../components';
+import { Choice, Stage } from '../stage';
 import './serving.css';
 
 export interface ScoredExample {
@@ -61,16 +62,9 @@ export function ScoredQuestion({ examples }: { examples: ScoredExample[] }) {
   const low = Math.min(...values), high = Math.max(...values);
   const right = pick === e.answer;
   return (
-    <figure className="lab mcq">
-      <div className="lab__top">
-        <span>ARC-Easy, test split</span>
-        <div className="mcq__pick" role="group" aria-label="Question">
-          {examples.map((x, i) => (
-            <button key={x.id} type="button" aria-pressed={i === at} onClick={() => setAt(i)}>{i + 1}</button>
-          ))}
-        </div>
-      </div>
+    <Stage title="ARC-Easy, test split" label="An interactive figure: one question of the test, with the score the model gives each choice under two scoring rules" className="mcq">
       <div className="mcq__body">
+        <Choice legend="Question" value={at} onChange={setAt} options={examples.map((_, i) => ({ value: i, label: String(i + 1) }))} />
         <p className="mcq__q">{e.question}</p>
         <ol className="mcq__rows">
           {e.choices.map((choice, i) => (
@@ -83,7 +77,7 @@ export function ScoredQuestion({ examples }: { examples: ScoredExample[] }) {
                   {i === pick && <> · <b>picked</b></>}
                 </small>
               </span>
-              <span className="mcq__value">{values[i].toFixed(perCharacter ? 3 : 1)}</span>
+              <span className="mcq__value">{values[i].toFixed(perCharacter ? 3 : 1).replace('-', '−')}</span>
               <span className="mcq__track" aria-hidden="true">
                 <i style={{ inlineSize: `${high > low ? 8 + (92 * (values[i] - low)) / (high - low) : 100}%` }} />
               </span>
@@ -95,13 +89,9 @@ export function ScoredQuestion({ examples }: { examples: ScoredExample[] }) {
         <p className="mcq__verdict" aria-live="polite">
           {right ? 'The highest score is the answer key’s choice.' : 'The highest score is not the answer key’s choice.'}
         </p>
-        <fieldset className="lab__choice">
-          <legend>Score</legend>
-          <label><input type="radio" name="mcq-rule" checked={!perCharacter} onChange={() => setPerCharacter(false)} /><span>Sum</span></label>
-          <label><input type="radio" name="mcq-rule" checked={perCharacter} onChange={() => setPerCharacter(true)} /><span>Sum per character</span></label>
-        </fieldset>
+        <Choice legend="Score" value={perCharacter ? 'per character' : 'sum'} onChange={v => setPerCharacter(v === 'per character')} options={[{ value: 'sum', label: 'Sum' }, { value: 'per character', label: 'Sum per character' }]} />
       </div>
-    </figure>
+    </Stage>
   );
 }
 

@@ -20,6 +20,8 @@
   --r-sm: 4px;
   --r-md: 6px;
   --r-lg: 8px;
+  /* One curve for everything that answers a press or a pointer: fast at first, then settling. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: light;
 }
 
@@ -50,7 +52,8 @@ code, kbd, pre { font-family: var(--font-mono); }
 .side__group:first-child { padding-top: 0; }
 .side__item { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 7px 12px; border-radius: var(--r-md); font-size: 15px; line-height: 1.35; text-decoration: none; }
 .side__item[aria-current="page"] { background: var(--surface); font-weight: 500; }
-a.side__item:hover { background: var(--surface); }
+a.side__item:active { background: var(--surface); }
+@media (hover: hover) and (pointer: fine) { a.side__item:hover { background: var(--surface); } }
 .side__item--soon { color: var(--muted); }
 .side__num { font: 400 13px/1 var(--font-mono); color: var(--muted); }
 .side__state { font-size: 12px; color: var(--muted); }
@@ -76,8 +79,8 @@ a.side__item:hover { background: var(--surface); }
 
 .toc { position: sticky; top: calc(var(--nav) + 56px); align-self: start; font-size: 14px; line-height: 1.4; }
 .toc__title { font-weight: 500; margin-bottom: 10px; }
-.toc a { display: block; padding: 5px 0 5px 12px; border-left: 2px solid var(--line); color: var(--muted); text-decoration: none; }
-.toc a:hover { color: var(--ink); }
+.toc a { display: block; padding: 5px 0 5px 12px; border-left: 2px solid var(--line); color: var(--muted); text-decoration: none; transition: color 0.15s, border-color 0.15s; }
+@media (hover: hover) and (pointer: fine) { .toc a:hover { color: var(--ink); } }
 .toc a[aria-current="true"] { color: var(--ink); border-left-color: var(--ink); }
 
 /* blocks */
@@ -113,20 +116,29 @@ a.side__item:hover { background: var(--surface); }
 .verdict__line { font-weight: 500; }
 .verdict--hit .verdict__line::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: var(--accent); }
 
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: var(--r-md); border: 1px solid var(--accent); background: var(--accent); color: #fff; font-weight: 500; font-size: 16px; text-decoration: none; cursor: pointer; transition: transform 120ms ease; }
-.btn:hover { transform: translateY(-1px); }
-.btn:active { transform: translateY(1px); }
-.btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: var(--r-md); border: 1px solid var(--accent); background: var(--accent); color: #fff; font-weight: 500; font-size: 16px; text-decoration: none; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; transition: scale 160ms var(--ease-out), background-color 160ms, border-color 160ms; }
+.btn:active { scale: 0.97; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; scale: none; }
 .btn--quiet { background: transparent; color: var(--ink); border-color: color-mix(in oklab, var(--ink) 40%, transparent); }
-@media (prefers-reduced-motion: reduce) { .btn { transition: none; } .btn:hover, .btn:active { transform: none; } }
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled) { background: color-mix(in oklab, var(--accent) 88%, #000); }
+  .btn--quiet:hover:not(:disabled) { background: var(--surface); border-color: var(--ink); }
+}
+@media (prefers-reduced-motion: reduce) { .btn:active { scale: none; } }
 
 /* run an experiment */
 .cmd { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; background: var(--ink); color: var(--bg); border-radius: var(--r-md); font: 400 14px/1.5 var(--font-mono); }
-.cmd code { flex: 1; overflow-x: auto; white-space: nowrap; background: none; padding: 0; color: inherit; font-size: inherit; }
+/* Both command strips are dark on a light page: their scrollbar is asked to be dark and thin. */
+.cmd, .command { color-scheme: dark; scrollbar-width: thin; }
+.cmd code { flex: 1; overflow-x: auto; scrollbar-width: thin; white-space: nowrap; background: none; padding: 0; color: inherit; font-size: inherit; }
 /* a command shown for reading, with no result attached: the same dark strip, scrolling sideways when it is long */
 .command { margin-block: 16px; padding: 10px 16px; background: var(--ink); color: var(--bg); border-radius: var(--r-md); font: 400 14px/1.5 var(--font-mono); overflow-x: auto; }
 .command code { background: none; padding: 0; color: inherit; font-size: inherit; white-space: pre; }
-.cmd button { flex: none; min-height: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid rgb(255 255 255 / 0.35); background: transparent; color: var(--bg); font: 500 13px/1 var(--font-text); cursor: pointer; }
+/* The button is as wide as its longer label, so the command beside it does not move when the label changes to "Copied". */
+.cmd button { flex: none; min-height: 32px; min-inline-size: 9.5em; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid rgb(255 255 255 / 0.35); background: transparent; color: var(--bg); font: 500 13px/1 var(--font-text); cursor: pointer; touch-action: manipulation; transition: background-color 0.15s, scale 0.12s var(--ease-out); }
+.cmd button:active { scale: 0.97; background: rgb(255 255 255 / 0.12); }
+@media (hover: hover) and (pointer: fine) { .cmd button:hover { background: rgb(255 255 255 / 0.12); } }
+@media (prefers-reduced-motion: reduce) { .cmd button:active { scale: none; } }
 .empty { color: var(--muted); }
 
 table.data { width: 100%; border-collapse: collapse; font: 400 0.9375rem/1.5 var(--font-text); font-size-adjust: none; font-variant-numeric: tabular-nums; }
@@ -155,7 +167,8 @@ table.data th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
 .stats b { font-weight: 500; font-variant-numeric: tabular-nums; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; font-size: 14px; cursor: pointer; }
-.chip:hover { border-color: var(--ink); }
+.chip:active { border-color: var(--ink); background: var(--surface); }
+@media (hover: hover) and (pointer: fine) { .chip:hover { border-color: var(--ink); } }
 
 /* citations, deeper theory, and the reading list */
 .cite { white-space: nowrap; }
@@ -163,7 +176,7 @@ table.data th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
   margin-inline-start: 1px; padding: 0 1px; border: 0; border-radius: 3px; background: none; color: var(--accent);
   font: 500 0.7em/0 var(--font-text); font-size-adjust: none; font-variant-numeric: tabular-nums; vertical-align: super; cursor: pointer;
 }
-.cite__mark:hover { text-decoration: underline; text-underline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .cite__mark:hover { text-decoration: underline; text-underline-offset: 2px; } }
 /* where a back-reference from the reading list lands */
 .cite__mark--found { background: color-mix(in oklab, var(--accent) 24%, transparent); outline: 2px solid var(--accent); outline-offset: 2px; }
 .cite__card {
@@ -205,7 +218,7 @@ table.data th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
 .sources__why { margin-top: 4px; font-size: 1.0625rem; }
 .sources__back { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin-top: 6px; font: 400 0.875rem/1.5 var(--font-text); font-size-adjust: none; color: var(--muted); }
 .sources__back button { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 500; text-align: start; cursor: pointer; }
-.sources__back button:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .sources__back button:hover { text-decoration: underline; text-underline-offset: 3px; } }
 @media (max-width: 899px) { .deeper__body { padding-inline-start: 18px; } }
 
 /* check yourself: native disclosure, so find-in-page still reaches the answers */
@@ -222,7 +235,8 @@ table.data th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
 .code__tour { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px 8px 16px; border-bottom: 1px solid var(--line); font-size: 14px; }
 .code__where { margin-inline-end: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
 .code__nav { min-block-size: 32px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid color-mix(in oklab, var(--ink) 30%, transparent); background: transparent; font: 500 13.5px/1 var(--font-text); cursor: pointer; }
-.code__nav:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.code__nav:active:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .code__nav:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); } }
 .code__nav:disabled { opacity: 0.4; cursor: not-allowed; }
 .code__stale { padding: 10px 16px; border-bottom: 1px solid var(--line); color: var(--warn); font-size: 14px; }
 .code__scroll { overflow-x: auto; container-type: inline-size; padding: 12px 0; }
@@ -230,7 +244,7 @@ table.data th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
 .code__row { display: grid; grid-template-columns: 34px 40px 1fr; align-items: center; }
 .code__row code { background: none; padding: 0 20px 0 0; border-radius: 0; font-size: inherit; white-space: pre; }
 .code__row--noted { cursor: pointer; background: color-mix(in oklab, var(--accent) 7%, transparent); }
-.code__row--noted:hover { background: var(--tint); }
+@media (hover: hover) and (pointer: fine) { .code__row--noted:hover { background: var(--tint); } }
 .code__row--open { background: color-mix(in oklab, var(--accent) 20%, var(--raised)); }
 .code__n { user-select: none; text-align: right; padding-right: 14px; color: var(--muted); }
 .code__mark { justify-self: end; inline-size: 20px; block-size: 20px; padding: 0; border-radius: 50%; border: 1px solid var(--accent); background: var(--raised); color: var(--accent); font: 500 11px/1 var(--font-text); cursor: pointer; }
@@ -256,8 +270,11 @@ table.data th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
   --blue: #3d8bd9; --hot: #c08a1e;
   margin: 36px 0 0 !important; padding: 0; border-radius: 12px; overflow: clip;
   background: var(--stage); color: var(--paper); font: 400 15px/1.5 var(--font-text); font-size-adjust: none;
+  /* The stage is dark on a light page, so the browser's own parts inside it (sliders, menus, scrollbars) are asked to be dark too. */
+  color-scheme: dark; accent-color: var(--paper); -webkit-tap-highlight-color: transparent;
 }
 .lab :focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
+.lab :not(pre) > code { background: rgb(255 255 255 / 0.1); color: var(--paper); }
 .lab h4 { margin: 0 0 12px; font: 500 12.5px/1.3 var(--font-text); letter-spacing: 0.01em; color: var(--soft); }
 .lab h4 b { margin-inline-start: 6px; color: var(--paper); font-variant-numeric: tabular-nums; }
 .lab__top { display: flex; justify-content: space-between; gap: 12px; padding: 13px 20px; border-bottom: 1px solid var(--rule); font-size: 13.5px; color: var(--soft); }
@@ -301,7 +318,8 @@ table.data th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
 .bt--peek { outline-color: var(--paper); }
 .lab__rank ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .rk { inline-size: 100%; border: 0; background: none; color: inherit; text-align: start; cursor: default; display: grid; grid-template-columns: 5.6em minmax(0, 1fr) 1.6em; align-items: center; gap: 8px; margin: 0; padding: 6px; border-radius: 6px; font: 400 13.5px/1.2 var(--font-mono); view-transition-name: match-element; transition: background-color 0.3s; }
-.rk:hover, .rk:focus-visible { background: rgb(255 255 255 / 0.07); }
+.rk:focus-visible { background: rgb(255 255 255 / 0.07); }
+@media (hover: hover) and (pointer: fine) { .rk:hover { background: rgb(255 255 255 / 0.07); } }
 .rk__name i { margin-inline: 4px; font-style: normal; color: var(--soft); }
 .rk__bar i { display: block; block-size: 8px; min-inline-size: 4px; border-radius: 4px; background: var(--blue); transition: inline-size 0.45s ease-out, background-color 0.3s; }
 .rk--next .rk__bar i { background: var(--hot); }
@@ -319,17 +337,22 @@ table.data th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
 }
 .vc--base { background: transparent; box-shadow: inset 0 0 0 1px var(--rule); color: var(--soft); }
 .vc--fresh { background: var(--hot); color: var(--stage); }
+/* A hint keeps room for two lines so that what stands under it does not move when its text changes; at the foot of a stage nothing stands under it. */
 .lab__hint { margin-top: 10px; min-block-size: 2.9em; font-size: 13px; line-height: 1.45; color: var(--soft); }
+.lab__text > .lab__hint:last-child { min-block-size: 0; }
 
 /* the player: keys, a timeline that is also the token-count chart, speed */
 .lab__player { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 12px 20px 14px; border-top: 1px solid var(--rule); background: #131a22; }
 .lab__keys { display: flex; align-items: center; gap: 4px; }
-.key { display: grid; place-items: center; inline-size: 40px; block-size: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--paper); cursor: pointer; transition: background-color 0.15s, scale 0.12s; }
-.key:hover:not(:disabled) { background: rgb(255 255 255 / 0.1); }
-.key:active:not(:disabled) { scale: 0.93; }
+.key { display: grid; place-items: center; inline-size: 40px; block-size: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--paper); cursor: pointer; touch-action: manipulation; transition: background-color 0.15s, scale 0.12s var(--ease-out); }
+.key:active:not(:disabled) { scale: 0.94; background: rgb(255 255 255 / 0.1); }
 .key:disabled { opacity: 0.3; cursor: not-allowed; }
 .key--main { inline-size: 52px; block-size: 52px; margin-inline: 4px; background: var(--paper); color: var(--stage); }
-.key--main:hover:not(:disabled) { background: #fff; }
+.key--main:active:not(:disabled) { background: #fff; }
+@media (hover: hover) and (pointer: fine) {
+  .key:hover:not(:disabled) { background: rgb(255 255 255 / 0.1); }
+  .key--main:hover:not(:disabled) { background: #fff; }
+}
 .tl { position: relative; block-size: 56px; margin-block: 20px 18px; }
 .tl__plot { position: absolute; inset-block: 0; inset-inline: 9px; }
 .tl__plot svg { display: block; inline-size: 100%; block-size: 100%; overflow: visible; }
@@ -350,18 +373,25 @@ table.data th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
   inline-size: 18px; block-size: 56px; border: 0; border-radius: 0;
   background: radial-gradient(circle at 50% 7px, var(--paper) 0 6px, transparent 6.5px), linear-gradient(to right, transparent 8px, var(--paper) 8px 10px, transparent 10px);
 }
-.tl__value { position: absolute; inset-block-end: calc(100% + 3px); inset-inline-start: calc(9px + (100% - 18px) * var(--at)); translate: -50% 0; white-space: nowrap; pointer-events: none; font: 500 12px/1 var(--font-text); font-variant-numeric: tabular-nums; }
+/* The readout slides from left-aligned at the start of the track to right-aligned at its end, so it never runs past the edge of the stage. */
+.tl__value { position: absolute; inset-block-end: calc(100% + 3px); inset-inline-start: calc(9px + (100% - 18px) * var(--at)); translate: calc(-100% * var(--at) + (var(--at) - 0.5) * 18px) 0; white-space: nowrap; pointer-events: none; font: 500 12px/1 var(--font-text); font-variant-numeric: tabular-nums; }
 .tl__ends { position: absolute; inset-block-start: calc(100% + 4px); inset-inline: 9px; display: flex; justify-content: space-between; pointer-events: none; font-size: 11px; line-height: 1; color: var(--soft); }
 .lab__speed { display: flex; margin: 0; padding: 3px; border: 0; border-radius: 999px; background: rgb(255 255 255 / 0.08); }
 .lab__speed legend { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .lab__speed input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
 .lab__speed span { display: grid; place-items: center; min-inline-size: 40px; block-size: 32px; border-radius: 999px; font: 500 13px/1 var(--font-text); color: var(--soft); cursor: pointer; }
+/* The options of a switch answer a pointer with colour and a press with a small squeeze; the chosen one changes at once, since the arrow keys move it too. */
+.lab__speed span, .lab__choice span { touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: scale 0.12s var(--ease-out); }
+.lab__speed label:active span, .lab__choice label:active span { scale: 0.96; }
+@media (hover: hover) and (pointer: fine) { .lab__speed span:hover, .lab__choice span:hover { color: var(--paper); } }
+@media (prefers-reduced-motion: reduce) { .lab__speed label:active span, .lab__choice label:active span, .key:active:not(:disabled) { scale: none; } }
 .lab__speed input:checked + span { background: var(--paper); color: var(--stage); }
 .lab__speed input:focus-visible + span { outline: 2px solid var(--paper); outline-offset: 2px; }
 .lab { --d: 0; }
-.lab__choice { display: inline-flex; margin: 0; padding: 3px; border: 0; border-radius: 999px; background: rgb(255 255 255 / 0.08); }
+.lab__pick { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; max-inline-size: 100%; font-size: 13px; color: var(--soft); }
+/* The radius is half the height of one row, so one row is a pill and a wrapped set is a rounded box. */
+.lab__choice { display: inline-flex; flex-wrap: wrap; max-inline-size: 100%; padding: 3px; border-radius: 19px; background: rgb(255 255 255 / 0.08); }
 .lab__choice label { position: relative; }
-.lab__choice legend { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .lab__choice input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; }
 .lab__choice span { display: grid; place-items: center; min-inline-size: 40px; block-size: 32px; padding: 0 14px; border-radius: 999px; font: 500 13px/1 var(--font-text); color: var(--soft); cursor: pointer; white-space: nowrap; }
 .lab__choice input:checked + span { background: var(--paper); color: var(--stage); }
@@ -376,13 +406,23 @@ table.data th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
   .bt--a, .bt--b, .lab__eq--pending .big--part { animation: lab-glow calc(1s / var(--speed, 1)) ease-in-out; }
   .rk--hot { animation: lab-row calc(1s / var(--speed, 1)) ease-in-out; }
   .vc, .big--made { transition: background-color 0.6s, color 0.6s, opacity 0.35s ease-out, scale 0.4s cubic-bezier(0.3, 1.5, 0.5, 1); }
-  @starting-style { .vc:not(.vc--base), .big--made { opacity: 0; scale: 0.5; } }
+  @starting-style { .vc:not(.vc--base), .big--made { opacity: 0; scale: 0.9; } }
 }
 @keyframes lab-glow { 50% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--hot) 45%, transparent); } }
 @keyframes lab-row { 50% { box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--hot) 70%, transparent); } }
 .lab::view-transition-group(*) { animation-duration: calc(0.5s / var(--speed, 1)); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
 @media (prefers-reduced-motion: reduce) {
   .lab::view-transition-group(*), .lab::view-transition-old(*), .lab::view-transition-new(*) { animation: none !important; }
+}
+/* On a phone eight numbered options fit one row only when each is a little narrower, and the
+   keys and the speed switch share one row only when both give up a few pixels. */
+@media (max-width: 480px) {
+  .lab__choice span { min-inline-size: 36px; padding: 0 10px; }
+  .lab__player { gap: 14px 8px; padding-inline: 12px; }
+  .lab__keys { gap: 2px; }
+  .key { inline-size: 38px; block-size: 38px; }
+  .key--main { inline-size: 50px; block-size: 50px; margin-inline: 0; }
+  .lab__speed span { min-inline-size: 34px; }
 }
 @media (max-width: 899px) {
   .lab__body { grid-template-columns: minmax(0, 1fr); }
@@ -397,9 +437,10 @@ table.data th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
 }
 @media (max-width: 899px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
-  .side { display: none; position: fixed; inset: var(--nav) 0 0 0; height: auto; z-index: 9; background: var(--bg); border-right: 0; }
+  /* Stretched, or the list would end where its last lesson does and the page would show under it. */
+  .side { display: none; position: fixed; inset: var(--nav) 0 0 0; height: auto; align-self: stretch; overscroll-behavior: contain; z-index: 9; background: var(--bg); border-right: 0; }
   .side[data-open="true"] { display: block; }
-  .bar__menu { display: inline-flex; min-height: 40px; padding: 0 14px; border-radius: var(--r-md); border: 1px solid color-mix(in oklab, var(--ink) 40%, transparent); background: var(--bg); cursor: pointer; }
+  .bar__menu { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: var(--r-md); border: 1px solid color-mix(in oklab, var(--ink) 40%, transparent); background: var(--bg); cursor: pointer; }
   .bar__crumb, .bar__progress { display: none; }
   .main { padding: 32px 16px 88px; }
   .article h2 { font-size: 27px; margin-top: 56px; }

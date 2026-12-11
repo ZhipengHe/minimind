@@ -538,6 +538,7 @@ export default function Distillation() {
             { value: 'distance', label: 'distance from the teacher' },
             { value: 'agreement', label: 'agreement with the teacher' },
           ]}
+          note="on held-back conversations"
           format={v => v.toFixed(3)}
           axis={name => `${name}, on held-back conversations`}
           runs={mainArms(data).map(r => ({

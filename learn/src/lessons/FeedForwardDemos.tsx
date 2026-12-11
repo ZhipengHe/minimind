@@ -70,7 +70,7 @@ export function GatedUnit() {
                   ? 'The second reading is negative, so the unit writes its output direction with a minus sign, lowering what it would otherwise raise.'
                   : 'The second reading is positive, so the unit writes its output direction as it is.'}`;
   return (
-    <Stage title="One gated unit" status={`SiLU(${signed(g)}) × ${signed(u)} = ${signed(out)}`} label="Three activation functions, and a gated unit as a product of two readings">
+    <Stage title="One gated unit" label="Three activation functions, and a gated unit as a product of two readings">
       <div className="lab__text">
         <div className="norm__controls">
           <label htmlFor={a}>First reading, through <code>gate_proj</code>: <b>{signed(g)}</b></label>
@@ -203,13 +203,10 @@ export function UnitExplorer({ units, layer }: { units: Unit[]; layer: number })
   const top = Math.max(...unit.promotes.map(p => p.score));
   const reading = READING[`${unit.promotes[0].piece}|${unit.strongest[0].at}`];
   return (
-    <Stage title={`Units of block ${layer}`} status={`Unit ${unit.unit}, ${unit.chosen}`} label="What single units of the last feed-forward layer respond to and what they write">
+    <Stage title={`Units of block ${layer}`} label="What single units of the last feed-forward layer respond to and what they write">
       <div className="lab__text unit__picks">
         {groups.map(group => (
-          <span className="amap__pick" key={group}>
-            <span>{group === 'fits best' ? 'Fit best' : 'Drawn at random'}</span>
-            <Choice legend={`Units that ${group === 'fits best' ? 'fit best' : 'were drawn at random'}`} value={picked} onChange={setPicked} options={units.filter(u => u.chosen === group).map(u => ({ value: u.unit, label: String(u.unit) }))} />
-          </span>
+          <Choice key={group} legend={`Units that ${group === 'fits best' ? 'fit best' : 'were drawn at random'}`} value={picked} onChange={setPicked} options={units.filter(u => u.chosen === group).map(u => ({ value: u.unit, label: String(u.unit) }))} />
         ))}
       </div>
       <div className="lab__text unit__body">
@@ -269,9 +266,9 @@ export function RoutingStrip({ example, experts }: { example: RouteExample; expe
   const certain = route.probability.reduce((s, v) => s + v, 0) / route.probability.length;
   const W = example.tokens.length, R = example.blocks.length;
   return (
-    <Stage title="Which expert takes each token" status={`Block ${block + 1}`} label="A short conversation with each token marked by the expert that processes it">
+    <Stage title="Which expert takes each token" label="A short conversation with each token marked by the expert that processes it">
       <div className="lab__text amap__picks">
-        <span className="amap__pick"><span>Block</span><Choice legend="Block" value={block} onChange={setBlock} options={example.blocks.map((_, i) => ({ value: i, label: String(i + 1) }))} /></span>
+        <Choice legend="Block" value={block} onChange={setBlock} options={example.blocks.map((_, i) => ({ value: i, label: String(i + 1) }))} />
         <span className="route__key">
           {counts.map((_, e) => <span key={e}><i className={`route__swatch route--e${e + 1}`} />expert {e + 1}</span>)}
         </span>

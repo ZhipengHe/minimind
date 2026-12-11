@@ -167,7 +167,7 @@ export function NormPlayground() {
   const layerNorm = centred.map(v => v / (rmsOf(centred) || 1));
   const inputScale = Math.max(2.5, ...x.map(Math.abs));
   return (
-    <Stage title="Scale it, shift it: what each norm removes" status={`× ${factor.toFixed(2)}, + ${shift.toFixed(1)}`} label="A vector under scaling and shifting, with its RMSNorm and LayerNorm outputs">
+    <Stage title="Scale it, shift it: what each norm removes" label="A vector under scaling and shifting, with its RMSNorm and LayerNorm outputs">
       <div className="lab__text">
         <div className="norm__controls">
           <label htmlFor={a}>Multiply the vector by <b>{factor.toFixed(2)}</b></label>

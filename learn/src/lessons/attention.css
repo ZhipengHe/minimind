@@ -20,8 +20,6 @@
 .axis-ends { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; font-size: 12px; color: var(--soft); }
 
 .amap__picks { display: flex; flex-wrap: wrap; gap: 10px 22px; padding-block-end: 4px; }
-.amap__pick { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; max-inline-size: 100%; font-size: 13px; color: var(--soft); }
-.amap__pick .lab__choice { max-inline-size: 100%; overflow-x: auto; }
 .amap__spot { padding-block-start: 20px; }
 .lab ol.amap__strip { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 4px; margin: 0; padding: 0; }
 .lab .amap__tok { margin: 0; display: grid; justify-items: center; gap: 4px; }
@@ -42,7 +40,7 @@
 .amap__facts dt { color: var(--soft); }
 .amap__facts dd { margin: 0; color: var(--paper); font: 500 13.5px/1.4 var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-.hgrid__pick { margin-bottom: 16px; overflow-x: auto; }
+.hgrid__pick { margin-bottom: 16px; }
 .hgrid__wrap { overflow-x: auto; }
 .hgrid { inline-size: 100%; min-inline-size: 34rem; border-collapse: separate; border-spacing: 2px; font: 400 12.5px/1 var(--font-mono); font-variant-numeric: tabular-nums; }
 .hgrid th { padding: 6px 4px; font: 500 12px/1.2 var(--font-text); color: var(--soft); text-align: center; white-space: nowrap; }

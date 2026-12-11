@@ -60,4 +60,3 @@ table.data .tokchip { display: inline-block; padding: 1px 6px; border: 1px solid
 @media (max-width: 899px) {
   .unit__body { grid-template-columns: minmax(0, 1fr); }
 }
-.unit__picks .lab__choice { min-inline-size: 0; }

@@ -957,6 +957,7 @@ export default function PolicyGradients() {
                   { value: 'kl', label: 'the log’s KL_ref column' },
                 ]}
                 format={v => v.toFixed(Math.abs(v) >= 10 ? 0 : 3).replace('-', '−')}
+                note="mean over 25 steps"
                 axis={name => `${name}, mean over 25 steps`}
                 runs={group.map(m => ({ label: label(m), tone: TONE(m), points: binned(m, 25) }))}
               />
