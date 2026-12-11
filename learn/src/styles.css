@@ -271,7 +271,7 @@ table.data th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
   margin: 36px 0 0 !important; padding: 0; border-radius: 12px; overflow: clip;
   background: var(--stage); color: var(--paper); font: 400 15px/1.5 var(--font-text); font-size-adjust: none;
   /* The stage is dark on a light page, so the browser's own parts inside it (sliders, menus, scrollbars) are asked to be dark too. */
-  color-scheme: dark; accent-color: var(--paper); -webkit-tap-highlight-color: transparent;
+  color-scheme: dark; accent-color: var(--paper);
 }
 .lab :focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
 .lab :not(pre) > code { background: rgb(255 255 255 / 0.1); color: var(--paper); }
@@ -339,7 +339,7 @@ table.data th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
 .vc--fresh { background: var(--hot); color: var(--stage); }
 /* A hint keeps room for two lines so that what stands under it does not move when its text changes; at the foot of a stage nothing stands under it. */
 .lab__hint { margin-top: 10px; min-block-size: 2.9em; font-size: 13px; line-height: 1.45; color: var(--soft); }
-.lab__text > .lab__hint:last-child { min-block-size: 0; }
+.lab__text:last-child > .lab__hint:last-child { min-block-size: 0; }
 
 /* the player: keys, a timeline that is also the token-count chart, speed */
 .lab__player { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; padding: 12px 20px 14px; border-top: 1px solid var(--rule); background: #131a22; }
@@ -382,6 +382,8 @@ table.data th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
 .lab__speed span { display: grid; place-items: center; min-inline-size: 40px; block-size: 32px; border-radius: 999px; font: 500 13px/1 var(--font-text); color: var(--soft); cursor: pointer; }
 /* The options of a switch answer a pointer with colour and a press with a small squeeze; the chosen one changes at once, since the arrow keys move it too. */
 .lab__speed span, .lab__choice span { touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: scale 0.12s var(--ease-out); }
+/* A phone's own grey flash on a tap is switched off only where the control has a pressed look of its own. */
+.key, .lab__speed span, .lab__choice span, .runlines__run, .bench__draw, .ledger__pick button { -webkit-tap-highlight-color: transparent; }
 .lab__speed label:active span, .lab__choice label:active span { scale: 0.96; }
 @media (hover: hover) and (pointer: fine) { .lab__speed span:hover, .lab__choice span:hover { color: var(--paper); } }
 @media (prefers-reduced-motion: reduce) { .lab__speed label:active span, .lab__choice label:active span, .key:active:not(:disabled) { scale: none; } }
