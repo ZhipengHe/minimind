@@ -36,13 +36,13 @@ What could not be checked without a browser or a rerun: rendering (overlaps, col
 
 ## Lessons 8 and 14
 
-Outcome: every value the reviewer recomputed from the two JSON files matched what the figures print, and every diagram matches the code on its normal path. 14 findings: 12 fixed, 2 answered.
+Outcome: every value the reviewer recomputed from the two JSON files matched what the figures print, and every diagram matches the code on its normal path. 14 findings: 13 fixed, 1 answered.
 
 | # | Lesson | Kind | Finding | Status |
 |---|---|---|---|---|
 | 1 | 14 | misleading | "The model before fine-tuning" in the chart of the wrappers is the author's released `pretrain_768.pth`, and after lessons 7 and 8 a reader would take it for this machine's pretraining run. The panel, the label, the experiment's description and the sentence under the chart now say "the released pretrained model", and the sentence says it is not this machine's run. | fixed |
 | 2 | 14 | order | A code note a section before the prediction about a client that leaves said "nothing can stop it", which is the answer. The note no longer says it; the prediction's own explanation does. | fixed |
-| 3 | 8 | order | The interactive figure of the run opens at the pretrained model and prints the loss of the three kinds of token that the prediction just above it asks about. | answered: the figure stands after the prediction and after the held experiment that reveals the same numbers, as it did before the redraw. The rule the redraw follows is that nothing at or before a prediction shows its answer. Its player starts at the first snapshot by design. |
+| 3 | 8 | order | The interactive figure of the run opens at the pretrained model and prints the loss of the three kinds of token that the prediction just before it asks about. This was so before the redraw. The figure now opens once that prediction is answered. | fixed |
 | 4 | 8 | order | The drawing of the two stages prints both starting rates and both update counts just above the prediction about the summed learning rates, from which the answer can be worked out. | answered: these are the inputs the prediction asks the reader to reason from, and the table the drawing replaced showed the same four numbers. The sums themselves open only after the answer. |
 | 5 | 8 | omission | The snapshot at step 56,608 has trained once on the scored conversations, and three figures did not mark it: the grids of what is never graded, the chart of the empty thinking block, and five of the six charts beside the released weights. All three now say so. | fixed |
 | 6 | 8 | misleading | The chart of the loss on pretraining text printed one starting loss, 2.007, for two series; the texts pretraining used last start at 2.049. Both are printed now, as nats per token. | fixed |
@@ -58,3 +58,7 @@ Outcome: every value the reviewer recomputed from the two JSON files matched wha
 What the reviewer found sound: the two stages and their settings against both trainers and the commands of both local runs; which places the labels grade and the three openings of an assistant turn against the dataset class and the chat template; the 20% and 80% of the empty block; the request path, the two ways back and the sorter against the server; the scoring drawing and the wrappers against the lab; the converter against the script and the files it wrote; and every chart of both lessons traced to its JSON field with values recomputed.
 
 What could not be checked without a browser or a rerun: rendering, whether the released chat model was fine-tuned from the released pretrained file, the README's figures and the harness records as the JSON gives them, and whether the JSON files reproduce from the lab scripts. Rendering was checked separately in a browser at 1280 px and 400 px.
+
+## Found while closing
+
+Two things the reviewers noted without listing them as findings were fixed as well. The first experiment of lesson 2 drew its 16 examples as one bar with "35%" printed on the padding, a few paragraphs before the prediction that asks for the share of padding in a batch; the bar is now two bars of counts, which is what the sentence it replaced gave. The sentence of lesson 1 that turned 1.67 characters per token into 5.02 bytes per token is now computed from the counts of the text it speaks of.

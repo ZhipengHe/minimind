@@ -1,6 +1,6 @@
 import trainerSource from '@repo/trainer/train_full_sft.py?raw';
 import utilsSource from '@repo/trainer/trainer_utils.py?raw';
-import { Check, Code, Experiment, NeedsResult, Predict, Tex, useResult } from '../components';
+import { Check, Code, Experiment, NeedsResult, Predict, Tex, useAnswered, useResult } from '../components';
 import { pickReferences } from '../references';
 import { Deeper, makeReferences } from '../theory';
 import { FineTuningRun, englishFor, type DepthCell, type Reply, type TuningSnapshot, type TwoForms, type TwoFormsSide } from './FineTuningDemos';
@@ -93,6 +93,8 @@ const listing = (items: string[]) => (items.length < 2 ? items.join('') : `${ite
 
 export default function FineTuning() {
   const data = useResult<FineTuningResult>('fine_tuning.json');
+  // The figure of the run opens at the pretrained model and prints the losses that this prediction asks about.
+  const kindsPredicted = useAnswered('tuning-worst-kind');
   const run = data?.run;
   const pre = run?.pretraining;
   return (
@@ -408,7 +410,9 @@ export default function FineTuning() {
 
       <h2 id="run">The run</h2>
       {data && run ? (
-        <FineTuningRun view={{ log: data.log, snapshots: data.snapshots, questions: data.questions, steps: run.steps }} />
+        kindsPredicted
+          ? <FineTuningRun view={{ log: data.log, snapshots: data.snapshots, questions: data.questions, steps: run.steps }} />
+          : <p className="empty">The figure of the run opens once the prediction of the last section is answered.</p>
       ) : <NeedsResult command={RUN} />}
       <Experiment<FineTuningResult>
         command={RUN}

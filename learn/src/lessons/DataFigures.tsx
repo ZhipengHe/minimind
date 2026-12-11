@@ -309,9 +309,11 @@ export function LossesByComputation({ examples, vocabulary, blindGuess, model, b
         />
       </Panel>
       <Panel title={`The pairs of token and target in these ${n(examples)} examples`} total={n(positions.total)}>
-        <Shares
+        <Bars
+          names="11rem"
+          domain={[0, positions.total]}
           format={n}
-          parts={[
+          rows={[
             { name: 'counted', value: positions.counted, tone: 'blue' },
             { name: 'padding, skipped', value: positions.total - positions.counted, tone: 'soft' },
           ]}

@@ -264,6 +264,24 @@ export function useResult<T>(file: string): T | null {
 }
 
 /** Shown in place of a demo until its result file exists. */
+/** Whether the reader has committed the prediction `id`, kept in step with its block. A figure that shows the answer waits on it. Without storage the figure is shown. */
+export function useAnswered(id: string) {
+  const read = () => {
+    try {
+      return localStorage.getItem(`predict:${id}`) !== null;
+    } catch {
+      return true;
+    }
+  };
+  const [answered, setAnswered] = useState(read);
+  useEffect(() => {
+    const update = () => setAnswered(read());
+    window.addEventListener('workbook-progress', update);
+    return () => window.removeEventListener('workbook-progress', update);
+  }, [id]);
+  return answered;
+}
+
 export function NeedsResult({ command }: { command: string }) {
   return (
     <p className="empty">

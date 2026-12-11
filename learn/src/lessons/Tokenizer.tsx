@@ -538,7 +538,7 @@ export default function Tokenizer() {
       >
         <p>
           About the same: roughly 3.6 to 5 bytes per token for both. A Chinese character is three bytes, so
-          1.67 characters per token is 5.02 bytes per token. Characters per token mostly measures how many
+          {(t => (t ? <> the first Chinese text, {t.chars} characters in {t.tokens} tokens, is {(t.chars / t.tokens).toFixed(2)} characters per token and {(t.bytes / t.tokens).toFixed(2)} bytes per token</> : <> characters per token times three is bytes per token</>))(measured?.texts.find(t => t.lang === 'zh'))}. Characters per token mostly measures how many
           bytes a script spends on each character, and most of the apparent gap is that. What is left
           depends on the text. The second figure of the experiment below shows it on the pretraining file, where Chinese
           comes out somewhat ahead, as you would expect from merges learned on mostly Chinese data.
