@@ -426,7 +426,7 @@ export default function Embeddings() {
           </>
         )}
       </Experiment>
-      <Deeper title="Where the norm sits, and why this repository gets away without a warm-up">
+      <Deeper title="Where the norm sits, and why this repository trains without a warm-up by default">
         <p>
           The original Transformer normalised after each addition (post-norm). This repository normalises
           before each sub-layer (pre-norm) and once more at the very end, since nothing else would bring the
@@ -446,8 +446,9 @@ export default function Embeddings() {
           that with post-norm the expected gradients near the output are large at initialisation, which is
           why such models need a learning-rate warm-up, and that with pre-norm the gradients are
           well-behaved from the start, so the warm-up can be removed<Cite id="xiong2020" />. The
-          repository’s learning-rate schedule is consistent with that: it begins at its maximum on the first
-          step. That is weaker than showing pre-norm is what makes it safe. This trainer also clips
+          repository’s learning-rate schedule is consistent with that: its warm-up is an option that is
+          switched off by default, so a run begins at its maximum on the first step. That is weaker than
+          showing pre-norm is what makes it safe. This trainer also clips
           gradients (lesson 7), the model is only eight blocks deep, and warm-up remains common practice in
           larger pre-norm models, partly for the optimiser's sake.
         </p>
@@ -460,8 +461,11 @@ export default function Embeddings() {
         <Code
           source={utilsSource}
           file="trainer/trainer_utils.py"
-          show={[{ from: 'def get_lr(current_step, total_steps, lr):', lines: 2 }]}
-          notes={[{ at: 'return lr*(0.1 + 0.45*(1 + math.cos(math.pi * current_step / total_steps)))', text: 'At step 0 the cosine is 1 and the factor is 0.1 + 0.9 = 1: the full learning rate, with no ramp. It then decays to a tenth. Lesson 7 returns to this schedule.' }]}
+          show={[{ from: 'def get_lr(current_step, total_steps, lr, warmup_ratio=0.0):', lines: 7 }]}
+          notes={[
+            { at: 'warmup = max(1, int(warmup_ratio * total_steps)) if warmup_ratio > 0 else 0', text: 'The number of warm-up steps. The trainers pass their --warmup_ratio option, whose default is 0, so by default there are none.' },
+            { at: 'return lr * (0.1 + 0.45 * (1 + math.cos(angle)))', text: 'With no warm-up the angle is 0 at step 0, the cosine is 1 and the factor is 0.1 + 0.9 = 1: the full learning rate, with no ramp. It then decays to a tenth. Lesson 7 returns to this schedule.' },
+          ]}
         />
       </Deeper>
 
@@ -585,7 +589,7 @@ export default function Embeddings() {
           must be the same, which is exactly why the lens at depth zero predicts the input token.
         </p>
       </Check>
-      <Check question="The repository’s schedule starts at the full learning rate. What makes that plausible, and what does it not prove?">
+      <Check question="By default the repository’s schedule starts at the full learning rate. What makes that plausible, and what does it not prove?">
         <p>
           With the norm before each sub-layer the skip path is a pure identity and gradients are
           well-behaved at initialisation. The warm-up used with the original post-norm Transformer guards

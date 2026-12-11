@@ -636,16 +636,18 @@ def serve():
     out["clients_at_once"] = [together(count) for count in (1, 2, 4)]
     server.should_exit = True
 
-    # 10. The same generation outside the server, with 16-bit and with 32-bit values.
+    # 10. The same generation outside the server, with 16-bit and with 32-bit values. On a processor the
+    # scripts keep 32 bits; 16 bits there is what the benchmark harness computes with when its command says dtype=auto.
     tokenizer = module.tokenizer
     text = tokenizer.apply_chat_template(body(LONG_QUESTION)["messages"], tokenize=False, add_generation_prompt=True)
     inputs = tokenizer(text, return_tensors="pt")
+    by_number_type = {"16_bit": load(torch, DENSE).half(), "32_bit": load(torch, DENSE)}
     speeds = {}
-    for label, model in (("16_bit", module.model), ("32_bit", load(torch, DENSE))):
+    for label, model in by_number_type.items():
         best = 0.0
         for _ in range(2):
             start = time.perf_counter()
-            produced = (original if label == "16_bit" else model.generate)(inputs.input_ids, attention_mask=inputs.attention_mask, max_new_tokens=ANSWER_TOKENS, do_sample=False, eos_token_id=tokenizer.eos_token_id)
+            produced = model.generate(inputs.input_ids, attention_mask=inputs.attention_mask, max_new_tokens=ANSWER_TOKENS, do_sample=False, eos_token_id=tokenizer.eos_token_id)
             best = max(best, (produced.shape[1] - inputs.input_ids.shape[1]) / (time.perf_counter() - start))
         speeds[label] = best
     out["tokens_a_second_on_this_processor"] = speeds
@@ -654,7 +656,7 @@ def serve():
     items = (read_part("arc_easy_items") or [])[:FORWARD_ITEMS]
     if items:
         passes = {}
-        for label, model in (("16_bit", module.model), ("32_bit", load(torch, DENSE))):
+        for label, model in by_number_type.items():
             start = time.perf_counter()
             for item in items:
                 log_likelihoods(torch, model, tokenizer, *wrap(tokenizer, item, "chat"))

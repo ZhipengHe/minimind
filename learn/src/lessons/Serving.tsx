@@ -193,13 +193,13 @@ export default function Serving() {
         source={evalSource}
         file="eval_llm.py"
         show={[
-          { from: 'return model.half().eval().to(args.device), tokenizer', lines: 1 },
+          { from: "if torch.device(args.device).type == 'cuda': model = model.half()", lines: 2 },
           { from: 'prompts = [', lines: 10 },
           { from: 'for prompt in prompt_iter:', lines: 11 },
           { from: 'generated_ids = model.generate(', lines: 6 },
         ]}
         notes={[
-          { at: 'return model.half().eval().to(args.device), tokenizer', text: 'The weights are cast to 16-bit values whatever the device is, which halves the memory they take. The section on the server measures what the cast does to the speed on a processor.' },
+          { at: "if torch.device(args.device).type == 'cuda': model = model.half()", text: 'On a graphics card the weights are cast to 16-bit values, which halves the memory they take. On a processor they stay in 32 bits. The section on the server times both number types on a processor.' },
           { at: 'setup_seed(random.randint(0, 31415926))', text: 'A new seed for every prompt, drawn from Python’s own generator. Its first draw is unseeded, and setup_seed then seeds that generator too, so every later seed follows from the first. Two launches of the script do not print the same replies, and nothing records the seed that produced a reply.' },
           { at: "if 'pretrain' in args.weight:", text: 'A pretrained model has never seen the chat template, so it gets the bare prompt after the start token and continues it as a document. Every other weight file gets the prompt wrapped as a user turn.' },
           { at: 'top_p=args.top_p, temperature=args.temperature, repetition_penalty=1', text: 'Sampling, with the temperature and nucleus threshold from the command line. Lesson 6 took this call apart. The cap on new tokens defaults to 8,192, so a reply normally ends when the model writes its end token.' },
@@ -924,7 +924,7 @@ export default function Serving() {
         source={serverSource}
         file="scripts/serve_openai_api.py"
         show={[
-          { from: 'return model.half().eval().to(device), tokenizer', lines: 1 },
+          { from: "if torch.device(device).type == 'cuda': model = model.half()", lines: 2 },
           { from: 'class ChatRequest(BaseModel):', lines: 10 },
           { from: 'class CustomStreamer(TextStreamer):', lines: 10 },
           { from: 'new_prompt = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True, tools=tools or None, open_thinking=open_thinking)', lines: 24 },
@@ -1139,14 +1139,14 @@ export default function Serving() {
               </p>
               <SpeedByNumberType generating={speed} scoring={forward} />
               <p>
-                Both scripts cast the weights to 16 bits on any device, and the harness does the same when its command says <code>dtype=auto</code>.
+                Both scripts cast the weights to 16 bits only on a graphics card, so on a processor they compute in 32 bits. The harness computes in 16 bits there when its command says <code>dtype=auto</code>.
                 {forward && (forward['16_bit'] > 1.5 * forward['32_bit']
                   ? <> Scoring whole sequences is {f1(forward['16_bit'] / forward['32_bit'])} times slower in 16 bits here, which is most of the time the harness takes on a processor.</>
                   : <> For scoring whole sequences the two take about the same time on this machine.</>)}
                 {Math.abs(speed['16_bit'] - speed['32_bit']) < 0.15 * speed['32_bit']
                   ? <> For generating one token at a time the two are close as well.</>
                   : <> Generation runs at {f1(speed['16_bit'])} tokens a second in 16 bits and {f1(speed['32_bit'])} in 32.</>}
-                {' '}The cast halves the memory the weights take on a processor as it does on a graphics card. What it does to the time is in the chart.
+                {' '}On a graphics card the cast halves the memory the weights take. What 16 bits do to the time on a processor is in the chart.
               </p>
             </>
           );

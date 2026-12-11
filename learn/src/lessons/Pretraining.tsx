@@ -128,7 +128,7 @@ export default function Pretraining() {
         file="trainer/train_pretrain.py"
         show={[{ from: 'def train_epoch(epoch, loader, iters, start_step=0, wandb=None):', to: 'del input_ids, labels, res, loss' }]}
         notes={[
-          { at: 'lr = get_lr(epoch * iters + step, args.epochs * iters, args.learning_rate)', text: 'The learning rate is recomputed at every step from the step number alone and written into the optimizer. No state is kept, so a resumed run lands on the same curve.' },
+          { at: 'lr = get_lr(epoch * iters + step, args.epochs * iters, args.learning_rate, args.warmup_ratio)', text: 'The learning rate is recomputed at every step from the step number alone and written into the optimizer. No state is kept, so a resumed run lands on the same curve.' },
           { at: 'with autocast_ctx:', text: 'Inside this block the forward pass runs in 16-bit floats of the bfloat16 kind where that is safe. The weights themselves stay in 32 bits.' },
           { at: 'loss = res.loss + res.aux_loss', text: 'The model computed the loss itself, as lesson 2 read. aux_loss is the balance term of the mixture of experts from lesson 5, and zero for the dense model.' },
           { at: 'loss = loss / args.accumulation_steps', text: 'Dividing by 8 before the backward pass turns the sum of eight batches’ gradients into their mean.' },
@@ -170,20 +170,23 @@ export default function Pretraining() {
       <Code
         source={utilsSource}
         file="trainer/trainer_utils.py"
-        show={[{ from: 'def get_lr(current_step, total_steps, lr):', lines: 2 }]}
+        show={[{ from: 'def get_lr(current_step, total_steps, lr, warmup_ratio=0.0):', lines: 7 }]}
         notes={[
-          { at: 'return lr*(0.1 + 0.45*(1 + math.cos(math.pi * current_step / total_steps)))', text: 'Half a cosine wave. At step 0 the bracket is 0.1 + 0.9 = 1, so the rate starts at its full value. At the last step the cosine is −1 and the bracket is 0.1.' },
+          { at: 'warmup = max(1, int(warmup_ratio * total_steps)) if warmup_ratio > 0 else 0', text: 'The number of warm-up steps, as a share of the run’s steps. The trainer passes its --warmup_ratio option, whose default is 0, so by default there are none.' },
+          { at: 'return lr * current_step / warmup', text: 'During a warm-up the rate climbs in a straight line and reaches its full value at the last warm-up step.' },
+          { at: 'return lr * (0.1 + 0.45 * (1 + math.cos(angle)))', text: 'Half a cosine wave over the steps after the warm-up. Where the angle is 0 the bracket is 0.1 + 0.9 = 1, so the rate is at its full value. At the last step the cosine is −1 and the bracket is 0.1.' },
         ]}
       />
+      <p>With the default of no warm-up steps, the rate at step <Tex>{'t'}</Tex> of <Tex>{'T'}</Tex> is</p>
       <Tex block>{'\\eta_t \\;=\\; \\eta \\Big( 0.1 + 0.45\\,\\big(1 + \\cos\\frac{\\pi t}{T}\\big) \\Big)'}</Tex>
       <p>
         Lowering the rate along a cosine comes from a paper on restarting training runs, whose rule within
         one run reads “we decay the learning rate with a cosine annealing for each
         batch”<Cite id="loshchilov2017" />. The version here has no restarts and a floor at one tenth of
-        the starting rate. It also has no warm-up. The original Transformer began with a small rate,
-        “increasing the learning rate linearly for the first warmup_steps training steps”, with
-        “warmup_steps = 4000”<Cite id="vaswani2017" />. This trainer takes its first update at the full
-        rate.
+        the starting rate. Its warm-up is an option, and it is switched off by default. The original
+        Transformer began with a small rate, “increasing the learning rate linearly for the first
+        warmup_steps training steps”, with “warmup_steps = 4000”<Cite id="vaswani2017" />. At its
+        defaults this trainer takes its first update at the full rate.
       </p>
       {run ? <ScheduleFigure steps={run.steps} lr={run.learning_rate} accumulation={run.accumulation_steps} /> : <NeedsResult command={RUN} />}
       <p>
@@ -768,7 +771,7 @@ export default function Pretraining() {
               { id: 'kingma2015', why: 'Adam. Algorithm 1 is a dozen lines and section 2.1 explains why the step size is approximately bounded by the learning rate.' },
               { id: 'loshchilov2019', why: 'Why weight decay should not pass through Adam’s division, and the two-line change that makes AdamW.' },
               { id: 'loshchilov2017', why: 'The source of the cosine curve. The paper is about restarts, which this trainer does not use.' },
-              { id: 'vaswani2017', why: 'Section 5.3 gives the original Transformer’s schedule with its warm-up, for contrast with a trainer that has none.' },
+              { id: 'vaswani2017', why: 'Section 5.3 gives the original Transformer’s schedule with its warm-up, for contrast with a trainer whose warm-up is off by default.' },
             ],
           },
           {

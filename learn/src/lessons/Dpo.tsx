@@ -352,7 +352,7 @@ export default function Dpo() {
             For comparison, the paper’s own settings: “we use a β=0.1, batch size of 64 and the
             RMSprop optimizer with a learning rate of 1e-6 by default”<Cite id="rafailov2023" />.
             Its next sentence adds a warm-up: “We linearly warmup the learning rate from 0 to 1e-6
-            over 150 steps.” This trainer has none, so its first update is made at the full rate,
+            over 150 steps.” This trainer’s warm-up is off by default, so its first update is made at the full rate,
             and the next section measures what that one update does.
             This trainer uses a β of {data.defaults.beta}, a batch of {data.defaults.batch_size} pairs
             and AdamW at {sci(data.defaults.learning_rate)}, which
