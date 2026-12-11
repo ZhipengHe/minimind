@@ -985,11 +985,10 @@ export default function Serving() {
               </div>
               <ReplyArrival first={st.seconds_to_the_first_event} last={st.seconds} whole={one.seconds} />
               <p>
-                Streaming does not make the reply arrive sooner: the same {one.token_cap} tokens are computed either way,
-                {s.clients_at_once[0]?.clients === 1 && s.clients_at_once[0].new_tokens === one.token_cap
-                  ? <> and a third request of that length, timed further down, took {s.clients_at_once[0].seconds.toFixed(2)} s, so the two ends in the chart differ by what one request differs from the next.</>
-                  : <> and the two ends in the chart differ by what one request differs from the next.</>}
-                {' '}It makes the first words arrive sooner:
+                Streaming does not make the reply arrive sooner: the same {one.token_cap} tokens are computed either way.
+                {one.seconds > st.seconds && s.clients_at_once[0]?.clients === 1 && s.clients_at_once[0].new_tokens === one.token_cap && s.clients_at_once[0].seconds < one.seconds
+                  && <> The reply in one piece took the longer here, and it was the first call to the model after loading. A later request for {one.token_cap} tokens in one piece, timed further down, took {s.clients_at_once[0].seconds.toFixed(2)} s, so sending the reply in one piece is not what cost the time.</>}
+                {' '}Streaming makes the first words arrive sooner:
                 after {st.seconds_to_the_first_event.toFixed(2)} s in place of {one.seconds.toFixed(2)} s for the whole reply.
                 {cut && one.finish_reason === 'stop' && <> The reply was cut by the cap of {one.token_cap} tokens in the middle of a sentence, and the server still reports the finish reason “stop”. The code has two reasons, “stop” and “tool_calls”, and no way to say that a reply ran out of room.</>}
                 {' '}The server sends less than the API it imitates: {st.keys_of_an_event.length === 1 ? 'an event carries only its piece of text, with no id' : 'an event carries few fields'}, there is no closing line and no token count.

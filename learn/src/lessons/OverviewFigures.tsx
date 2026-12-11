@@ -425,7 +425,7 @@ interface Bar { name: string; detail: string; value: number; shown: string }
 const HOURS: Bar[] = [
   { name: '7 Pretraining', detail: '2 runs', value: 2.40, shown: '2.4' },
   { name: '8 Fine-tuning', detail: '1 run', value: 8.73, shown: '8.7' },
-  { name: '9 LoRA', detail: '8 runs', value: 1.69, shown: '1.7' },
+  { name: '9 LoRA', detail: '8 runs', value: 1.67, shown: '1.7' },
   { name: '10 Distillation', detail: '7 runs', value: 3.40, shown: '3.4' },
   { name: '11 DPO', detail: '5 runs', value: 1.92, shown: '1.9' },
   { name: '12 PPO and GRPO', detail: '7 runs', value: 5.09, shown: '5.1' },

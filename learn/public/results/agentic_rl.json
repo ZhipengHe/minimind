@@ -6781,6 +6781,70 @@
      "share_of_stored_values_changed": 0.7026158796118275
     }
    ],
+   "rollouts_of_the_kept_weights": [
+    {
+     "step": 100,
+     "prompts": 4,
+     "rollouts": 16,
+     "of_one_turn_at_the_limit": 16,
+     "with_no_text": 0,
+     "different_texts": 1,
+     "groups_of_one_text": 4,
+     "most_frequent_character_of_a_text": [
+      [
+       "路",
+       16
+      ]
+     ],
+     "the_one_text_opens_with": "是上"
+    },
+    {
+     "step": 200,
+     "prompts": 4,
+     "rollouts": 16,
+     "of_one_turn_at_the_limit": 16,
+     "with_no_text": 0,
+     "different_texts": 1,
+     "groups_of_one_text": 4,
+     "most_frequent_character_of_a_text": [
+      [
+       "路",
+       16
+      ]
+     ],
+     "the_one_text_opens_with": "是上"
+    },
+    {
+     "step": 300,
+     "prompts": 4,
+     "rollouts": 16,
+     "of_one_turn_at_the_limit": 16,
+     "with_no_text": 0,
+     "different_texts": 12,
+     "groups_of_one_text": 0,
+     "most_frequent_character_of_a_text": [
+      [
+       "路",
+       16
+      ]
+     ]
+    },
+    {
+     "step": 400,
+     "prompts": 4,
+     "rollouts": 16,
+     "of_one_turn_at_the_limit": 16,
+     "with_no_text": 0,
+     "different_texts": 16,
+     "groups_of_one_text": 0,
+     "most_frequent_character_of_a_text": [
+      [
+       "路",
+       16
+      ]
+     ]
+    }
+   ],
    "card_memory": {
     "peak_mib": 24176,
     "card_mib": 24570

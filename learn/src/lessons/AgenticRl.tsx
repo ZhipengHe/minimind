@@ -101,6 +101,7 @@ interface Update {
 interface Run {
   name: string; seconds: number; exit_code: number; log: Record<'reward' | 'gap_to_the_reference' | 'spread_within_a_group' | 'advantage_spread' | 'loss' | 'tokens_in_the_loss', number[]> & { learning_rate?: number[] };
   moves_between_saved_steps?: { from_step: number; to_step: number; length_of_the_move: number; share_of_stored_values_changed: number }[];
+  rollouts_of_the_kept_weights?: { step: number; prompts: number; rollouts: number; of_one_turn_at_the_limit: number; with_no_text: number; different_texts: number; groups_of_one_text: number; the_one_text_opens_with?: string }[] | null;
   card_memory: { peak_mib: number; card_mib: number } | null;
 }
 interface AgenticResult {
@@ -129,7 +130,7 @@ const { Cite, Sources } = makeReferences(pickReferences(['schick2023', 'yao2023'
 
 const n = (v: number) => v.toLocaleString('en');
 // English for the single characters a rollout repeats.
-const GLOSS: Record<string, string> = { 路: 'road' };
+const GLOSS: Record<string, string> = { 路: 'road', 是: 'is', 上: 'up' };
 const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`;
 const f1 = (v: number) => v.toFixed(1);
 const f2 = (v: number) => v.toFixed(2);
@@ -740,7 +741,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                 share cannot be higher than the share of rollouts that call.
                 {q && known(pair?.with_tools.reward) && (
                   <>
-                    {' '}The released weights call in {pct(q.share_with_a_call)} of their
+                    {' '}The released weights call in {q.rollouts_with_a_call < q.rollouts && q.share_with_a_call > 0.995 ? `${n(q.rollouts_with_a_call)} of their ${n(q.rollouts)}` : `${pct(q.share_with_a_call)} of their`}{' '}
                     rollouts and the reward finds on average {pct(q.share_of_values_found ?? 0)} of a prompt’s
                     values.
                     {s.share_of_all_values_found !== undefined && q.share_of_all_values_found !== undefined && (
@@ -1122,6 +1123,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                 ]}
                 format={v => v.toFixed(Math.abs(v) >= 10 ? 0 : 3).replace('-', '−')}
                 note="mean over 25 steps"
+                end="over its last 25 steps"
                 axis={name => `${name}, mean over 25 steps`}
                 runs={d.runs.map((r, i) => ({ label: NAMES[r.name] ?? r.name, tone: tones[i] ?? 'contrast', points: binned(r, 25) }))}
               />
@@ -1168,7 +1170,17 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                 const full = steps.filter(i => tokens[i] === cap), oneReward = full.filter(i => spread[i] === 0), differing = full.filter(i => spread[i] > 0);
                 const median = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
                 const moves = r.moves_between_saved_steps ?? [], rates = r.log.learning_rate;
-                const still = moves.map(m => spread.filter((v, i) => v === 0 && i + 1 > m.from_step && i + 1 <= m.to_step).length);
+                const still = moves.map(m => oneReward.filter(i => i + 1 > m.from_step && i + 1 <= m.to_step).length);
+                // The log prints the rate after the schedule's step, so step k was taken at the rate logged at step k - 1.
+                const used = rates ? rates.map((_, i) => (i === 0 ? d.split?.learning_rate ?? rates[0] : rates[i - 1])) : [];
+                const perRate = moves.map(m => m.length_of_the_move / sum(used.slice(m.from_step, m.to_step)));
+                const quiet = still.indexOf(Math.max(...still));
+                const timesAsFar = perRate.filter((_, i) => i !== quiet).map(v => v / perRate[quiet]);
+                const mixed = steps.filter(i => tokens[i] < cap);
+                const keptWeights = r.rollouts_of_the_kept_weights ?? [];
+                const fixed = keptWeights.filter(k => k.different_texts === 1 && k.the_one_text_opens_with !== undefined), loose = keptWeights.filter(k => k.different_texts > 1);
+                const opening = fixed[0]?.the_one_text_opens_with ?? '';
+                const smallest = Math.min(...spread.filter(v => v > 0));
                 const scaled = r.log.advantage_spread.filter((_, i) => spread[i] > 0);
                 const penalty = oneReward.map(i => r.log.loss[i] / d.options.beta), gap = oneReward.map(i => r.log.gap_to_the_reference[i]);
                 // What the penalty would be if the gap of the log were the gap of every token.
@@ -1184,12 +1196,12 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                     <p>
                       The run did not teach the model to use its tools. It lost them, and the
                       weights of the last step show what took their place. On the held-out
-                      prompts, {n(one.rollouts)} of their {n(all.rollouts)} rollouts open with a few
-                      characters, between {before.fewest} and {before.most} of them
-                      and {before.median} at the median, and then write the one
+                      prompts, {n(one.rollouts)} of their {n(all.rollouts)} rollouts open
+                      with {before.fewest} to {before.most} other
+                      characters, {before.median} at the median, and then write the one
                       character <span lang="zh">{character}</span>{GLOSS[character] ? ` (“${GLOSS[character]}”)` : ''} until
                       the turn’s limit of {n(cap)} tokens.
-                      {one.whose_last_turn_ends === 0 && <> None of them ends, and this trainer gives the end token no grade, so no update lowers the probability of going on directly.</>}
+                      {one.whose_last_turn_ends === 0 && <> None of them ends, and the section on the tokens of an update showed that this trainer never grades the end token, so no update directly raises the probability of ending a turn.</>}
                       {all.other === 0 && empty.rollouts > 0 && (
                         <>
                           {' '}The other {n(empty.rollouts)} are an end token and nothing else
@@ -1208,13 +1220,16 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                       length. The repetition term takes its full {f2(Math.abs(terms(one).repetition))}, and
                       the reward model gives {signed(terms(one).reward_model, 2)} on
                       average: {signed(one.reward!, 2)} in all.
-                      {empty.rollouts > 0 && <> The empty rollout gets {signed(terms(empty).length, 2)} for its length, nothing for repetition and {signed(terms(empty).reward_model, 2)} from the reward model, {signed(empty.reward!, 2)} in all.</>}
+                      {empty.rollouts > 0 && <> The empty rollout gets {signed(terms(empty).length, 2)} for its length, nothing for repetition and {signed(terms(empty).reward_model, 2)} from the reward model on average, {signed(empty.reward!, 2)} in all.</>}
                       {plain.trained && plain.start && first && known(first.without_tools.reward) && !apart(first.without_tools.reward) && (
                         <>
                           {' '}On the prompts without tools the starting model’s replies
                           average {signed(plain.start.reward, 2)} and this model’s {signed(plain.trained.reward, 2)},
-                          a difference of {pm(first.without_tools.reward)}: this reward does not tell a
-                          page of one character from the answers the starting model writes.
+                          closer than the standard error of their difference over
+                          these {first.without_tools.reward.prompts} prompts, {f2(first.without_tools.reward.standard_error)}. Prompt by prompt the two are not alike:
+                          the differences have a standard deviation of {f2(first.without_tools.reward.standard_error * Math.sqrt(first.without_tools.reward.prompts))}. It is the mean that this
+                          reward leaves level, so a page of one character is not put below the answers the
+                          starting model writes.
                         </>
                       )}
                       {withTools && withTools.reward_with_a_call !== null && withTools.reward_without_a_call !== null && (
@@ -1246,19 +1261,33 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                       zero: {group} rollouts, one reward. Their advantages are then zero and the
                       policy term of the loss with them, so such a step learns nothing from its
                       reward. The last of them is step {n(Math.max(...oneReward) + 1)}.
-                      {moves.length > 1 && rates && <> Over the stretches that end at steps {list(moves.map(m => n(m.to_step)))}, where the weights were kept, {list(still)} steps have no spread, and the weights as the files store them moved by {list(moves.map(m => m.length_of_the_move.toFixed(2)))}. The run was nearly still while most of its steps had one reward, and it moved again when the rewards of a group came apart. Over the last stretch the schedule lowers the learning rate from {sci(rates[moves[moves.length - 1].from_step])} to {sci(rates[rates.length - 1])}.</>}
+                      {moves.length > 1 && rates && <> Over the stretches that end at steps {list(moves.map(m => n(m.to_step)))}, where the weights were kept, {list(still)} of these steps fall, and the weights as the files store them moved by {list(moves.map(m => m.length_of_the_move.toFixed(2)))}. The schedule lowers the learning rate all the while, from {sci(used[0])} at the first step to {sci(used[used.length - 1])} at the last, so the moves are compared fairly only per unit of rate: divided by the sum of its steps’ learning rates, every other stretch moved {Math.min(...timesAsFar).toFixed(0)} to {Math.max(...timesAsFar).toFixed(0)} times as far as the stretch that ends at step {n(moves[quiet].to_step)}. The run was nearly still while most of its steps had one reward, and it moved again when the rewards of a group came apart.</>}
                     </p>
+                    {fixed.length > 0 && fixed.every(k => k.the_one_text_opens_with === opening && k.of_one_turn_at_the_limit === k.rollouts) && (
+                      <p>
+                        The weights kept along the way show what a group with one reward
+                        was. From each of them the lab draws {group} rollouts
+                        on {fixed[0].prompts} of the held-out prompts as the trainer draws them, and
+                        does not score them. At {fixed.length > 1 ? 'steps' : 'step'} {list(fixed.map(k => n(k.step)))} all {fixed[0].rollouts} rollouts
+                        are one and the same text, whatever the prompt
+                        asks: <span lang="zh">{opening}</span>{[...opening].every(c => GLOSS[c]) ? ` (${[...opening].map(c => `“${GLOSS[c]}”`).join(', ')})` : ''} and
+                        then <span lang="zh">{character}</span> to the limit. {group} copies of one page get one
+                        score from the reward model, and so one reward.
+                        {loose.length > 0 && <> At {loose.map(k => `step ${n(k.step)} the ${k.rollouts} rollouts are ${k.different_texts === k.rollouts ? 'all different' : `${k.different_texts} different texts`}`).join(', and at ')}, every one of them still a turn at the limit. So the run first fell into one fixed page and then loosened into pages that differ in how they open.</>}
+                      </p>
+                    )}
                     <p>
                       A small spread is not a small push. The advantages are the rewards
                       centred and divided by their standard deviation, so the log’s advantage
                       spread is between {f2(Math.min(...scaled))} and {f2(Math.max(...scaled))} in every step
-                      whose rewards differ at all, whether they differ by a whole point or in
-                      the second decimal. In the {n(differing.length)} steps where
+                      whose rewards differ at all, whether they differ by a whole point or
+                      by {smallest.toFixed(4)}, the smallest spread in the log. In the {n(differing.length)} steps where
                       all {group} rollouts ran to the limit and still differed, the median spread
                       is {f2(median(differing.map(i => spread[i])))}. If those rollouts were like the ones the
                       last weights write, their length and repetition terms were equal, what
                       differed was the reward model’s score of a page of one character, and
                       the update followed that score at full size.
+                      {mixed.length > 0 && <> In the {n(mixed.length)} steps whose mean is below the limit, a group held one or two rollouts with no graded token beside its pages, and the median spread is {f2(median(mixed.map(i => spread[i])))}. Such a rollout has no token for the update to grade, but its reward is in the group’s mean and standard deviation. So what these steps taught was how a page scores beside an empty reply, and they could teach it only to the tokens of the page.</>}
                     </p>
                     <p>
                       In a step with one reward, what is left of the loss is the penalty. It
@@ -1278,15 +1307,15 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                     </p>
                     <p>
                       The rollouts of the training steps were not stored, and the weights kept
-                      at steps {list(moves.slice(0, -1).map(m => n(m.to_step)))} were not scored, so for
-                      those steps the log is all there is. One of lesson 12’s two trainers
+                      at steps {list(moves.slice(0, -1).map(m => n(m.to_step)))} were{keptWeights.length > 0 ? <> sampled on {keptWeights[0].prompts} prompts and</> : null} not
+                      scored, so what is said of those steps rests on the log{keptWeights.length > 0 ? ' and on those samples' : ''}. One of lesson 12’s two trainers
                       also ended its run at 50 times its rates writing one token to the cap.
                       That run gained reward by it, because the reward model rates line breaks
                       above the starting model’s answers.
-                      {first && known(first.with_tools.reward) && <> This one lost {f2(Math.abs(first.with_tools.reward.difference))} on the prompts with tools, where a call was worth more, and stood still on the others, where the same reward model leaves a page of one character level with the starting model’s answers.</>}
+                      {first && known(first.with_tools.reward) && <> This one lost {f2(Math.abs(first.with_tools.reward.difference))} on the prompts with tools, where a call was worth more, and on the others its mean reward did not move by more than its standard error.</>}
                       {' '}Like that run, this one takes steps {d.split ? d.split.rate_factor : 50} times as
-                      large as a default run’s. It shows that this state exists, that this
-                      reward ranks it level with the starting model’s replies where no tool
+                      large as a default run’s. It shows that this state exists, that on
+                      average this reward does not rank it below the starting model’s replies where no tool
                       is offered, and that the run did not find its way back to a call. None of
                       this shows that a default run arrives there.
                     </p>

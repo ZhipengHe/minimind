@@ -7,13 +7,14 @@ Run from the repository root:
     uv run --python .venv python learn/lab/agentic_rl.py prepare   # write the scoring prompts and the training file, print the runs
     uv run --python .venv python learn/lab/agentic_rl.py score     # rollouts of every model on the scoring prompts
     uv run --python .venv python learn/lab/agentic_rl.py update    # a few of the trainer's own steps, taken apart
+    uv run --python .venv python learn/lab/agentic_rl.py kept      # what the weights kept during the run write, on a few prompts
     uv run --python .venv python learn/lab/agentic_rl.py           # gather everything for the page
 
 Rollouts, rewards and updates are made by the functions of trainer/train_agent.py, imported and called
 with the options the trainer passes. Everything in this file runs on the processor, where the trainer
 takes its forward passes without mixed precision and the reward model holds 32-bit values; the training
 runs themselves are the trainer's, on the graphics card. "score" keeps one file per model in
-out/data/agentic_rl_parts and skips a model it has a file for.
+out/data/agentic_rl_parts and skips a model it has a file for. "kept" draws rollouts without scoring them.
 """
 import os
 
@@ -55,6 +56,7 @@ LAUNCH = "uv run --python .venv python learn/lab/run_trainer.py"
 # second run could show only what the card does differently between two runs of one command (nothing
 # in lesson 12, a little in lessons 9 and 11), never the spread across seeds.
 LESSON_RUNS = ["local_agent_rate_x50"]
+KEPT_PROMPTS = 2  # scoring prompts of each kind, with tools and without, put to the weights kept during a run
 LOOP_PROBE_REPEATS = 40
 # A final answer "loops" when it writes the same one to four letters or Chinese characters four or more times in a row.
 # Digits do not count, and punctuation or spaces between the repeats do not break the run.
@@ -596,6 +598,40 @@ def score(only=None, quick=False):
                                       "prompts": prompts}, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
 
+def kept():
+    """Rollouts of the weights kept during the lesson's run on a few scoring prompts, made as the trainer makes them and not scored."""
+    s = setup(with_reward_model=False)
+    torch, agent, opts, tok = s.torch, s.agent, s.opts, s.tok
+    rows = read_rows(PROMPTS)
+    rows = rows[:KEPT_PROMPTS] + rows[-KEPT_PROMPTS:]
+    group = opts["num_generations"]
+    out = {}
+    for name in LESSON_RUNS:
+        for path in sorted((RUNS / name).glob("step_*.pth"), key=lambda f: int(f.stem.split("_")[1])):
+            random.seed(0)
+            torch.manual_seed(0)
+            engine = s.Recorded(s.build(path))
+            prompts = []
+            for row in rows:
+                messages, tools = s.parse(None, row["conversations"])
+                engine.turns.clear()
+                with torch.no_grad():
+                    _, _, prompt_ids, _, _, _, turn_outputs, _ = agent.rollout_batch(
+                        engine, tok, [messages], [tools], group, max_turns=opts["max_turns"], max_new_tokens=opts["max_gen_len"],
+                        thinking_ratio=opts["thinking_ratio"], device="cpu")
+                turns, records = list(engine.turns), []
+                for j in range(group):
+                    mine, turns = turns[:len(turn_outputs[j])], turns[len(turn_outputs[j]):]
+                    records.append({"thinking_opened": tok.decode(prompt_ids[j]).endswith("<think>\n"),
+                                    "turns": [{"tokens": t["tokens"], "ended_by_the_end_token": t["ended_by_the_end_token"], "text": text}
+                                              for t, text in zip(mine, turn_outputs[j])]})
+                prompts.append({"kind": "with tools" if row["gt"] else "without tools", "question": messages[-1]["content"], "rollouts": records})
+                print(name, path.stem, len(prompts), len(rows), [sum(t["tokens"] for t in r["turns"]) for r in records], flush=True)
+            out.setdefault(name, {})[path.stem.split("_")[1]] = prompts
+    PARTS.mkdir(parents=True, exist_ok=True)
+    (PARTS / "kept.json").write_text(json.dumps({"longest_turn": opts["max_gen_len"], "runs": out}, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+
+
 def update(quick=False):
     """The first steps of the trainer's own loop from the starting weights, on the prompts a default run opens with, with what each step computes."""
     s = setup()
@@ -962,6 +998,30 @@ def kinds_of_rollout(prompts):
             "without_tools": sort([p for p in prompts if p["kind"] == "without tools"])}
 
 
+def rollouts_of_the_kept_weights(name):
+    """For the weights kept at each step of a run: how many different texts their rollouts on a few prompts are."""
+    part = PARTS / "kept.json"
+    if not part.exists() or name not in json.loads(part.read_text(encoding="utf-8"))["runs"]:
+        return None
+    kept = json.loads(part.read_text(encoding="utf-8"))
+    out = []
+    for step, prompts in kept["runs"][name].items():
+        groups = [["".join(t["text"] for t in r["turns"]) for r in p["rollouts"]] for p in prompts]
+        texts = [text for group in groups for text in group]
+        at_the_limit = [r for p in prompts for r in p["rollouts"]
+                        if len(r["turns"]) == 1 and r["turns"][0]["tokens"] == kept["longest_turn"] and not r["turns"][0]["ended_by_the_end_token"]]
+        frequent = Counter(Counter(text).most_common(1)[0][0] for text in texts if text.strip())
+        entry = {"step": int(step), "prompts": len(prompts), "rollouts": len(texts), "of_one_turn_at_the_limit": len(at_the_limit),
+                 "with_no_text": sum(not text.strip() for text in texts), "different_texts": len(set(texts)),
+                 "groups_of_one_text": sum(len(set(group)) == 1 for group in groups),
+                 "most_frequent_character_of_a_text": [[c, k] for c, k in frequent.most_common(3)]}
+        if len(set(texts)) == 1 and frequent:
+            # What the one text writes before its unbroken run of that character.
+            entry["the_one_text_opens_with"] = texts[0][:texts[0].find(frequent.most_common(1)[0][0] * 3)]
+        out.append(entry)
+    return sorted(out, key=lambda e: e["step"])
+
+
 def moves_between_saved_steps(name):
     """How far the stored weights of a run moved from one saved step to the next, as the length of the difference. Needs no GPU.
 
@@ -1076,6 +1136,7 @@ def measure():
         memory = RUNS / name / "card_memory.json"
         out["runs"].append({"name": name, "seconds": facts["seconds"], "exit_code": facts["exit_code"], "gpu": facts["gpu"], "log": parse_log(log),
                             "moves_between_saved_steps": moves_between_saved_steps(name),
+                            "rollouts_of_the_kept_weights": rollouts_of_the_kept_weights(name),
                             "card_memory": json.loads(memory.read_text(encoding="utf-8")) if memory.exists() else None})
     RESULT.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     print("wrote", RESULT.relative_to(REPO), "missing:", out["missing"] or "nothing")
@@ -1104,6 +1165,8 @@ if __name__ == "__main__":
         score(only=arguments[1] if len(arguments) > 1 else None, quick=quick)
     elif arguments == ["update"]:
         update(quick=quick)
+    elif arguments == ["kept"]:
+        kept()
     elif not arguments:
         measure()
     else:
