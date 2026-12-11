@@ -29,7 +29,7 @@ function changed(from, to) {
   return out.split('\n').filter(Boolean).map(line => line.split('\t'));
 }
 
-/** Which pages and scripts of the course use which repository file, read from their imports. */
+/** Which pages and scripts of the course use which repository file. */
 function users() {
   const map = new Map();
   const add = (path, user) => map.set(path, [...new Set([...(map.get(path) ?? []), user])]);
@@ -38,14 +38,15 @@ function users() {
     const text = readFileSync(resolve(root, 'src', name), 'utf8');
     for (const [, path] of text.matchAll(/from '@repo\/([^'?]+)/g)) add(path, `src/${name.replaceAll('\\', '/')}`);
   }
+  // A lab script uses a repository file when it names it: as a module it imports or as a script it launches.
+  const python = git('ls-files', '--', '*.py', ':(exclude)learn').split('\n').filter(path => path && !path.endsWith('__init__.py'));
   for (const name of readdirSync(resolve(root, 'lab'))) {
     if (!name.endsWith('.py')) continue;
     const text = readFileSync(resolve(root, 'lab', name), 'utf8');
-    for (const [, pkg, mod] of text.matchAll(/^\s*from (trainer|model|dataset|scripts)\.(\w+) import/gm)) add(`${pkg}/${mod}.py`, `lab/${name}`);
-    for (const [, pkg, mods] of text.matchAll(/^\s*from (trainer|model|dataset|scripts) import ([\w, ]+)/gm)) {
-      for (const mod of mods.split(',')) add(`${pkg}/${mod.trim().split(' ')[0]}.py`, `lab/${name}`);
+    for (const path of python) {
+      const stem = path.split('/').pop().replace(/\.py$/, '');
+      if (new RegExp(`\\b${stem}\\b`).test(text)) add(path, `lab/${name}`);
     }
-    for (const [, trainer] of text.matchAll(/\b(train_\w+)\.py\b/g)) add(`trainer/${trainer}.py`, `lab/${name}`);
   }
   return map;
 }
