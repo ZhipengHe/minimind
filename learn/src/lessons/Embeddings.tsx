@@ -70,7 +70,8 @@ const blockGains = (gains: ResidualResult['norms']['gains'], norm: string) =>
 
 export default function Embeddings() {
   const data = useResult<ResidualResult>('residual.json');
-  const finalGain = data?.norms.gains.find(g => g.name === 'norm')?.mean;
+  const finalNorm = data?.norms.gains.find(g => g.name === 'norm');
+  const finalGain = finalNorm?.mean;
   const last = data?.residual.layers[data.residual.layers.length - 1];
   // The last feed-forward update against the stream that layer reads, which is the stream after attention.
   const lastWrites = last ? last.feed_forward_update_rms / last.stream_after_attention_rms : NaN;
@@ -354,14 +355,14 @@ export default function Embeddings() {
         notes={[
           { at: 'def __init__(self, dim: int, eps: float = 1e-5):', text: 'The default of 1e-5 is not the value the model runs with. Every norm of the model is built with rms_norm_eps from the config, which is 1e-6.' },
           { at: 'self.weight = nn.Parameter(torch.ones(dim))', text: 'The gain g: one learned multiplier per dimension, starting at 1. There is no bias.' },
-          { at: 'return x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.eps)', text: 'Divide by the root mean square over the last dimension. After this every vector has RMS 1, whatever its size was.' },
+          { at: 'return x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.eps)', text: 'Divide by the root mean square over the last dimension. After this every vector has RMS 1, whatever its size was, apart from the effect of eps on very small vectors, which the measurement below finds.' },
           { at: 'return (self.weight * self.norm(x.float())).type_as(x)', text: 'The division is done in 32-bit floats and the result cast back. Training runs in 16-bit precision (lesson 7), where squaring and averaging 768 numbers would lose accuracy.' },
         ]}
       />
       {data && <RmsNormDrawing width={data.parameters.hidden_size} eps={data.norms.eps} rmsAfterDividing={data.norms.unit_gain_output_rms} />}
       <NormPlayground />
       <p>
-        The stage shows the trade. Both norms are unaffected by multiplying the vector by a positive number, which is the
+        The stage shows the trade, with the small ε and the gains left out. Both norms are unaffected by multiplying the vector by a positive number, which is the
         property that matters for a growing stream. Only LayerNorm is also unaffected by adding a constant
         to every entry. Whether that second invariance is worth its cost is an empirical question.
       </p>
@@ -447,7 +448,7 @@ export default function Embeddings() {
           why such models need a learning-rate warm-up, and that with pre-norm the gradients are
           well-behaved from the start, so the warm-up can be removed<Cite id="xiong2020" />. The
           repository’s learning-rate schedule is consistent with that: its warm-up is an option that is
-          switched off by default, so a run begins at its maximum on the first step. That is weaker than
+          switched off by default, so a run begins a hair below its maximum, with no ramp. That is weaker than
           showing pre-norm is what makes it safe. This trainer also clips
           gradients (lesson 7), the model is only eight blocks deep, and warm-up remains common practice in
           larger pre-norm models, partly for the optimiser's sake.
@@ -464,7 +465,7 @@ export default function Embeddings() {
           show={[{ from: 'def get_lr(current_step, total_steps, lr, warmup_ratio=0.0):', lines: 7 }]}
           notes={[
             { at: 'warmup = max(1, int(warmup_ratio * total_steps)) if warmup_ratio > 0 else 0', text: 'The number of warm-up steps. The trainers pass their --warmup_ratio option, whose default is 0, so by default there are none.' },
-            { at: 'return lr * (0.1 + 0.45 * (1 + math.cos(angle)))', text: 'With no warm-up the angle is 0 at step 0, the cosine is 1 and the factor is 0.1 + 0.9 = 1: the full learning rate, with no ramp. It then decays to a tenth. Lesson 7 returns to this schedule.' },
+            { at: 'return lr * (0.1 + 0.45 * (1 + math.cos(angle)))', text: 'With no warm-up the angle is 0 at step 0, where the cosine is 1 and the factor is 0.1 + 0.9 = 1, the full learning rate. The loops count from step 1, so the first update is made a hair below that, with no ramp. The rate then decays to a tenth. Lesson 7 returns to this schedule.' },
           ]}
         />
       </Deeper>
@@ -487,9 +488,12 @@ export default function Embeddings() {
         >
           <p>
             The token it was just given, with a probability that rounds to 1. The embedding of “is” is a row of
-            the shared matrix, and the output layer scores every token by its dot product with that row. A
-            row’s dot product with itself is its squared length. Another row could beat that only by being
-            both close in direction and longer, and in this model none is: the script tries
+            the shared matrix. The final norm rescales it and multiplies each of its entries by a learned
+            gain, and the output layer scores every token by its dot product with the result. Were the gain
+            one number for all entries, a row’s score against itself would be a multiple of its squared
+            length, and another row could beat that only by being both close in direction and longer. The
+            learned gains differ little{finalNorm ? <>, from {finalNorm.min.toFixed(2)} to {finalNorm.max.toFixed(2)}</> : null}, and
+            in this model no row does: the script tries
             all {data.embedding.rows.toLocaleString('en')} tokens,
             and {data.embedding.depth_zero.tokens_returning_themselves.toLocaleString('en')} come back as themselves,
             the least certain with probability {data.embedding.depth_zero.lowest_self_probability.toFixed(3)}.
@@ -585,11 +589,11 @@ export default function Embeddings() {
       </Check>
       <Check question="Input and output embeddings are tied. Give one benefit and one constraint that follow.">
         <p>
-          Benefit: the vocabulary is paid for once, not twice, and every row is trained by both roles. Constraint: a token’s input vector and its output direction
+          Benefit: the vocabulary is paid for once, not twice, and every row is trained as an output direction at every position and as an input wherever its token is read. Constraint: a token’s input vector and its output direction
           must be the same, which is exactly why the lens at depth zero predicts the input token.
         </p>
       </Check>
-      <Check question="By default the repository’s schedule starts at the full learning rate. What makes that plausible, and what does it not prove?">
+      <Check question="By default the repository’s schedule starts with no warm-up, a hair below the full learning rate. What makes that plausible, and what does it not prove?">
         <p>
           With the norm before each sub-layer the skip path is a pure identity and gradients are
           well-behaved at initialisation. The warm-up used with the original post-norm Transformer guards
