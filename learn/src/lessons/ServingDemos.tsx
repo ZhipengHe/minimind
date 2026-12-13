@@ -89,7 +89,7 @@ export function ScoredQuestion({ examples }: { examples: ScoredExample[] }) {
         <p className="mcq__verdict" aria-live="polite">
           {right ? 'The highest score is the answer key’s choice.' : 'The highest score is not the answer key’s choice.'}
         </p>
-        <Choice legend="Score" value={perCharacter ? 'per character' : 'sum'} onChange={v => setPerCharacter(v === 'per character')} options={[{ value: 'sum', label: 'Sum' }, { value: 'per character', label: 'Sum per character' }]} />
+        <Choice legend="Score" value={perCharacter ? 'per character' : 'sum'} onChange={v => setPerCharacter(v === 'per character')} options={[{ value: 'sum', label: 'Sum, in nats' }, { value: 'per character', label: 'Per character, in nats' }]} />
       </div>
     </Stage>
   );
