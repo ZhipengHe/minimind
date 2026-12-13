@@ -78,6 +78,8 @@ const list = (items: (string | number)[]) =>
 const pct = (v: number, digits = 0) => `${(v * 100).toFixed(digits)}%`;
 const range = (values: number[], show: (v: number) => string) => `${show(Math.min(...values))} to ${show(Math.max(...values))}`;
 const mean = (values: number[]) => values.reduce((s, v) => s + v, 0) / values.length;
+/** The copy from which the loss rises with every further copy. */
+const risesFrom = (losses: number[]) => losses.reduce((last, loss, k) => (k > 0 && loss < losses[k - 1] ? k + 1 : last), 1);
 /** The training window, read off the first position where the end marker becomes more likely than not. */
 const windowOf = (m: EdgeModel) => (m.first_position_above_half ?? m.peak_input_position) + 2;
 /** The run of positions, starting at the first, where the end marker is more likely than not. */
@@ -139,10 +141,11 @@ export default function Attention() {
         <Tex>{'i'}</Tex> turns its input <Tex>{'x_i'}</Tex> into three vectors: a query (what it is looking
         for), a key (what it can be found by) and a value (what it hands over when found). Then
       </p>
-      <Tex block>{'a_{ij} \\;=\\; \\operatorname{softmax}_j\\!\\Big( \\frac{q_i \\cdot k_j}{\\sqrt{d}} \\Big), \\qquad \\mathrm{out}_i \\;=\\; W_O \\sum_{j \\le i} a_{ij}\\, v_j'}</Tex>
+      <Tex block>{'a_{ij} \\;=\\; \\frac{\\exp\\!\\big( q_i \\cdot k_j / \\sqrt{d} \\big)}{\\sum_{l \\le i} \\exp\\!\\big( q_i \\cdot k_l / \\sqrt{d} \\big)} \\quad (j \\le i), \\qquad \\mathrm{out}_i \\;=\\; \\sum_{j \\le i} a_{ij}\\, v_j'}</Tex>
       <p>
-        A query is compared with every key by a dot product, the scores become weights that sum to 1, and
-        the output is the weighted average of the values. The sum stops at <Tex>{'j = i'}</Tex>: a position
+        Here <Tex>{'d'}</Tex> is the number of entries in a query. A query is compared by a dot product with
+        the key of every position up to its own, the scores become weights that sum to 1, and the output is
+        the weighted average of the values. Both sums stop at <Tex>{'i'}</Tex>: a position
         may read itself and everything before it, never what comes after. That restriction is what lets one
         pass over a text train a prediction at every position at once, as lesson 2 showed.
       </p>
@@ -191,6 +194,8 @@ export default function Attention() {
         once: the word before it, the subject of its sentence, the last occurrence of the same word. So the
         vectors are split into heads that attend separately, “to jointly attend to information from
         different representation subspaces”<Cite id="vaswani2017" />. Here 768 numbers make 8 heads of 96.
+        The 8 outputs are laid side by side again, and one more matrix, <Tex>{'W_O'}</Tex>, mixes them into
+        the update that is added to the stream.
       </p>
       <p>
         This model departs from the original in one detail. Queries have 8 heads, keys and values only 4,
@@ -270,7 +275,9 @@ export default function Attention() {
       <p>
         The score no longer depends on how long the query and the key are, only on the angle between them,
         and it cannot leave the interval from <Tex>{'-\\sqrt{96}'}</Tex> to <Tex>{'\\sqrt{96}'}</Tex>, about
-        ±9.8. The learned gains then stretch that interval: they act as the temperature of the softmax. The
+        ±9.8. The learned gains then change that. Raised or lowered together they stretch or shrink the interval, as
+        a temperature of the softmax would, and set unevenly they also count some of the 96 directions for
+        more than others. The
         idea was proposed as query-key normalisation, in a slightly different form: unit-length vectors and
         one learned multiplier in place of the division by <Tex>{'\\sqrt{d}'}</Tex>, so that the softmax is
         less prone to saturate<Cite id="henry2020" />. This repository keeps the division and lets the 96
@@ -343,7 +350,7 @@ export default function Attention() {
       <Tex block>{'\\langle R_m q,\\; R_n k \\rangle \\;=\\; \\sum_{i=1}^{48} \\lvert q_i \\rvert\\, \\lvert k_i \\rvert \\cos\\!\\big( (m-n)\\,\\theta_i + \\phi_i \\big), \\qquad \\theta_i = \\mathrm{base}^{-2(i-1)/d}'}</Tex>
       <p>
         Here <Tex>{'\\lvert q_i \\rvert'}</Tex> and <Tex>{'\\lvert k_i \\rvert'}</Tex> are the lengths of the
-        two pairs and <Tex>{'\\phi_i'}</Tex> is the angle between them before any rotation, all three set by
+        two pairs and <Tex>{'\\phi_i'}</Tex> is the angle from the key’s pair to the query’s before any rotation, all three set by
         the content. Position enters only as <Tex>{'m - n'}</Tex>. Each pair turns at its own speed, the
         first by one radian per token and each later one more slowly, so that between them the pairs can
         tell apart both neighbouring tokens and tokens thousands of positions apart.
@@ -662,7 +669,7 @@ export default function Attention() {
               memory, {n(d.shapes.cache_numbers_per_token)} numbers for every token of context. At the
               longest position the table allows, {n(d.rope.table_positions)}, that would
               be {(d.shapes.cache_numbers_per_token * d.rope.table_positions * 4 / 1e6).toFixed(0)} MB in 32-bit
-              numbers for one conversation. How much time the cache saves on this machine is measured in
+              numbers for one conversation. How much time the cache saves is measured in
               lesson 14.
             </p>
           </>
@@ -705,10 +712,11 @@ export default function Attention() {
               In the middle of running text the released model becomes certain that the text is about to
               end: the probability of the end marker is above one half at
               positions {list(plateau(d.window_edge.models[0]))}. Nothing in the text says so. The model has
-              learned where its training texts were cut. In a sample of {n(d.window_edge.texts_read)} pretraining
-              texts cut at the default window, {pct(d.window_edge.share_with_end_marker_in_last_place, 1)} have
+              learned where its training texts were cut. In the first {n(d.window_edge.texts_read)} texts
+              of the pretraining file, cut at the default window, {pct(d.window_edge.share_with_end_marker_in_last_place, 1)} have
               their end marker in the last place, and the next most common place
-              holds {pct(d.window_edge.largest_share_with_end_marker_elsewhere, 1)}.{' '}
+              holds {pct(d.window_edge.largest_share_with_end_marker_elsewhere, 1)}. (Lesson 2 draws its
+              texts from the whole file at random and finds a larger share cut.){' '}
               {laterPeaks(d.window_edge.models[0]).length > 0 && (
                 <>Past that point the model is at positions it never trained on, and {laterPeaks(d.window_edge.models[0]).length === 1 ? 'a weaker peak follows at position' : 'weaker peaks follow at positions'}{' '}
                 {list(laterPeaks(d.window_edge.models[0]))}, which this lesson does not explain.</>
@@ -725,16 +733,16 @@ export default function Attention() {
               {d.window_edge.models.some(m => m.weights !== 'released')
                 ? (() => {
                     const own = d.window_edge.models.find(m => m.weights !== 'released')!;
-                    return <>That reading makes a prediction that can be tested. A model trained with the default window should cross one half at position {d.window_edge.default_window - 2}. The pretraining run made on this machine for lesson 7 used the default, and {own.first_position_above_half === null ? 'its end-marker probability never crosses one half, which this reading did not predict' : `it crosses at position ${own.first_position_above_half} and stays above through position ${Math.max(...plateau(own))}`}.</>;
+                    return <>That reading makes a prediction that can be tested. A model trained with the default window should cross one half at position {d.window_edge.default_window - 2}. The course’s pretraining run in lesson 7 used the default, and {own.first_position_above_half === null ? 'its end-marker probability never crosses one half, which this reading did not predict' : `it crosses at position ${own.first_position_above_half} and stays above through position ${Math.max(...plateau(own))}`}.</>;
                   })()
-                : <>That reading makes a prediction that can be tested: a model trained with the default window should cross one half at position {d.window_edge.default_window - 2}. The line for such a model appears here once the pretraining run of lesson 7 has finished on this machine and the script is run again.</>}
+                : <>That reading makes a prediction that can be tested: a model trained with the default window should cross one half at position {d.window_edge.default_window - 2}. The line for such a model appears here once the pretraining run of lesson 7 has been made and the script is run again.</>}
             </p>
           </>
         )}
       </Experiment>
       <p>
-        So what does the model do with a text several times longer than anything it was trained on? Natural
-        texts of that length are not in the training file, so the script builds a controlled one: a short
+        So what does the model do with a text several times longer than anything it was trained on? A natural
+        text of that length changes in content along the way, so the script builds a controlled one: a short
         passage repeated many times after a single start marker. Every copy has identical content. Any
         change in the loss from one copy to the next is then an effect of what is in the context and how
         far away it is, not of the text getting harder.
@@ -761,7 +769,7 @@ export default function Attention() {
             copy 3, so the model does read the earlier copies.
             Copy {Math.ceil(windowOf(data.window_edge.models[0]) / data.yarn.repeated_passage.passage_tokens)} contains
             the position where training texts ended, and the certainty about an end marker costs it dearly
-            there. After that the loss climbs steadily, until the model with the answer in its
+            there. After that the loss recovers, and from copy {risesFrom(data.yarn.repeated_passage.loss_off)} on it rises with every copy, until the model with the answer in its
             context {data.yarn.repeated_passage.copies - 1} times over does worse than it did with no context at
             all.
           </p>
