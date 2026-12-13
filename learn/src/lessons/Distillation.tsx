@@ -134,14 +134,14 @@ export default function Distillation() {
         <div className="head__meta">
           <span>Lesson <b>10 of 14</b></span>
           <span>Reads <b>trainer/train_distillation.py</b></span>
-          <span>Needs <b>the two released chat models and seven training runs on this machine, one GPU</b></span>
+          <span>Needs <b>the two released chat models and seven training runs, one GPU</b></span>
         </div>
       </header>
       <p className="lede">
         Every trainer so far graded the model against one right token at each position. This one
         adds a second target: the whole distribution that another model, the teacher, gives at that
         position. The lesson reads the loss that combines the two, checks its constants against the
-        paper they come from, and then puts the method’s central claim to a test on this machine.
+        paper they come from, and then puts the method’s central claim to a test.
         Does a student that is shown a teacher’s distribution end up better than one that is shown
         the labels alone?
       </p>
@@ -193,8 +193,8 @@ export default function Distillation() {
       <p>
         Lesson 6 met the temperature as a way to write more or less predictably: divide every score
         by it before the softmax, and a value above 1 flattens the distribution. Here it serves
-        another purpose. A confident teacher puts nearly all its probability on one token, and its
-        soft target is then hardly different from the label. Raising the temperature brings the
+        another purpose. A confident teacher puts nearly all its probability on one token, and where
+        that token is the label its soft target is hardly different from the label. Raising the temperature brings the
         other tokens’ probabilities up to a size at which their order and their ratios can be
         learned from. The paper’s procedure is “to raise the temperature of the final softmax until
         the cumbersome model produces a suitably soft set of targets. We then use the same high
@@ -237,7 +237,7 @@ export default function Distillation() {
           { at: 'teacher_logits = teacher_model(input_ids).logits[..., :-1, :].contiguous()', text: 'The teacher reads the same tokens, outside autocast and inside torch.no_grad(), so nothing is kept for a backward pass. One forward pass of the teacher is the whole extra cost of the method.' },
           { at: 'teacher_logits = teacher_logits[..., :vocab_size_student]', text: 'Allows a teacher with a larger vocabulary, as long as the student’s tokens come first in it. Both models here have the same 6,400.' },
           { at: 'student_logits.view(-1, student_logits.size(-1))[loss_mask_flat == 1],', text: 'Only graded positions are compared, the assistant’s turns. On the user’s text the student is not asked to match the teacher.' },
-          { at: 'loss = (alpha * ce_loss + (1 - alpha) * distill_loss) / args.accumulation_steps', text: 'alpha is the weight of the labels. At 1 the teacher is ignored, though it is still run. At 0 the student never sees a label.' },
+          { at: 'loss = (alpha * ce_loss + (1 - alpha) * distill_loss) / args.accumulation_steps', text: 'alpha is the weight of the labels. At 1 the teacher is ignored, though it is still run. At 0 the labels send no gradient: they still give the text the student reads and mark the positions that count.' },
         ]}
       />
       <p>
@@ -427,8 +427,9 @@ export default function Distillation() {
                     approximation that holds “if the temperature is high compared with the magnitude
                     of the logits”<Cite id="hinton2015" />: a softened probability is then a
                     straight-line function of its score, and the difference between the two
-                    distributions shrinks as 1/T as well. The paper states the rule without deriving
-                    it, so tying it to that approximation is this lesson’s reading. The student’s
+                    distributions shrinks as 1/T as well. With each model’s scores also averaging zero,
+                    the paper arrives at a gradient of the difference between the two scores divided
+                    by NT², for N classes. The student’s
                     scores on this batch reach {f1(d.precision.largest_student_score)} in size, and
                     temperatures of 1 to 4 are not high beside that.
                     {peak.t !== 1
@@ -584,7 +585,7 @@ export default function Distillation() {
           question="After one epoch, which small student has the lowest loss on the labels of the held-back conversations?"
           answer={{
             kind: 'choice',
-            options: ['The one trained on the labels alone', 'The one trained on labels and teacher, half each', 'The one trained on the teacher alone, which never saw a label'],
+            options: ['The one trained on the labels alone', 'The one trained on labels and teacher, half each', 'The one trained on the teacher alone, with no loss on the labels'],
             correct: (losses => losses.indexOf(Math.min(...losses)))([1, 0.5, 0].map(a => end(arm(data, a)!).student_loss)),
           }}
         >
@@ -657,7 +658,7 @@ export default function Distillation() {
               )}
               {gapMixed && gapTeacher && labels && mixed && teacher && apart(gapMixed) && gapMixed.mean < 0 && (
                 <p>
-                  So the answer to the question this lesson opened with is yes, on this machine,
+                  So the answer to the question this lesson opened with is yes, in these runs,
                   after {n(labels.snapshots[labels.snapshots.length - 1].step)} steps, and by a small
                   margin. Shown the teacher’s distribution beside the labels, the small
                   student ends {f3(-gapMixed.mean)} lower on the labels. That
@@ -665,10 +666,10 @@ export default function Distillation() {
                   It is also {pct(-gapMixed.mean / (end(labels).student_loss - end(labels).teacher_loss))} of
                   the distance from the labels-alone student to the teacher, whose loss is {f3(end(labels).teacher_loss)}.
                   {apart(gapTeacher) && gapTeacher.mean < 0
-                    ? <> The student that never saw a label also ends lower on the labels than the one trained on nothing else, by {(-gapTeacher.mean / gapTeacher.se).toFixed(1)} standard errors on one seed, which is a sign more than a measurement.</>
+                    ? <> The student with no loss on the labels also ends lower on the labels than the one trained on nothing else, by {(-gapTeacher.mean / gapTeacher.se).toFixed(1)} standard errors on one seed, which is a sign more than a measurement.</>
                     : !apart(gapTeacher)
-                      ? <> The student that never saw a label ends where the one trained on nothing else does, within the errors.</>
-                      : <> The student that never saw a label ends higher on the labels than the one trained on them.</>}
+                      ? <> The student with no loss on the labels ends where the one trained on nothing else does, within the errors.</>
+                      : <> The student with no loss on the labels ends higher on the labels than the one trained on them.</>}
                   {end(teacher).distance_from_the_teacher > end(mixed).distance_from_the_teacher
                     ? <> By the second chart’s distance it ends farther from the teacher than the mixed student does ({f3(end(teacher).distance_from_the_teacher)} against {f3(end(mixed).distance_from_the_teacher)}). That distance is taken at temperature 1, and both runs trained at {d.defaults.temperature}.{end(teacher).training_temperature === d.defaults.temperature && end(mixed).training_temperature === d.defaults.temperature
                       ? end(teacher).distance_at_the_training_temperature < end(mixed).distance_at_the_training_temperature
@@ -712,14 +713,15 @@ export default function Distillation() {
                   {' '}Lesson 12 meets trainers whose second run repeats the first to the last bit. This
                   one does not. The data are not the reason: the trainer’s loader, built twice with
                   its seed, yields the same batches, token for token (the first 120 were compared). So the difference arises in the
-                  computation. Where in it was not traced for this trainer. Lesson 11 finds a place
-                  for its own: on this card the backward pass of PyTorch’s fused attention function
-                  does not repeat in 16 bits, and this trainer calls the model the same way, with no
+                  computation. Where in it was not traced for this trainer. Lesson 11 finds a likely place
+                  for its own: on this card gradients through PyTorch’s fused attention function
+                  do not repeat in 16 bits, and this trainer calls the model the same way, with no
                   padding mask. On the
                   held-back conversations the two runs differ
                   by {signed(d.rerun.held_out_difference, 4)} ± {d.rerun.held_out_difference_standard_error.toFixed(4)},
-                  which is the floor under every comparison in this figure that comes from running a
-                  command again. What another random start would change was not measured.
+                  an error over the conversations and not over runs. That is what one repeat of a command
+                  changed. How widely repeats vary, and what another random start would change, was not
+                  measured.
                 </p>
               )}
               {temperatures.length > 1 && labels && (
@@ -992,7 +994,7 @@ export default function Distillation() {
           {
             title: 'Reading the size of a gradient',
             items: [
-              { id: 'kingma2015', why: 'Section 2 again: an Adam step is bounded by the learning rate and does not grow with the gradient, which is why the scale of a loss matters less than the ratio between its parts.' },
+              { id: 'kingma2015', why: 'Section 2 again: the size of an Adam step is roughly bounded by the learning rate and does not change when every gradient is rescaled, which is why the scale of a loss matters less than the ratio between its parts.' },
             ],
           },
         ]}
