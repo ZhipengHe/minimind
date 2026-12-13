@@ -9,6 +9,15 @@ export const course = {
   branch: 'learn',
 };
 
+/** Who wrote the course. */
+export const author = { name: 'Zhipeng He', home: 'https://zhipenghe.me' };
+
+/** The terms of reuse: one licence for the lesson text and figures, one for the code. */
+export const licences = {
+  text: { name: 'CC BY 4.0', link: 'https://creativecommons.org/licenses/by/4.0/' },
+  code: { name: 'Apache-2.0', link: `${course.repository}/blob/${course.branch}/learn/LICENSE.md` },
+};
+
 /** MiniMind's code as the lessons quote it and the scripts run it. */
 export const minimind = {
   name: 'jingyaogong/minimind',

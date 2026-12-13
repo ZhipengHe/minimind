@@ -19,10 +19,37 @@ export default function Overview() {
         </div>
       </header>
       <p className="lede">
-        This course follows one small language model, 63.9 million parameters, from a text file to a chat
-        model that calls tools. It reads the code in this repository that builds and trains the model, and
-        runs that code again to see what each part does. This page walks the whole path once, so that
-        every lesson has a place on it.
+        This is a course on how a language model is built and trained, taught from working code. The
+        code is MiniMind, an open-source project that builds a small language model and trains it from
+        scratch. The course reads that code one part at a time and runs it again to see what each part
+        does.
+      </p>
+
+      <h2 id="minimind">MiniMind, and what this course does with it</h2>
+      <p>
+        <a href={minimind.repository} target="_blank" rel="noreferrer">MiniMind</a> is a repository on
+        GitHub, written by jingyaogong. It holds everything it takes to make a chat model: a tokenizer,
+        the model, a trainer for every stage of training, and a small server for talking to the result.
+        The model and the trainers are written directly in PyTorch, with no higher-level library hiding
+        a step. Its author also publishes the training data and the trained model. The model is small on
+        purpose, 63.9 million parameters, so that one GPU can train it and its code is short enough to
+        read in full.
+      </p>
+      <p>
+        This course is one reader’s study of that code. It is not MiniMind’s own tutorial. It follows
+        the one model from a text file to a chat model that calls tools: lessons 1 to 6 read how the
+        model turns text into the next token, lessons 7 to 13 run the training stages one by one, and
+        lesson 14 measures the result and serves it. It assumes you can read Python and know how a
+        neural network is trained by gradient descent. It assumes nothing about language models.
+      </p>
+      <p>
+        Two repositories on GitHub are named on these pages. MiniMind’s
+        is <a href={minimind.repository} target="_blank" rel="noreferrer">{minimind.name}</a>, and
+        wherever a lesson says “the repository” or “this repository”, it means MiniMind’s code. The
+        course’s own pages, scripts and measurements are kept in a copy of that repository,{' '}
+        <a href={courseAt()} target="_blank" rel="noreferrer">{course.name}</a>, in its
+        folder <code>learn/</code>. The rest of this page walks the whole path once, so that every
+        lesson has a place on it.
       </p>
 
       <h2 id="model">The model is one function</h2>
@@ -90,8 +117,8 @@ export default function Overview() {
       <h2 id="runs">What was run, and what it cost</h2>
       <p>
         Two kinds of parameter files appear in the lessons, and every result says which kind it came from.
-        The repository’s author publishes files written by these stages; they are the released weights.
-        The others were trained on this machine for the course, with the repository’s own trainers.
+        MiniMind’s author publishes files written by these stages; they are the released weights.
+        The others were trained for the course, on the one GPU named below, with MiniMind’s trainers.
         Lessons 1 to 6 and lesson 14 train nothing and need no GPU. Lessons 7 and 8
         train the model from random numbers. Lessons 9 to 13 take the released chat model as their
         starting point or, for the small models trained in lesson 10, as their teacher, and none of them
@@ -116,7 +143,7 @@ export default function Overview() {
 
       <h2 id="lessons">How a lesson is built</h2>
       <p>
-        Every lesson takes one part of the repository and does three things with it. It reads the code,
+        Every lesson takes one part of MiniMind’s code and does three things with it. It reads the code,
         shown as it stands in the file, with a note on each line that matters. Before the main results it
         asks for a prediction. Then it shows what a script measured, and the script is in{' '}
         <code>learn/lab/</code> to be run again:
@@ -125,14 +152,14 @@ export default function Overview() {
       <p>
         The lessons are meant to be read in order: each starts where the one before stopped. The model
         was trained mostly on Chinese text, so it writes Chinese; wherever a page shows its output, an
-        English reading stands beside it. The course is a personal study of a fork
-        of <code>jingyaogong/minimind</code> and is not that project’s own tutorial.
+        English reading stands beside it.
       </p>
 
       <h2 id="versions">What the course reads, and at which version</h2>
       <p>
         The course is the folder <code>learn/</code> on the branch <code>{course.branch}</code> of{' '}
-        <a href={courseAt()} target="_blank" rel="noreferrer">{course.name}</a> on GitHub. The pages are
+        <a href={courseAt()} target="_blank" rel="noreferrer">{course.name}</a> on GitHub, the course’s
+        copy of MiniMind’s repository. The pages are
         in <a href={courseAt('learn/src/lessons')} target="_blank" rel="noreferrer">learn/src/lessons</a>,
         the scripts in <a href={courseAt('learn/lab')} target="_blank" rel="noreferrer">learn/lab</a>, and
         the measurements the scripts wrote
@@ -143,7 +170,7 @@ export default function Overview() {
         MiniMind’s code is on GitHub, and the first row of the table names its commit, which was made
         on {minimind.date}. Every excerpt in the lessons shows a file as it stands at that commit, and
         the file name above an excerpt opens that file there. The other rows are downloads from Hugging
-        Face, each at the revision this machine fetched.
+        Face, each at the revision the course fetched.
       </p>
       <div className="table-wrap">
         <table className="data data--text ov-versions">
@@ -174,7 +201,7 @@ export default function Overview() {
           {
             title: 'The model and the first two stages',
             items: [
-              { id: 'vaswani2017', why: 'The Transformer. Lessons 3 to 5 read this repository’s version of its parts.' },
+              { id: 'vaswani2017', why: 'The Transformer. Lessons 3 to 5 read MiniMind’s version of its parts.' },
               { id: 'radford2018', why: 'The first GPT paper: pretrain on plain text by next-token prediction, then train further on the task. Lessons 7 and 8 follow it.' },
             ],
           },

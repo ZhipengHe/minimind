@@ -52,8 +52,8 @@ code, kbd, pre { font-family: var(--font-mono); }
 /* page frame: lesson list, article, on-this-page rail */
 .shell { display: grid; grid-template-columns: 288px minmax(0, 1fr); padding-top: var(--nav); min-height: 100vh; }
 .side { position: sticky; top: var(--nav); align-self: start; height: calc(100vh - var(--nav)); overflow-y: auto; border-right: 1px solid var(--line); padding: 24px 12px 48px; }
-.side__group { font-size: 13px; font-weight: 500; color: var(--muted); padding: 16px 12px 6px; }
-.side__group:first-child { padding-top: 0; }
+/* A group's name belongs to the lessons under it: more room above it than between two lessons, less below. */
+.side__group { font-size: 13px; font-weight: 500; color: var(--muted); padding: 20px 12px 4px; }
 .side__item { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 7px 12px; border-radius: var(--r-md); font-size: 15px; line-height: 1.35; text-decoration: none; }
 .side__item[aria-current="page"] { background: var(--surface); font-weight: 500; }
 a.side__item:active { background: var(--surface); }
@@ -64,6 +64,29 @@ a.side__item:active { background: var(--surface); }
 .side__state--done { color: var(--accent); font-weight: 500; }
 
 .main { display: grid; grid-template-columns: minmax(0, 720px) 220px; gap: 64px; justify-content: center; padding: 56px 40px 120px; }
+/* the list of changes: under each date, one row for each kind of change */
+.changes__reads { margin-top: 10px !important; font: 400 14px/1.5 var(--font-text); font-size-adjust: none; color: var(--muted); }
+.changes__kinds { display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: baseline; gap: 18px 24px; margin-top: 28px !important; }
+.changes__kinds dt { font: 500 14px/1.5 var(--font-text); font-size-adjust: none; color: var(--muted); }
+.changes__kinds dd { margin: 0; }
+.article .changes__kinds ul { margin: 0; padding: 0; list-style: none; }
+@media (max-width: 599px) {
+  .changes__kinds { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .changes__kinds dd + dt { margin-top: 18px; }
+}
+/* the site's footer: what the course is, whose work it stands on, and the terms of reuse.
+   It closes every page on the dark ground of the lab panels, under the lesson list as well. */
+.colophon { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) minmax(0, 3fr); gap: 40px 64px; padding: 56px 24px calc(28px + env(safe-area-inset-bottom, 0px)); background: #1a222c; color: #a3acb6; font: 400 15px/1.6 var(--font-text); color-scheme: dark; }
+.colophon .bar__logo { color: #f3f1ec; }
+.colophon__about p { margin-top: 14px; max-inline-size: 34ch; }
+.colophon h2 { font: 500 15px/1.6 var(--font-text); letter-spacing: 0; color: #f3f1ec; }
+.colophon h2 + p { margin-top: 8px; max-inline-size: 52ch; }
+.colophon ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.colophon p + ul { margin-top: 12px; }
+.colophon a:not(.bar__logo) { color: #f3f1ec; text-decoration-color: rgb(255 255 255 / 0.3); }
+.colophon :focus-visible { outline: 2px solid #f3f1ec; outline-offset: 2px; }
+.colophon__terms { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 32px; margin-top: 8px; padding-top: 20px; border-top: 1px solid rgb(255 255 255 / 0.1); font-size: 14px; }
+@media (hover: hover) and (pointer: fine) { .colophon a:not(.bar__logo):hover { text-decoration-color: currentColor; } }
 /* Prose mixes a serif with inline mono code. font-size-adjust gives the code the serif's
    x-height, so it reads at the same size; math and code blocks keep their own metrics. */
 .article { min-width: 0; font: 400 1.125rem/1.72 var(--font-read); font-size-adjust: from-font; }
@@ -452,5 +475,6 @@ table.data th { font-weight: 500; color: var(--muted); font-size: 13.5px; }
   .bar__repo { min-width: 40px; justify-content: center; }
   .bar { gap: 8px; padding-inline: 16px; }
   .main { padding: 32px 16px 88px; }
+  .colophon { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 40px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
   .article h2 { font-size: 27px; margin-top: 56px; }
 }
