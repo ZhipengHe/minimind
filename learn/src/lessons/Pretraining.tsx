@@ -76,12 +76,12 @@ export default function Pretraining() {
         <div className="head__meta">
           <span>Lesson <b>7 of 14</b></span>
           <span>Reads <b>trainer/train_pretrain.py</b></span>
-          <span>Needs <b>a pretraining run on this machine, about two hours on one GPU</b></span>
+          <span>Needs <b>a pretraining run, about two hours on one GPU</b></span>
         </div>
       </header>
       <p className="lede">
         Six lessons took apart a model that already knew things. This one watches a model come to know them.
-        The repository’s pretraining script was run on this machine, unmodified, from random weights
+        The repository’s pretraining script was run for the course, unmodified, from random weights
         through {run ? n(run.steps) : '39,695'} batches of text, and the lesson reads the run back from its
         log and from the weights it saved along the way.
       </p>
@@ -100,7 +100,7 @@ export default function Pretraining() {
       {run && data ? (
         <div className="table-wrap">
           <table className="data data--text">
-            <thead><tr><th>The run on this machine</th><th>Value</th></tr></thead>
+            <thead><tr><th>The course’s run</th><th>Value</th></tr></thead>
             <tbody>
               <tr><td>Texts, each seen once</td><td>{n(run.texts)}</td></tr>
               <tr><td>Window (tokens per text, padded or cut)</td><td>{run.window}</td></tr>
@@ -117,8 +117,8 @@ export default function Pretraining() {
       <p>
         The trainer’s default is {run?.default_epochs ?? 2} epochs. This run was given one, so that every
         text is seen exactly once. That choice makes one thing simple: at any step, the batch in front of
-        the model is text it has never trained on, so the loss the trainer logs is a loss on unseen text
-        all the way through. The command was
+        the model holds rows of the file it has not trained on, so, as far as the file does not repeat a
+        text, the loss the trainer logs is a loss on unseen text all the way through. The command was
       </p>
       <pre className="command"><code>{TRAIN}</code></pre>
 
@@ -157,7 +157,9 @@ export default function Pretraining() {
           <p>
             {n(run.updates)}: {n(Math.floor(run.steps / run.accumulation_steps))} full groups
             of {run.accumulation_steps} and one group of {run.steps % run.accumulation_steps} at the end. Each
-            update rests on {run.batch_size * run.accumulation_steps} texts. Accumulating is a way to get the
+            update rests on {run.batch_size * run.accumulation_steps} texts, except the last, which rests on
+            the {run.texts - Math.floor(run.steps / run.accumulation_steps) * run.accumulation_steps * run.batch_size} that are left and whose losses
+            are divided by {run.accumulation_steps} all the same. Accumulating is a way to get the
             gradient of a batch of {run.batch_size * run.accumulation_steps} while only ever
             holding {run.batch_size} texts in memory. The result is close to that gradient and not identical
             to it. Each batch’s loss is an average over its own unpadded tokens and the eight averages are
@@ -263,7 +265,8 @@ export default function Pretraining() {
         Before the curve, three levels to read it against, all in nats per token as in lesson 2. A model
         that gives every one of the {run ? n(run.vocabulary) : '6,400'} tokens the same probability has a
         loss of <Tex>{`\\ln ${run?.vocabulary ?? 6400}`}</Tex>. A table of how often each token occurs does
-        better. A table of which token follows which does better still. The second and third were counted
+        better. A table of which token follows which does better still. So that neither gives a token a
+        probability of zero, the first adds one to every count{data ? <> and the second is mixed with {pct(1 - data.baselines.bigram_weight)} of the first</> : null}. The second and third were counted
         for this lesson on texts from the start of the run, and they are scored on the target tokens of the
         section on context below, which lie in texts from near the end of the run and at
         least {data ? data.context_test.cuts[data.context_test.cuts.length - 1] + 1 : 65} tokens into them. The curve and the dots
@@ -431,14 +434,14 @@ export default function Pretraining() {
                     smaller than a mark below only when its whole interval is. The intervals say nothing about a second training run</>
                   : <>, and they come without standard errors</>}. The untrained model’s row gives a sense of the noise: its
                 cells should all be zero, and they differ from zero by up to {f2(noise)}. Up to
-                step {n(lastFlat.step)} the means in a row stay within {(0.05).toFixed(2)} of zero: no amount of
-                the text’s own tokens changes the prediction.{afterFlat && (() => {
+                step {n(lastFlat.step)} the means in a row stay within {(0.05).toFixed(2)} of zero: on average, no amount of
+                the text’s own tokens lowers the loss.{afterFlat && (() => {
                   const i = intervalOf(afterFlat, ...furthest(afterFlat));
                   return <> At the next save, step {n(afterFlat.step)}, the largest difference is {f3(spread(afterFlat))}{i && <>, with an interval from {f3(i[0])} to {f3(i[1])}</>}, so where exactly the flat stretch ends is not settled to the step.</>;
                 })()} At step {n(lastFlat.step)}{' '}
                 the loss on these targets is {f2(lastFlat.context.whole)}, and a table of how often each
                 token occurs scores {f2(d.baselines.unigram)}. After {n(lastFlat.updates_so_far)} updates
-                the model has learned which tokens are common and nothing about what follows what, and
+                the model has learned which tokens are common, these tests find no gain from what came before, and
                 what it writes in the figure of the run is one frequent token, over and over.
               </p>
               {unordered.length > 0 && (
@@ -516,11 +519,14 @@ export default function Pretraining() {
             <p>
               Against the texts not yet used, the loss is {signed(trace(first, newest), 2)} on the texts of the
               last update and {signed(trace(first, later), 2)} on the texts of {later.from_steps_before} to {later.to_steps_before! - 1} steps
-              earlier. The reason the newest texts are not the best remembered is in the optimizer. Adam
+              earlier. The likely reason the newest texts are not the best remembered is in the optimizer. Adam
               does not apply a gradient when it arrives. The gradient enters the running average with a
-              weight of {(1 - data.schedule.gradient_average_keeps).toFixed(1)} and goes on being applied at
+              weight of {(1 - data.schedule.gradient_average_keeps).toFixed(1)} and stays in it for
               the updates that follow: after <Tex>j</Tex> updates, a share <Tex>{`1 - ${data.schedule.gradient_average_keeps}^{\\,j}`}</Tex> of
-              it has been spent. The texts of the last update have had a tenth of their push.
+              its weight there has been used. The texts of the last update have had a tenth of theirs. That
+              counts the running average alone. How far an update moves the weights also depends on Adam’s
+              second average and on the learning rate, and no run with another optimizer was made to test
+              the explanation.
             </p>
           </Predict>
         );
@@ -535,7 +541,7 @@ export default function Pretraining() {
           const snaps = d.memory.snapshots.map(s => ({ ...s, learning_rate: at(d, s.step).learning_rate }));
           const groups = snaps[0].rows.filter(r => r.from_steps_before !== null);
           const keep = d.schedule.gradient_average_keeps, per = d.run.accumulation_steps;
-          // The share of a text's gradient that Adam's running average has applied, averaged over the steps of a group.
+          // The share of a text's weight in Adam's running average of gradients that has been used, averaged over the steps of a group.
           const spent = (r: MemoryRow) => {
             const to = Math.min(r.to_steps_before!, r.from_steps_before! + 4096);
             let sum = 0;

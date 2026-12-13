@@ -364,19 +364,19 @@ export function OneTokenOfContext({ countTable, dropped, replaced }: { countTabl
 
 export interface AgedTexts {
   name: string;
-  /** The share of these texts' gradient that the optimizer has applied, or null when it has applied all of it. */
+  /** The share of these texts' weight in Adam's running average of gradients that has been used, or null when all of it has. */
   applied: number | null;
   /** One entry per snapshot: the loss against texts not yet used, and its standard error. */
   traces: { value: number; error: number }[];
 }
 
-/** For each group of texts by how long ago the run used them: the loss against unused texts at each snapshot, and how much of their gradient has been applied. */
+/** For each group of texts by how long ago the run used them: the loss against unused texts at each snapshot, and how much of their weight in Adam's running average has been used. */
 export function TraceByAge({ steps, groups }: { steps: number[]; groups: AgedTexts[] }) {
   const errors = new Map(groups.flatMap(g => g.traces.map(t => [t.value, t.error] as [number, number])));
   return (
     <Figure
       title="The trace, group by group"
-      label={`A grid of the loss on texts used a given number of steps before a snapshot, against texts not yet used, for the snapshots of steps ${steps.map(n).join(', ')}, and a bar chart of the share of each group's gradient that the optimizer has applied.`}
+      label={`A grid of the loss on texts used a given number of steps before a snapshot, against texts not yet used, for the snapshots of steps ${steps.map(n).join(', ')}, and a bar chart of the share of each group's weight in Adam's running average of gradients that has been used.`}
       note="In the grid, orange is a lower loss than on the texts not yet used, and a deeper orange a lower one."
     >
       <Panel title="Loss against texts not yet used, nats per token, mean ± standard error">
@@ -390,7 +390,7 @@ export function TraceByAge({ steps, groups }: { steps: number[]; groups: AgedTex
           format={v => `${signed(v)} ± ${f3(errors.get(v) ?? 0)}`}
         />
       </Panel>
-      <Panel title="Share of their gradient applied so far">
+      <Panel title="Share of their weight in Adam’s running average of gradients used so far">
         <Bars
           names="11rem"
           domain={[0, 1]}

@@ -33,7 +33,7 @@ export function ScheduleFigure({ steps, lr, accumulation }: { steps: number; lr:
           <label htmlFor={a}>Step: <b>{at.toLocaleString('en')}</b> of {total.toLocaleString('en')}</label>
           <input id={a} type="range" min={1} max={total} step={1} value={Math.min(at, total)} onChange={e => setAt(Number(e.target.value))} />
           <label htmlFor={b}>Epochs in the run: <b>{epochs}</b></label>
-          <input id={b} type="range" min={1} max={2} step={1} value={epochs} aria-valuetext={epochs === 1 ? '1, as in the run on this machine' : '2, the trainer’s default'} onChange={e => { const next = Number(e.target.value); setEpochs(next); setAt(Math.min(at, steps * next)); }} />
+          <input id={b} type="range" min={1} max={2} step={1} value={epochs} aria-valuetext={epochs === 1 ? '1, as in the course’s run' : '2, the trainer’s default'} onChange={e => { const next = Number(e.target.value); setEpochs(next); setAt(Math.min(at, steps * next)); }} />
         </div>
         <svg className="actv sched" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`The learning rate falls along half a cosine wave from ${lr} to one tenth of it`}>
           <line className="actv__axis" x1="0" x2={W} y1={y(0.1 * lr)} y2={y(0.1 * lr)} />
