@@ -104,14 +104,14 @@ export default function FineTuning() {
         <div className="head__meta">
           <span>Lesson <b>8 of 14</b></span>
           <span>Reads <b>trainer/train_full_sft.py</b></span>
-          <span>Needs <b>the pretraining run of lesson 7 and a fine-tuning run on this machine, several hours on one GPU</b></span>
+          <span>Needs <b>the pretraining run of lesson 7 and a fine-tuning run, several hours on one GPU</b></span>
         </div>
       </header>
       <p className="lede">
         Lesson 7 ended with a model that continues text. This lesson reads the trainer that turns it into
         one that answers a question and stops, and it has little to read: the loop is the same loop. What
         changed is the data, four numbers on the command line, and where the weights begin. The run was
-        made on this machine, from the weights lesson 7 trained, and the lesson measures what it changed
+        made for the course, from the weights lesson 7 trained, and the lesson measures what it changed
         in the model and what that cost.
       </p>
       <TrainingPath lesson={8} />
@@ -177,7 +177,8 @@ export default function FineTuning() {
       </p>
       <p>
         How much smaller does that make the change to the model? Lesson 7 found that the first update of
-        a run moves every weight by the learning rate, whatever the size of its gradient, and reasoned
+        a run moves a weight by the learning rate, whatever the size of its gradient, unless that gradient
+        is as small as Adam’s <Tex>{'\\epsilon'}</Tex>, and reasoned
         that a later update moves a weight by about that much when its gradients keep agreeing in sign
         and by less when they do not. The Adam paper gives the same rule of thumb: the steps “are
         approximately bounded by the stepsize setting”<Cite id="kingma2015" />. The larger figure the paper gives, with
@@ -191,7 +192,7 @@ export default function FineTuning() {
       {data && run && pre ? (
         <Predict
           id="tuning-budget"
-          question={<>The fine-tuning rate is {Math.round(pre.learning_rate / run.learning_rate)} times lower than the pretraining rate. In one epoch each on this machine, how much lower is that scale, the learning rates added up?</>}
+          question={<>The fine-tuning rate is {Math.round(pre.learning_rate / run.learning_rate)} times lower than the pretraining rate. In one epoch each, as the course ran them, how much lower is that scale, the learning rates added up?</>}
           answer={{
             kind: 'choice',
             options: [`About ${Math.round(pre.learning_rate / run.learning_rate)} times lower, like the rate`, 'Between 10 and 30 times lower', 'Less than 10 times lower'],
@@ -258,19 +259,20 @@ export default function FineTuning() {
               {d.overlap.control_pieces_found === d.overlap.control_pieces_of_the_pretraining_file
                 ? <>The control, {d.overlap.characters_compared} characters cut from the middle of a pretraining text, finds every one of its pieces, so the search works. </>
                 : <>The control finds {n(d.overlap.control_pieces_found)} of its {n(d.overlap.control_pieces_of_the_pretraining_file)} pieces, so the search misses some text that is there. </>}
-              {pct(d.overlap.question_found_in_the_pretraining_file / d.overlap.conversations_searched)} of
-              the questions searched for are in the pretraining file word for word.
+              For {pct(d.overlap.question_found_in_the_pretraining_file / d.overlap.conversations_searched)} of
+              the questions, the first {d.overlap.characters_compared} characters, or the whole question when it is
+              shorter, stand in the pretraining file word for word.
               {d.overlap.found_questions_that_are_that_short !== undefined && d.overlap.found_questions_followed_by_the_same_answer !== undefined && (
                 <> That is not the share of conversations the model has already read. {n(d.overlap.found_questions_that_are_that_short)} of
                   the {n(d.overlap.question_found_in_the_pretraining_file)} are whole questions of
                   fewer than {d.overlap.found_questions_under_this_many_characters} characters, the kind
                   of stock instruction that many texts share, and
                   in {n(d.overlap.found_questions_followed_by_the_same_answer)} of
-                  the {n(d.overlap.question_found_in_the_pretraining_file)} the pretraining text goes on
-                  with the opening of the answer the conversation gives.</>
+                  the {n(d.overlap.question_found_in_the_pretraining_file)} the opening of the answer the
+                  conversation gives stands close behind it in the pretraining file.</>
               )}
-              {' '}The search compares exact characters, so a question that was reworded counts as absent
-              and the true overlap can only be higher.
+              {' '}The search compares the exact characters of an opening, so it can err both ways: a question
+              that was reworded counts as absent, and two different questions that open alike count as found.
             </p>
           </>
         )}
@@ -398,8 +400,8 @@ export default function FineTuning() {
                 the {d.questions.length} completions end within {d.new_tokens} tokens. Through the chat
                 template {zero.replies.filter(r => r['chat template'].ended).length} do. Asked the way a
                 pretraining text begins, the pretrained model names both capitals and stops. Asked
-                through the template, it names neither. Each completion is the single
-                most probable continuation of one question, so the four show that the template costs
+                through the template, it names neither. Each completion takes the
+                model’s first choice at every token, for one question, so the four show that the template costs
                 this model something and not how much. The next section measures it
                 on {n(zero.reply_in_two_forms.conversations)} replies.
               </p>
@@ -845,7 +847,7 @@ export default function FineTuning() {
       <Experiment<FineTuningResult>
         command={RUN}
         result="fine_tuning.json"
-        what={<>For every snapshot, the loss on the text of the turns that the labels leave out in the held-back conversations{data?.position?.tokens_by_part ? <> ({pct((data.position.tokens_by_part[ASKED] ?? 0) / ((data.position.tokens_by_part[ASKED] ?? 0) + (data.position.tokens_by_part[DECLARED] ?? 0) + (data.position.tokens_by_part[RESULTS] ?? 0)))} of those tokens are what a user asked, {pct((data.position.tokens_by_part[DECLARED] ?? 0) / ((data.position.tokens_by_part[ASKED] ?? 0) + (data.position.tokens_by_part[DECLARED] ?? 0) + (data.position.tokens_by_part[RESULTS] ?? 0)))} are the tool declarations of a system turn and {pct((data.position.tokens_by_part[RESULTS] ?? 0) / ((data.position.tokens_by_part[ASKED] ?? 0) + (data.position.tokens_by_part[DECLARED] ?? 0) + (data.position.tokens_by_part[RESULTS] ?? 0)))} are results a tool returned, which the template writes as a turn of their own)</> : null}, and the loss on {data ? n(data.pretraining_texts.texts_per_group) : ''} texts that this machine’s pretraining run used in the middle of its epoch, around step {data ? n(data.pretraining_texts.middle_used_at_step) : ''} of {data ? n(data.pretraining_texts.steps_of_pretraining) : ''}. The change is per text against the pretrained model, mean and standard error. The dashed grey curve is the same change for the {data ? n(data.pretraining_texts.texts_per_group) : ''} texts pretraining used last. Lesson 7 asked whether a model still carries a trace of the texts it saw most recently. If it does, that trace fades here whatever fine-tuning does, so those texts are kept apart.</>}
+        what={<>For every snapshot, the loss on the text of the turns that the labels leave out in the held-back conversations{data?.position?.tokens_by_part ? <> ({pct((data.position.tokens_by_part[ASKED] ?? 0) / ((data.position.tokens_by_part[ASKED] ?? 0) + (data.position.tokens_by_part[DECLARED] ?? 0) + (data.position.tokens_by_part[RESULTS] ?? 0)))} of those tokens are what a user asked, {pct((data.position.tokens_by_part[DECLARED] ?? 0) / ((data.position.tokens_by_part[ASKED] ?? 0) + (data.position.tokens_by_part[DECLARED] ?? 0) + (data.position.tokens_by_part[RESULTS] ?? 0)))} are the tool declarations of a system turn and {pct((data.position.tokens_by_part[RESULTS] ?? 0) / ((data.position.tokens_by_part[ASKED] ?? 0) + (data.position.tokens_by_part[DECLARED] ?? 0) + (data.position.tokens_by_part[RESULTS] ?? 0)))} are results a tool returned, which the template writes as a turn of their own)</> : null}, and the loss on {data ? n(data.pretraining_texts.texts_per_group) : ''} texts that the course’s pretraining run used in the middle of its epoch, around step {data ? n(data.pretraining_texts.middle_used_at_step) : ''} of {data ? n(data.pretraining_texts.steps_of_pretraining) : ''}. The change is per text against the pretrained model, mean and standard error. The dashed grey curve is the same change for the {data ? n(data.pretraining_texts.texts_per_group) : ''} texts pretraining used last. Lesson 7 asked whether a model still carries a trace of the texts it saw most recently. If it does, that trace fades here whatever fine-tuning does, so those texts are kept apart.</>}
       >
         {d => {
           const all = d.snapshots, zero = all[0], first = all[1], last = all[all.length - 1];
@@ -983,7 +985,7 @@ export default function FineTuning() {
                 two the sum grew {sumGrew.toFixed(1)}-fold and the mean move {moveGrew.toFixed(1)}-fold,
                 which is the sum raised to the power {power.toFixed(2)}.
                 {power > 0.4 && power < 0.6
-                  ? <> Updates that kept their direction would give a power of 1, and steps of unrelated sign, as in a random walk, a power of one half.{cosines.length > 1 ? <> The power alone does not make this a random walk, and the snapshots say it is not one.</> : null}</>
+                  ? <> Updates that kept their direction would give a power of 1. Steps of unrelated sign, as in a random walk, would give one half if they were all of one size, which these are not quite, since the rate falls through the run.{cosines.length > 1 ? <> The power alone does not make this a random walk, and the snapshots say it is not one.</> : null}</>
                   : null}
               </p>
               {cosines.length > 1 && (
@@ -1000,7 +1002,7 @@ export default function FineTuning() {
               )}
               <p>
                 The neighbouring 16-bit values of the median weight are {sci(d.sixteen_bit.median_spacing)} apart,
-                and the first update moves every weight by the learning rate, {d.run.learning_rate}. For {pct(d.sixteen_bit.share_where_one_learning_rate_is_under_half_the_spacing)} of
+                and the first update moves a weight by about the learning rate, {d.run.learning_rate}. For {pct(d.sixteen_bit.share_where_one_learning_rate_is_under_half_the_spacing)} of
                 the weights that is less than half the distance to the next stored value. The trainer is
                 not affected, because it keeps 32-bit weights in which small moves add up. A saved file is affected:
                 a weight that a whole run moved by less than this is written out as the value that was
@@ -1098,8 +1100,8 @@ export default function FineTuning() {
                 their questions with no template.
               </p>
               <p>
-                The completions below are a different kind of evidence. Each is the single most
-                probable continuation of one question. It shows what a set of weights can write, and
+                The completions below are a different kind of evidence. Each takes the model’s first
+                choice at every token of one question. It shows what a set of weights can write, and
                 says nothing about how often it is right.
                 {d.released.graded_loss < mine.graded_loss && capital.includes('四川')
                   ? <> The released weights have the lower loss over {n(d.late_conversations.conversations)} conversations, and answer the first question with “{capital.trim()}”.</>
