@@ -89,7 +89,7 @@ const REGISTRY = {
   aghajanyan2021: { authors: 'Armen Aghajanyan, Sonal Gupta and Luke Zettlemoyer', year: 2021, title: 'Intrinsic Dimensionality Explains the Effectiveness of Language Model Fine-Tuning', venue: 'ACL 2021', url: 'https://arxiv.org/abs/2012.13255' },
 
   // learning from preferences
-  rafailov2023: { authors: 'Rafael Rafailov, Archit Sharma, Eric Mitchell, Stefano Ermon, Christopher D. Manning and Chelsea Finn', year: 2023, title: 'Direct Preference Optimization: Your Language Model is Secretly a Reward Model', venue: 'NeurIPS 2023', url: 'https://arxiv.org/abs/2305.18290' },
+  rafailov2023: { authors: 'Rafael Rafailov, Archit Sharma, Eric Mitchell, Christopher D. Manning, Stefano Ermon and Chelsea Finn', year: 2023, title: 'Direct Preference Optimization: Your Language Model is Secretly a Reward Model', venue: 'NeurIPS 2023', url: 'https://arxiv.org/abs/2305.18290' },
   bradley1952: { authors: 'Ralph Allan Bradley and Milton E. Terry', year: 1952, title: 'Rank Analysis of Incomplete Block Designs: I. The Method of Paired Comparisons', venue: 'Biometrika 39(3/4), 324–345', url: 'https://doi.org/10.1093/biomet/39.3-4.324' },
   christiano2017: { authors: 'Paul F. Christiano, Jan Leike, Tom B. Brown, Miljan Martic, Shane Legg and Dario Amodei', year: 2017, title: 'Deep Reinforcement Learning from Human Preferences', venue: 'NeurIPS 2017', url: 'https://arxiv.org/abs/1706.03741' },
   ouyang2022: { authors: 'Long Ouyang, Jeffrey Wu, Xu Jiang, Diogo Almeida, Carroll L. Wainwright and 15 others', year: 2022, title: 'Training Language Models to Follow Instructions with Human Feedback', venue: 'NeurIPS 2022', url: 'https://arxiv.org/abs/2203.02155' },
