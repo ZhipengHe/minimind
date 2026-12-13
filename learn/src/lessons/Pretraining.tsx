@@ -138,7 +138,7 @@ export default function Pretraining() {
           { at: 'scaler.step(optimizer)', text: 'The update itself, by AdamW. The scaler is a pass-through here: it only does something for the float16 setting.' },
           { at: 'optimizer.zero_grad(set_to_none=True)', text: 'The store is emptied for the next group of eight.' },
           { at: 'current_loss = loss.item() * args.accumulation_steps', text: 'The number in the log is the loss of this one batch, multiplied back by 8. It is not an average over the 100 steps since the last line, which is why the logged curve is jagged.' },
-          { at: 'torch.save({k: v.half().cpu() for k, v in state_dict.items()}, ckp)', text: 'The weights are written in 16-bit floats, half the size of what was trained. The next line writes a second 16-bit copy and a file for resuming, with full precision and the optimizer’s state.' },
+          { at: 'torch.save({k: v.half().cpu() for k, v in state_dict.items()}, ckp)', text: 'The weights are written in 16-bit floats, half the size of what was trained. The next line writes a file for resuming, with full precision and the optimizer’s state.' },
         ]}
       />
       <p>
@@ -644,11 +644,10 @@ export default function Pretraining() {
       <h2 id="disk">What is written to disk</h2>
       <p>
         At every {run?.default_save_interval ? n(run.default_save_interval) : '1,000'}th step by default
-        (every 500th in this run) the trainer writes three files. One, in <code>out/</code>, holds the
-        weights as 16-bit floats and is what every later stage loads, and a second copy of it goes
-        to <code>checkpoints/</code>. The third holds the weights in full precision together with the
-        optimizer’s two running averages and the position in the epoch, and exists so that an interrupted
-        run can go on. Resuming replays the same shuffle and skips the batches already used. Training in
+        (every 500th in this run) the trainer writes two files. One, in <code>out/</code>, holds the
+        weights as 16-bit floats and is what every later stage loads. The other, in <code>checkpoints/</code>,
+        holds the weights in full precision together with the optimizer’s two running averages and the
+        position in the epoch, and exists so that an interrupted run can go on. Resuming replays the same shuffle and skips the batches already used. Training in
         16-bit arithmetic while keeping a full-precision copy of the weights for the updates is the
         standard arrangement for mixed precision<Cite id="micikevicius2018" />. Rounding the finished
         weights to 16 bits for storage is a separate step, and its cost can be measured, because the resume

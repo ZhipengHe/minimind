@@ -9,11 +9,14 @@ directory set to trainer/, as its relative paths expect. This script adds nothin
 training itself. It does three things around it:
 
 - writes the trainer's output to out/runs/NAME/train.log, next to the exact command used;
-- copies the weights the trainer saves (checkpoints/<save_weight>_<hidden>.pth, which the
-  trainer replaces atomically) to out/runs/NAME/step_<global step>.pth, for the steps named
-  in --keep and for the last save of each epoch, so that a lesson can show what the model
-  could do at several points of training (--only_kept_steps leaves the ends of epochs out,
-  for runs whose epochs are a few steps long and end faster than a copy can be made);
+- copies the weights the trainer saves (out/<save_weight>_<hidden>.pth) to
+  out/runs/NAME/step_<global step>.pth, for the steps named in --keep and for the last save
+  of each epoch, so that a lesson can show what the model could do at several points of
+  training (--only_kept_steps leaves the ends of epochs out, for runs whose epochs are a few
+  steps long and end faster than a copy can be made). A save is taken as finished when the
+  resume file in checkpoints/ changes, which the trainer writes last and replaces atomically.
+  The LoRA trainer saves only its adapters, so for it the whole model is read from the
+  resume file and stored in 16 bits, as the other trainers store theirs;
 - records wall-clock time and the GPU in out/runs/NAME/run.json.
 
 Stopping and starting again with the trainer's own --from_resume 1 continues the same run.
@@ -68,7 +71,9 @@ def main():
     # The distillation trainer names the saved model's size and kind after the student.
     hidden = option(trainer_args, "--hidden_size", None) or option(trainer_args, "--student_hidden_size", "768")
     moe = "_moe" if (option(trainer_args, "--use_moe", None) or option(trainer_args, "--student_use_moe", "0")) == "1" else ""
-    saved = REPO / "checkpoints" / f"{weight}_{hidden}{moe}.pth"
+    saved = (REPO / "trainer" / option(trainer_args, "--save_dir", "../out") / f"{weight}_{hidden}{moe}.pth").resolve()
+    resume = REPO / "checkpoints" / f"{weight}_{hidden}{moe}_resume.pth"
+    adapters_only = Path(trainer_args[0]).name == "train_lora.py"
     every = int(option(trainer_args, "--save_interval", "1000"))
 
     gpu = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"],
@@ -80,13 +85,13 @@ def main():
     with open(log_path, "ab") as log:
         child = subprocess.Popen([sys.executable, *trainer_args], cwd=REPO / "trainer", env=env,
                                  stdout=log, stderr=subprocess.STDOUT)
-        seen = saved.stat().st_mtime if saved.exists() else 0.0
+        seen = resume.stat().st_mtime if resume.exists() else 0.0
         kept = []
         previous = None  # the newest save of the epoch in progress, kept if the epoch ends there
         while True:
             finished = child.poll() is not None
-            if saved.exists() and saved.stat().st_mtime != seen:
-                seen = saved.stat().st_mtime
+            if resume.exists() and resume.stat().st_mtime != seen:
+                seen = resume.stat().st_mtime
                 progress = last_progress(log_path)
                 if progress:
                     epoch, _, step, per_epoch = progress
@@ -97,7 +102,12 @@ def main():
                     global_step = (epoch - 1) * per_epoch + step
                     if global_step in keep or (step == per_epoch and not own.only_kept_steps):
                         target = run_dir / f"step_{global_step}.pth"
-                        shutil.copyfile(saved, target)
+                        if adapters_only:
+                            import torch
+                            whole = torch.load(resume, map_location="cpu")["model"]
+                            torch.save({k: v.half() for k, v in whole.items()}, target)
+                        else:
+                            shutil.copyfile(saved, target)
                         kept.append(global_step)
                     previous = global_step
             if finished:

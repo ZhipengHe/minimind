@@ -338,7 +338,7 @@ export default function Lora() {
         ]}
         notes={[
           { at: 'torch.nn.utils.clip_grad_norm_(lora_params, args.grad_clip)', text: 'Lesson 7’s clipping, over the adapters’ gradients only. No other gradient exists.' },
-          { at: 'save_lora(model, lora_save_path)', text: 'Only the adapters are written to out/. The next line of the trainer still writes the whole model, adapters included, to checkpoints/ in 16 and in 32 bits, so that a run can be resumed.' },
+          { at: 'save_lora(model, lora_save_path)', text: 'Only the adapters are written to out/. The next line of the trainer still writes the whole model, adapters included, to checkpoints/ in 32 bits, so that a run can be resumed.' },
           { at: 'parser.add_argument("--lora_alpha"', text: 'Left at None, which the adapter class turns into a scale of 1.' },
           { at: 'parser.add_argument("--epochs"', text: 'Ten passes over the data by default, where the full fine-tuning of lesson 8 makes two.' },
           { at: 'parser.add_argument("--learning_rate"', text: 'Ten times the rate of full fine-tuning. Neither the repository nor the paper gives a reason. A plausible one is that the adapters start from nothing and are few. It is not a gentle setting: the measurements below find adapters whose change to their matrices is larger than full fine-tuning’s change to the same matrices.' },
