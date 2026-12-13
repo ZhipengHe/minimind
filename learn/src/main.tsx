@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import 'katex/dist/katex.min.css';
 import './styles.css';
+import Changes from './ChangesPage';
 import { lessons } from './lessons';
 import { readDone } from './lessons/list';
 import { author, courseAt, licences, minimind, minimindAt } from './versions';
@@ -26,14 +27,16 @@ function App() {
   // The overview is first in the list and is not counted, so a lesson's place in the list is its number.
   const index = Math.max(0, lessons.findIndex(l => l.slug === slug));
   const lesson = lessons[index];
-  const Page = lesson.page;
+  // The list of changes is a page of the site but not a lesson: it has no number and no place in the list.
+  const onChanges = slug === 'changes';
+  const Page = onChanges ? Changes : lesson.page;
   const count = lessons.length - 1;
 
   // The rail on the right lists the lesson's own h2 headings and marks the section being read:
   // the last heading that has passed under the bar, none above the first one, and the last one
   // at the end of the page, where a short closing section can never reach the bar.
   useEffect(() => {
-    document.title = `${index === 0 ? '' : `${index}. `}${lesson.title}: MiniMind Workbook`;
+    document.title = `${onChanges ? 'Changes' : `${index === 0 ? '' : `${index}. `}${lesson.title}`}: MiniMind Workbook`;
     const found = [...document.querySelectorAll<HTMLElement>('.article h2[id]')];
     setHeadings(found.map(h => ({ id: h.id, text: h.textContent ?? '' })));
     const line = (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 88) + 8;
@@ -74,7 +77,7 @@ function App() {
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="2" y="2.5" width="20" height="5.5" rx="2.75" /><rect x="2" y="9.25" width="14" height="5.5" rx="2.75" /><rect x="2" y="16" width="8" height="5.5" rx="2.75" /></svg>
           MiniMind Workbook
         </a>
-        <span className="bar__crumb">{index === 0 ? lesson.title : `Lesson ${index} of ${count}: ${lesson.title}`}</span>
+        <span className="bar__crumb">{onChanges ? 'Changes' : index === 0 ? lesson.title : `Lesson ${index} of ${count}: ${lesson.title}`}</span>
         <span className="bar__spacer" />
         <span className="bar__progress">{done.size} of {count} lessons done</span>
         <a className="bar__repo" href={courseAt()} target="_blank" rel="noreferrer" aria-label="The source of this course on GitHub">
@@ -119,7 +122,7 @@ function App() {
                 <p><a className="btn" href={`#/${lessons[1].slug}`}>Open lesson 1</a></p>
               </>
             )}
-            {Page && (
+            {Page && !onChanges && (
               <footer className="done-row">
                 {index > 0 && (
                   <button className="btn" type="button" aria-pressed={done.has(lesson.slug)} onClick={toggleDone}>
@@ -173,6 +176,7 @@ function App() {
           <h2>This course</h2>
           <ul>
             <li><a href={courseAt('learn')} target="_blank" rel="noreferrer">Source on GitHub</a></li>
+            <li><a href="#/changes">Changes</a></li>
             <li><a href={licences.code.link} target="_blank" rel="noreferrer">Licence</a></li>
             <li><a href={author.home} target="_blank" rel="noreferrer">{author.name}, the author</a></li>
           </ul>

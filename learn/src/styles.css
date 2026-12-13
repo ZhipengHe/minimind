@@ -64,6 +64,16 @@ a.side__item:active { background: var(--surface); }
 .side__state--done { color: var(--accent); font-weight: 500; }
 
 .main { display: grid; grid-template-columns: minmax(0, 720px) 220px; gap: 64px; justify-content: center; padding: 56px 40px 120px; }
+/* the list of changes: under each date, one row for each kind of change */
+.changes__reads { margin-top: 10px !important; font: 400 14px/1.5 var(--font-text); font-size-adjust: none; color: var(--muted); }
+.changes__kinds { display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: baseline; gap: 18px 24px; margin-top: 28px !important; }
+.changes__kinds dt { font: 500 14px/1.5 var(--font-text); font-size-adjust: none; color: var(--muted); }
+.changes__kinds dd { margin: 0; }
+.article .changes__kinds ul { margin: 0; padding: 0; list-style: none; }
+@media (max-width: 599px) {
+  .changes__kinds { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .changes__kinds dd + dt { margin-top: 18px; }
+}
 /* the site's footer: what the course is, whose work it stands on, and the terms of reuse.
    It closes every page on the dark ground of the lab panels, under the lesson list as well. */
 .colophon { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) minmax(0, 3fr); gap: 40px 64px; padding: 56px 24px calc(28px + env(safe-area-inset-bottom, 0px)); background: #1a222c; color: #a3acb6; font: 400 15px/1.6 var(--font-text); color-scheme: dark; }
