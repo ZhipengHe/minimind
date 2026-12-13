@@ -39,7 +39,7 @@ const PARTS: Record<PartId, Part> = {
   },
   attention: {
     name: 'Attention', lesson: 4, group: 'attention',
-    does: 'Each position reads what the positions before it hold, through 8 heads that each choose where to look. It is the only step in which positions exchange anything, and the only one that knows their order.',
+    does: 'Each position reads what it and the positions before it hold, through 8 heads that each choose where to look. It is the only step in which positions exchange anything, and the only one that knows their order.',
     goesIn: '768 numbers per position, from every position so far', comesOut: '768 numbers per position', parameters: '14.2 million, 22% of the model',
   },
   add: {
@@ -413,12 +413,12 @@ export function Rates() {
           </span>
         </div>
       </div>
-      <p className="ov-foot">One step along the axis is a factor of ten. LoRA’s rate applies to its add-on only.</p>
+      <p className="ov-foot">One step along the axis is a factor of ten. LoRA’s rate applies to its add-on only. PPO’s is the rate of the model that writes; the second model it trains, the critic of lesson 12, has 5e-7.</p>
     </Stage>
   );
 }
 
-// ---- What the runs on this machine cost -------------------------------------------------
+// ---- What the course's runs cost -------------------------------------------------
 
 interface Bar { name: string; detail: string; value: number; shown: string }
 
@@ -457,8 +457,8 @@ function Bars({ title, total, rows }: { title: string; total: string; rows: Bar[
 
 export function Costs() {
   return (
-    <Stage className="ov" title="What the course’s runs cost on this machine" label="Two bar charts: GPU hours of the training runs by lesson, and the size of each download in gigabytes.">
-      <Bars title="GPU hours of the training runs, by lesson" total="26.3 hours in all" rows={HOURS} />
+    <Stage className="ov" title="What the course’s runs cost" label="Two bar charts: GPU hours of the training runs by lesson, and the size of each download in gigabytes.">
+      <Bars title="Hours on one RTX 4500 Ada, by lesson" total="26.3 hours in all" rows={HOURS} />
       <Bars title="Downloads, in GB" total="8.2 GB in all" rows={DOWNLOADS} />
     </Stage>
   );

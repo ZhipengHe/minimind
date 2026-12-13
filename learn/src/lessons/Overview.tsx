@@ -30,8 +30,8 @@ export default function Overview() {
         <a href={minimind.repository} target="_blank" rel="noreferrer">MiniMind</a> is a repository on
         GitHub, written by jingyaogong. It holds everything it takes to make a chat model: a tokenizer,
         the model, a trainer for every stage of training, and a small server for talking to the result.
-        The model and the trainers are written directly in PyTorch, with no higher-level library hiding
-        a step. Its author also publishes the training data and the trained model. The model is small on
+        The model and every training loop are written out in PyTorch; the <code>transformers</code> library
+        supplies the tokenizer and the base class the model is saved and loaded through. Its author also publishes the training data and the trained model. The model is small on
         purpose, 63.9 million parameters, so that one GPU can train it and its code is short enough to
         read in full.
       </p>
@@ -59,7 +59,7 @@ export default function Overview() {
         model knows, saying how likely that token is to come next. Chat, tool calls and every training
         stage below are built around this one function, and lessons 1 to 6 follow it from the text going
         in to the token coming out. Its design is the Transformer<Cite id="vaswani2017" />, in the
-        decoder-only form the GPT models use, where each position sees only what came before it.
+        decoder-only form the GPT models use, where each position sees only itself and what came before it.
       </p>
       <ModelMap />
       <p>
@@ -149,6 +149,12 @@ export default function Overview() {
         <code>learn/lab/</code> to be run again:
       </p>
       <pre className="command"><code>uv run --python .venv python learn/lab/tokenizer.py</code></pre>
+      <p>
+        The header of each lesson says what its script needs. Where a file is missing, the script leaves
+        out the measurements that depend on it: lesson 1’s script counts tokens in the pretraining file
+        only when that file has been downloaded, and lesson 2’s scores the model that lesson 7 trains only
+        once that model exists.
+      </p>
       <p>
         The lessons are meant to be read in order: each starts where the one before stopped. The model
         was trained mostly on Chinese text, so it writes Chinese; wherever a page shows its output, an
