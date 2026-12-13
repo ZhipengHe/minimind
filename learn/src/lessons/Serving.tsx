@@ -176,10 +176,10 @@ export default function Serving() {
         questions that come after training: how good is the model, and how does another program
         talk to it. The repository answers the first with a script that prints eight replies and
         with a table of benchmark scores in its README, and the second with a converter and a
-        small web server. (Two more files sit beside them in <code>scripts/</code>, and the
-        lesson leaves both closed: <code>web_demo.py</code>, a chat page in the browser, and
-        <code>chat_api.py</code>, a short client for a server of this kind.) The lesson reads all of them, runs one row of the table again, and
-        measures how far a benchmark score moves when nothing about the model changes.
+        small web server. The lesson reads all of them, runs one row of the table again, and
+        measures how far a benchmark score moves when nothing about the model changes. Two files
+        of <code>scripts/</code> are opened nowhere in the course: <code>web_demo.py</code>, a chat
+        page in the browser, and <code>chat_api.py</code>, a short client for a server of this kind.
       </p>
       <RequestPath />
 
@@ -620,7 +620,7 @@ export default function Serving() {
                   ? <> so on this test its accuracy cannot be told from guessing.</>
                   : <> so it does better than guessing.</>}
                 {b && <> With the adapter the accuracy is {f1((b.accuracy.share - 0.25) / b.accuracy.standard_error)} standard errors {b.accuracy.share > 0.25 ? 'above' : 'below'} 25%.</>}
-                {b && Math.abs(a.accuracy.share - 0.25) <= 2 * a.accuracy.standard_error && b.accuracy.share - 0.25 > 2 * b.accuracy.standard_error && <> What the adapter does here is lift the accuracy from the level of guessing to above it. An accuracy at that level does not show how the model chooses: one that always took the same letter would score between {pct(Math.min(...a.share_of_answers_by_letter))} and {pct(Math.max(...a.share_of_answers_by_letter))}, by the letter.</>}
+                {b && Math.abs(a.accuracy.share - 0.25) <= 2 * a.accuracy.standard_error && b.accuracy.share - 0.25 > 2 * b.accuracy.standard_error && <> What the adapter does here is lift the accuracy from the level of guessing to above it. An accuracy at that level does not show how the model chooses: one that always took the same letter would score between {pct(Math.min(...a.share_of_answers_by_letter))} and {pct(Math.max(...a.share_of_answers_by_letter))}, depending on the letter.</>}
               </p>
               {c.pair && <Paired pair={c.pair} test="C-Eval" />}
               {c.pair && (

@@ -19,7 +19,10 @@ export default function Changes() {
       </header>
       {changeDates.map(day => (
         <Fragment key={`${day.date}-${day.minimind.commit}`}>
-          <h2 id={`${day.date}-${short(day.minimind.commit)}`}><time dateTime={day.date}>{written.format(new Date(day.date))}</time></h2>
+          <h2 id={`${day.date}-${short(day.minimind.commit)}`}>
+            <time dateTime={day.date}>{written.format(new Date(day.date))}</time>
+            {changeDates.filter(other => other.date === day.date).length > 1 && <>, at MiniMind {short(day.minimind.commit)}</>}
+          </h2>
           <p className="changes__reads">
             Reads MiniMind at commit{' '}
             <a href={`${minimind.repository}/tree/${day.minimind.commit}`} target="_blank" rel="noreferrer"><code>{short(day.minimind.commit)}</code></a>{' '}

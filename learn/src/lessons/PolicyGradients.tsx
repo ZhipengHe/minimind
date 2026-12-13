@@ -597,7 +597,7 @@ export default function PolicyGradients() {
         {' '}“KL_ref” in this log is the mean of the reference’s log-probability minus the policy’s,
         on tokens the policy sampled. Over tokens drawn from the policy’s own distribution, its
         average would be the divergence with its sign reversed. The rollout draws at a temperature
-        of 0.8 from a cut-down vocabulary, so the logged number is a sample average that can take
+        of {data?.sampling.temperature ?? 0.8} from a cut-down vocabulary, so the logged number is a sample average that can take
         either sign. A value that grows more negative is a sign that the policy is moving away from
         the reference, and it is not a measure of how far. The PPO
         trainer logs the always-positive estimator under the same name.
