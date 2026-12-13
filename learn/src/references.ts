@@ -86,7 +86,7 @@ const REGISTRY = {
   hu2022: { authors: 'Edward J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Lu Wang and Weizhu Chen', year: 2022, title: 'LoRA: Low-Rank Adaptation of Large Language Models', venue: 'ICLR 2022', url: 'https://arxiv.org/abs/2106.09685' },
   houlsby2019: { authors: 'Neil Houlsby, Andrei Giurgiu, Stanislaw Jastrzebski, Bruna Morrone, Quentin de Laroussilhe, Andrea Gesmundo, Mona Attariyan and Sylvain Gelly', year: 2019, title: 'Parameter-Efficient Transfer Learning for NLP', venue: 'ICML 2019', url: 'https://arxiv.org/abs/1902.00751' },
   li2018: { authors: 'Chunyuan Li, Heerad Farkhoor, Rosanne Liu and Jason Yosinski', year: 2018, title: 'Measuring the Intrinsic Dimension of Objective Landscapes', venue: 'ICLR 2018', url: 'https://arxiv.org/abs/1804.08838' },
-  aghajanyan2021: { authors: 'Armen Aghajanyan, Luke Zettlemoyer and Sonal Gupta', year: 2021, title: 'Intrinsic Dimensionality Explains the Effectiveness of Language Model Fine-Tuning', venue: 'ACL 2021', url: 'https://arxiv.org/abs/2012.13255' },
+  aghajanyan2021: { authors: 'Armen Aghajanyan, Sonal Gupta and Luke Zettlemoyer', year: 2021, title: 'Intrinsic Dimensionality Explains the Effectiveness of Language Model Fine-Tuning', venue: 'ACL 2021', url: 'https://arxiv.org/abs/2012.13255' },
 
   // learning from preferences
   rafailov2023: { authors: 'Rafael Rafailov, Archit Sharma, Eric Mitchell, Stefano Ermon, Christopher D. Manning and Chelsea Finn', year: 2023, title: 'Direct Preference Optimization: Your Language Model is Secretly a Reward Model', venue: 'NeurIPS 2023', url: 'https://arxiv.org/abs/2305.18290' },
@@ -111,7 +111,7 @@ const REGISTRY = {
   kudo2018sentencepiece: { authors: 'Taku Kudo and John Richardson', year: 2018, title: 'SentencePiece: A simple and language independent subword tokenizer and detokenizer for Neural Text Processing', venue: 'EMNLP 2018, System Demonstrations', url: 'https://doi.org/10.18653/v1/d18-2012' },
   schuster2012: { authors: 'Mike Schuster and Kaisuke Nakajima', year: 2012, title: 'Japanese and Korean voice search', venue: 'ICASSP 2012', url: 'https://doi.org/10.1109/icassp.2012.6289079' },
   wu2016: { authors: 'Yonghui Wu, Mike Schuster, Zhifeng Chen, Quoc V. Le, Mohammad Norouzi and 26 others', year: 2016, title: 'Google’s Neural Machine Translation System: Bridging the Gap between Human and Machine Translation', venue: 'arXiv preprint 1609.08144', url: 'https://arxiv.org/abs/1609.08144' },
-  zouhar2023: { authors: 'Vilém Zouhar, Clara Meister, Juan Luis Gastaldi, Li Du, Tim Vieira, Mrinmaya Sachan and Ryan Cotterell', year: 2023, title: 'A Formal Perspective on Byte-Pair Encoding', venue: 'ACL 2023', url: 'https://arxiv.org/abs/2306.16837' },
+  zouhar2023: { authors: 'Vilém Zouhar, Clara Meister, Juan Luis Gastaldi, Li Du, Tim Vieira, Mrinmaya Sachan and Ryan Cotterell', year: 2023, title: 'A Formal Perspective on Byte-Pair Encoding', venue: 'Findings of ACL 2023', url: 'https://arxiv.org/abs/2306.16837' },
   bostrom2020: { authors: 'Kaj Bostrom and Greg Durrett', year: 2020, title: 'Byte Pair Encoding is Suboptimal for Language Model Pretraining', venue: 'Findings of EMNLP 2020', url: 'https://arxiv.org/abs/2004.03720' },
   xue2022: { authors: 'Linting Xue, Aditya Barua, Noah Constant, Rami Al-Rfou, Sharan Narang, Mihir Kale, Adam Roberts and Colin Raffel', year: 2022, title: 'ByT5: Towards a Token-Free Future with Pre-trained Byte-to-Byte Models', venue: 'TACL 2022', url: 'https://arxiv.org/abs/2105.13626' },
 

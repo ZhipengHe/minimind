@@ -248,7 +248,7 @@ export function RowsBySightings({ rows, samples }: { rows: number; samples: Samp
   return (
     <Figure
       title={`The ${n(rows)} rows of the embedding table, by how often a sample of the pretraining file contains their token`}
-      label={`${samples.length} bars, one for each sample of the pretraining file, each cut into the rows whose token the sample contains 100 times or more, fewer than 100 times, and never.`}
+      label={`${samples.length} bars, one for each sample of the pretraining file, each cut into the rows whose token the sample contains 100 times or more, 1 to 99 times, and never.`}
     >
       {samples.map(s => (
         <Panel key={s.records} title={`The first ${n(s.records)} records`} total={`${pct(s.shareOfTheFile, 1)} of the file`}>
@@ -256,7 +256,7 @@ export function RowsBySightings({ rows, samples }: { rows: number; samples: Samp
             format={v => `${n(v)} rows`}
             parts={[
               { name: 'seen 100 times or more', value: rows - s.underAHundred - s.never, tone: 'ramp4' },
-              { name: 'seen fewer than 100 times', value: s.underAHundred, tone: 'ramp2' },
+              { name: 'seen 1 to 99 times', value: s.underAHundred, tone: 'ramp2' },
               { name: 'never seen', value: s.never, tone: 'soft' },
             ]}
           />
