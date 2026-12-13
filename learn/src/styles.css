@@ -52,8 +52,8 @@ code, kbd, pre { font-family: var(--font-mono); }
 /* page frame: lesson list, article, on-this-page rail */
 .shell { display: grid; grid-template-columns: 288px minmax(0, 1fr); padding-top: var(--nav); min-height: 100vh; }
 .side { position: sticky; top: var(--nav); align-self: start; height: calc(100vh - var(--nav)); overflow-y: auto; border-right: 1px solid var(--line); padding: 24px 12px 48px; }
-.side__group { font-size: 13px; font-weight: 500; color: var(--muted); padding: 16px 12px 6px; }
-.side__group:first-child { padding-top: 0; }
+/* A group's name belongs to the lessons under it: more room above it than between two lessons, less below. */
+.side__group { font-size: 13px; font-weight: 500; color: var(--muted); padding: 20px 12px 4px; }
 .side__item { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 7px 12px; border-radius: var(--r-md); font-size: 15px; line-height: 1.35; text-decoration: none; }
 .side__item[aria-current="page"] { background: var(--surface); font-weight: 500; }
 a.side__item:active { background: var(--surface); }
