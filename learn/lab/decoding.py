@@ -51,7 +51,7 @@ DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 def repository_defaults():
     """The sampling defaults of the repository's callers of generate(), read from their source files.
 
-    The first three are the ones this lesson runs. The other two are listed on the page and not run.
+    The first three are the ones this lesson runs. The other three are listed on the page and not run.
     """
     sig = inspect.signature(MiniMindForCausalLM.generate).parameters
     own = {k: sig[k].default for k in ("temperature", "top_p", "top_k", "repetition_penalty", "max_new_tokens")}
@@ -59,10 +59,13 @@ def repository_defaults():
     server = (REPO / "scripts" / "serve_openai_api.py").read_text(encoding="utf-8")
     tools = (REPO / "scripts" / "eval_toolcall.py").read_text(encoding="utf-8")
     rollout = (REPO / "trainer" / "rollout_engine.py").read_text(encoding="utf-8")
+    web = (REPO / "scripts" / "web_demo.py").read_text(encoding="utf-8")
     find = lambda pattern, text: float(re.search(pattern, text).group(1))  # noqa: E731
     others = [
         {"where": "scripts/eval_toolcall.py", "temperature": find(r"--temperature', default=([\d.]+)", tools), "top_k": own["top_k"], "top_p": find(r"--top_p', default=([\d.]+)", tools)},
         {"where": "trainer/rollout_engine.py", "temperature": find(r"temperature: float = ([\d.]+)\) -> RolloutResult", rollout), "top_k": own["top_k"], "top_p": own["top_p"]},
+        # The web page's temperature is a slider; this is the value it opens at.
+        {"where": "scripts/web_demo.py", "temperature": find(r"slider\(get_text\('temperature'\), [\d.]+, [\d.]+, ([\d.]+)", web), "top_k": own["top_k"], "top_p": find(r'"top_p": ([\d.]+)', web)},
     ]
     return own, others, [
         {"where": "model.generate()", "temperature": own["temperature"], "top_k": own["top_k"], "top_p": own["top_p"]},
