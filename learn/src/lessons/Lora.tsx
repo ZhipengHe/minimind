@@ -147,7 +147,7 @@ export default function Lora() {
         <div className="head__meta">
           <span>Lesson <b>9 of 14</b></span>
           <span>Reads <b>model/model_lora.py</b></span>
-          <span>Needs <b>the released chat model and eight short training runs on this machine, one GPU</b></span>
+          <span>Needs <b>the released chat model and eight short training runs, one GPU</b></span>
         </div>
       </header>
       <p className="lede">
@@ -228,7 +228,7 @@ export default function Lora() {
             length {sci(adapted.start.gradient.A)} and the gradient on all the B matrices {f3(adapted.start.gradient.B)}.
             The adapter’s output is B applied to Ax. The gradient on B is built from Ax, which is not
             zero, so B moves at once. The gradient on A has to pass back through B, and B is zero, so
-            nothing arrives. After the first update B is no longer zero and A begins to move too. Had
+            nothing arrives. After the first update B is no longer zero and a gradient reaches A too. Had
             both started at zero, neither would ever have moved. Had both started random, the model
             would not have begun as the pretrained model.
           </p>
@@ -543,7 +543,10 @@ export default function Lora() {
                       gain on the medical questions. On general conversations the price
                       is {listing(costs.map(c => `${f2(c.general)} for ${c.name}`))}. On pretraining
                       text it is {listing(costs.map(c => f2(c.pretraining)))}, in the same order.
-                      {' '}A step between two runs counts here when it is more than twice its error. On
+                      {' '}A step between two runs counts here when it is more than twice its error, and that
+                      error is a rough one: it comes from the change on the other set alone, leaves out the
+                      uncertainty of the medical gain it is divided by, and treats two runs scored on the same
+                      conversations as independent. On
                       general conversations the price {priceTrend(costs.map(c => ({ name: c.name, value: c.general, error: c.generalError })))}.
                       On pretraining text it {priceTrend(costs.map(c => ({ name: c.name, value: c.pretraining, error: c.pretrainingError })))}.
                       {untouched.length > 0 && <> The change that {listing(untouched.map(r => (r.kind === 'every weight' ? 'the full run' : `rank ${r.rank}`)))} made to pretraining text is within twice its standard error of none.</>}
@@ -803,7 +806,7 @@ export default function Lora() {
         ]}
         notes={[
           { at: 'def load_lora(model, path):', text: 'load_lora fills adapters that are already on the model. It does not create them. Its loop looks for layers that have a “lora” attribute, and on a model that apply_lora was never called on there are none, so the function returns having done nothing.' },
-          { at: 'module.lora.load_state_dict(lora_state, strict=False)', text: 'strict=False, as in the loaders of lesson 8: a file with missing or misnamed keys loads without complaint, and the adapter keeps its starting values, which make it do nothing.' },
+          { at: 'module.lora.load_state_dict(lora_state, strict=False)', text: 'strict=False, as in the loaders of lesson 8: a file with missing or misnamed keys loads without complaint. A matrix the file does not name keeps its starting values, and an adapter that received neither matrix still does nothing.' },
           { at: "lora_state = {f'{clean_name}.lora.{k}': v.cpu().half() if k.endswith('.weight') else v.cpu().float()", text: 'A and B are written as 16-bit floats, like every weight file of this repository. The scale is written beside them.' },
           { at: 'load_lora(model, lora_path)', text: 'merge_lora too expects a model that already has adapters on it.' },
           { at: 'delta = (module.lora.B.weight.data.float() @ module.lora.A.weight.data.float()) * module.lora.scaling.float()', text: 'Here, and only here, the matrix BA is formed. It has the shape of the layer’s own matrix.' },
@@ -955,8 +958,8 @@ export default function Lora() {
                   {weights && weights[`${long.epochs}_epochs`] && weights[`${short.epochs}_epochs`] && (
                     <p>
                       As weights the two are not the same adapter. Their A matrices have a cosine
-                      of {signed(weights[`${long.epochs}_epochs`].cosine_of_the_two_A)}, so they did not begin from the same random
-                      numbers, and their changes BA have a cosine
+                      of {signed(weights[`${long.epochs}_epochs`].cosine_of_the_two_A)}, as two matrices begun from different random
+                      numbers would, and their changes BA have a cosine
                       of {f2(weights[`${long.epochs}_epochs`].cosine_of_the_two_changes)}. What does agree is the size of the
                       change: the one trained here is {f3(weights[`${long.epochs}_epochs`].size_against_the_released_adapter)} times
                       the released one’s, where the adapter trained for {short.epochs} epochs
@@ -1015,7 +1018,7 @@ export default function Lora() {
       <h2 id="check">Check yourself</h2>
       <Check question="Why is B started at zero and A at random, and not both at zero or both at random?">
         <p>
-          One of them must be zero for BA to be zero, so that training begins from the pretrained
+          With one of them at zero BA is zero, so that training begins from the pretrained
           model’s exact behaviour. Both cannot be zero, because each one’s gradient passes through
           the other: with both at zero, both gradients are zero for ever. With B zero and A random,
           B has a gradient from the first batch, and A has one as soon as B has moved.
