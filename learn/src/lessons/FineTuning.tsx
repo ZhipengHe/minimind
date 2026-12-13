@@ -551,7 +551,7 @@ export default function FineTuning() {
               )}
               {d.run.interruptions.length > 0 && (
                 <p>
-                  This machine’s run did not go through in one piece. It shared its graphics card with
+                  The lesson’s run did not go through in one piece. It shared its graphics card with
                   other jobs, and errors there stopped it after {listing(d.run.interruptions.map((i) => `step ${n(i.last_step_in_the_log)}`))}.
                   Each time it was continued from the last save
                   ({listing(d.run.interruptions.map((i) => `step ${n(i.continued_from_the_save_at_step)}`))}) with the

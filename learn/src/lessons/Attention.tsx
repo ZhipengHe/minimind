@@ -702,7 +702,7 @@ export default function Attention() {
               texts={d.window_edge.texts}
               tokensEach={d.window_edge.tokens_each}
               models={d.window_edge.models.map(m => ({
-                name: `${m.weights === 'released' ? 'released weights' : m.weights}${m.rope_scaling ? ', stretch on' : ''}`,
+                name: `${m.weights === 'released' ? 'released weights' : 'the run of lesson 7'}${m.rope_scaling ? ', stretch on' : ''}`,
                 tone: m.rope_scaling ? STRETCHED : m.weights === 'released' ? AS_TRAINED : 'soft',
                 dashed: m.weights !== 'released',
                 from: m.curve_from, curve: m.curve, firstAboveHalf: m.first_position_above_half, peak: m.peak_probability, elsewhere: m.mean_probability_elsewhere,
