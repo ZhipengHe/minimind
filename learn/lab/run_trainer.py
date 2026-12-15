@@ -9,14 +9,13 @@ directory set to trainer/, as its relative paths expect. This script adds nothin
 training itself. It does three things around it:
 
 - writes the trainer's output to out/runs/NAME/train.log, next to the exact command used;
-- copies the weights the trainer saves (out/<save_weight>_<hidden>.pth) to
-  out/runs/NAME/step_<global step>.pth, for the steps named in --keep and for the last save
-  of each epoch, so that a lesson can show what the model could do at several points of
-  training (--only_kept_steps leaves the ends of epochs out, for runs whose epochs are a few
-  steps long and end faster than a copy can be made). A save is taken as finished when the
-  resume file in checkpoints/ changes, which the trainer writes last and replaces atomically.
-  The LoRA trainer saves only its adapters, so for it the whole model is read from the
-  resume file and stored in 16 bits, as the other trainers store theirs;
+- keeps the model the trainer saves, in 16 bits, as out/runs/NAME/step_<global step>.pth, for
+  the steps named in --keep and for the last save of each epoch, so that a lesson can show
+  what the model could do at several points of training (--only_kept_steps leaves the ends of
+  epochs out, for runs whose epochs are a few steps long and end faster than a copy can be
+  made). The model and its step are read from the resume file in checkpoints/, which holds
+  the whole model for every trainer and is replaced atomically. The file in out/ is not used:
+  the trainer writes over it in place, so a copy could mix two saves;
 - records wall-clock time and the GPU in out/runs/NAME/run.json.
 
 Stopping and starting again with the trainer's own --from_resume 1 continues the same run.
@@ -25,11 +24,12 @@ import argparse
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
+
+import torch
 
 REPO = Path(__file__).resolve().parents[2]
 LOG_LINE = re.compile(r"Epoch:\s*\[(\d+)/(\d+)\]\((\d+)/(\d+)\)")
@@ -71,10 +71,8 @@ def main():
     # The distillation trainer names the saved model's size and kind after the student.
     hidden = option(trainer_args, "--hidden_size", None) or option(trainer_args, "--student_hidden_size", "768")
     moe = "_moe" if (option(trainer_args, "--use_moe", None) or option(trainer_args, "--student_use_moe", "0")) == "1" else ""
-    saved = (REPO / "trainer" / option(trainer_args, "--save_dir", "../out") / f"{weight}_{hidden}{moe}.pth").resolve()
     resume = REPO / "checkpoints" / f"{weight}_{hidden}{moe}_resume.pth"
-    adapters_only = Path(trainer_args[0]).name == "train_lora.py"
-    every = int(option(trainer_args, "--save_interval", "1000"))
+    snapshot = run_dir / "resume_being_read.pth"
 
     gpu = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"],
                          capture_output=True, text=True).stdout.strip()
@@ -91,25 +89,25 @@ def main():
         while True:
             finished = child.poll() is not None
             if resume.exists() and resume.stat().st_mtime != seen:
-                seen = resume.stat().st_mtime
+                # Windows refuses to replace a file that is open, so reading the resume file by
+                # its own name could stop the trainer's next save. A hard link keeps this save
+                # readable while the trainer puts the next one in its place.
+                snapshot.unlink(missing_ok=True)
+                os.link(resume, snapshot)
+                seen = snapshot.stat().st_mtime
                 progress = last_progress(log_path)
                 if progress:
-                    epoch, _, step, per_epoch = progress
-                    # The log may already be a few lines past the save; saves fall on
-                    # multiples of the save interval, or on the last step of an epoch.
-                    if step != per_epoch:
-                        step -= step % every
-                    global_step = (epoch - 1) * per_epoch + step
+                    per_epoch = progress[3]
+                    state = torch.load(snapshot, map_location="cpu")
+                    step = state["step"]
+                    global_step = state["epoch"] * per_epoch + step
                     if global_step in keep or (step == per_epoch and not own.only_kept_steps):
-                        target = run_dir / f"step_{global_step}.pth"
-                        if adapters_only:
-                            import torch
-                            whole = torch.load(resume, map_location="cpu")["model"]
-                            torch.save({k: v.half() for k, v in whole.items()}, target)
-                        else:
-                            shutil.copyfile(saved, target)
+                        torch.save({k: v.half() for k, v in state["model"].items()},
+                                   run_dir / f"step_{global_step}.pth")
                         kept.append(global_step)
                     previous = global_step
+                    del state
+                snapshot.unlink()
             if finished:
                 break
             time.sleep(2)
