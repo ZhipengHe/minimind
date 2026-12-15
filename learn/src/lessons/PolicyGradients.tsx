@@ -180,7 +180,7 @@ export default function PolicyGradients() {
         <div className="head__meta">
           <span>Lesson <b>12 of 14</b></span>
           <span>Reads <b>trainer/train_grpo.py, trainer/train_ppo.py, trainer/rollout_engine.py</b></span>
-          <span>Needs <b>the released chat model, a reward model and seven training runs on this machine, one GPU</b></span>
+          <span>Needs <b>the released chat model, a reward model and seven training runs, one GPU</b></span>
         </div>
       </header>
       <p className="lede">
@@ -323,8 +323,10 @@ export default function PolicyGradients() {
               <p>
                 The term that varies most from one completion to the next
                 is the {widest[1].toLowerCase()}, with a standard deviation
-                of {f2(s.standard_deviation_of_each_part[widest[0]])}. A policy gradient follows
-                differences in reward, so this is the term the training will mostly listen to.
+                of {f2(s.standard_deviation_of_each_part[widest[0]])} over all the completions. That
+                figure mixes differences between prompts with differences inside a group, and the
+                update follows only the second kind, so it shows which term moves the reward most
+                and not yet which one the training listens to.
                 {' '}{pct(s.share_with_reward_model_score_at_a_limit, 1)} of the reward model’s scores sit
                 at one of its two limits, where a better or worse answer no longer changes the
                 number.
@@ -555,11 +557,12 @@ export default function PolicyGradients() {
         weight. Every token keeps a gradient, and the clip only limits how much one token can
         count. The paper notes that “without weight clipping, J_CISPO reduces to the standard
         policy gradient objective”<Cite id="minimax2025" />, which is also what it reduces to when
-        the ratio is 1. The code differs from the paper’s formula in three places, none of which
-        matters at a ratio of 1 and all of which would matter otherwise.
+        the ratio is 1. The code differs from the paper’s formula in three places. The first has
+        no effect at a ratio of 1, and the other two act at any ratio.
         {data ? <> It caps the ratio itself at {data.defaults.epsilon_high}, where the paper writes the cap as 1 plus a setting that it tuned and gives no value for.</> : <> It caps the ratio itself at a fixed value, where the paper writes the cap as 1 plus a setting that it tuned and gives no value for.</>}
         {' '}It averages over the tokens of each completion first, where the paper divides once by
-        the number of tokens in the group’s completions. And it keeps the penalty towards the reference model,
+        the number of tokens in the group’s completions, so a token of a short completion counts
+        for more here. And it keeps the penalty towards the reference model,
         which the paper’s objective does not have.
       </p>
       <h3>What the log of this trainer says</h3>
@@ -569,13 +572,15 @@ export default function PolicyGradients() {
           const logged = runs(data).filter(m => isGrpo(m) && m.log?.adv_std).flatMap(m => m.log!.adv_std);
           return (
             <>
-              {' '}“Adv Std” is {logged.length ? <>between {f4(Math.min(...logged))} and {f4(Math.max(...logged))} at every step of every run below</> : <>close to {f4(data.advantage_standard_deviation_by_construction)} at every step</>}, whatever
-              the model does: the advantages of each group are scaled to a standard deviation of 1,
+              {' '}“Adv Std” is {logged.length ? <>between {f4(Math.min(...logged))} and {f4(Math.max(...logged))} at every step of every run below</> : <>close to {f4(data.advantage_standard_deviation_by_construction)} at every step</>}:
+              the advantages of each group are scaled to a standard deviation of 1,
               and the logged number is the standard deviation of
               the {data.defaults.group * data.defaults.batch_size} of them with the usual division by
               one less than their count, which
               gives {f4(data.advantage_standard_deviation_by_construction)}. The small constant
               added to a group’s spread before the division keeps the logged value just under that.
+              A group whose completions all scored the same would have advantages of zero, and
+              would pull the logged value down.
             </>
           );
         })() : null}
@@ -590,8 +595,11 @@ export default function PolicyGradients() {
         current policy has drifted from the sampling distribution”. With one update per rollout
         there is no such drift to measure.
         {' '}“KL_ref” in this log is the mean of the reference’s log-probability minus the policy’s,
-        on tokens the policy sampled. That is the divergence with its sign reversed, so a value
-        that grows more negative means the policy is moving away from the reference. The PPO
+        on tokens the policy sampled. Over tokens drawn from the policy’s own distribution, its
+        average would be the divergence with its sign reversed. The rollout draws at a temperature
+        of {data?.sampling.temperature ?? 0.8} from a cut-down vocabulary, so the logged number is a sample average that can take
+        either sign. A value that grows more negative is a sign that the policy is moving away from
+        the reference, and it is not a measure of how far. The PPO
         trainer logs the always-positive estimator under the same name.
       </p>
 
@@ -706,7 +714,7 @@ export default function PolicyGradients() {
           { at: 'approx_kl = (0.5 * (log_ratio ** 2) * resp_policy_mask[inds]).sum() / resp_policy_mask[inds].sum().clamp(min=1)', text: 'A cheap estimate of how far the policy has moved from the one that sampled: half the mean squared logarithm of the ratio.' },
           { at: 'stop_ppo = True', text: 'If the estimate exceeds the limit, this pass gets a zero gradient (two notes down) and no further pass over this rollout is made. At the first pass the ratio is 1 and the estimate 0, so with the default of two passes only the second can exceed the limit, and there is no further pass left to skip.' },
           { at: '+ args.kl_coef * kl_ref_penalty)', text: 'The same penalty towards the frozen starting model as in GRPO, added to the loss. The method this trainer descends from adds it to the reward at every token instead.' },
-          { at: 'value_loss = 0.5 * (torch.max((mb_resp_values - returns[inds]) ** 2,', text: 'The critic’s loss: squared error against the returns, with the prediction not allowed to move far from its old value in one step.' },
+          { at: 'value_loss = 0.5 * (torch.max((mb_resp_values - returns[inds]) ** 2,', text: 'The critic’s loss: the larger of two squared errors against the returns, the prediction’s own and that of the prediction held within a set distance of its old value. A move beyond that distance towards the return lowers the loss no further. Nothing holds the prediction itself back.' },
           { at: 'loss = (policy_loss + args.vf_coef * value_loss + aux_loss) * 0.0', text: 'On a stop the loss is multiplied by zero, so every gradient of this pass is zero. The comment says why it is not simply skipped: with several GPUs every process must still run its backward pass.' },
           { at: 'actor_optimizer.step()', text: 'The optimizers step all the same. AdamW moves a weight by its running average of past gradients, which a zero gradient shrinks a little and does not clear.' },
         ]}
@@ -790,7 +798,7 @@ export default function PolicyGradients() {
             A default run of either trainer is one pass over
             the {n(data.split.prompts_in_the_file)} prompts, {n(data.split.steps_of_a_default_run)} steps
             of {data.split.batch_size} prompts, with completions of up
-            to {n(data.split.longest_completion_by_default)} tokens. On this machine that is days of
+            to {n(data.split.longest_completion_by_default)} tokens. On the course’s GPU that is days of
             sampling, so the runs here are cut down in two ways, and both are departures from the
             defaults. They read {n(data.split.training)} prompts, which is {n(data.split.steps)} steps,
             and they cap a completion at {n(data.split.longest_completion)} tokens. The
@@ -1248,7 +1256,7 @@ export default function PolicyGradients() {
                       the embedding table, and with this lesson’s starting model
                       on {pct(grpoStart['token embeddings'], 1)}.
                       {sharedTable
-                        ? <> Two separate runs that each changed most of a table do not arrive at the same table. So the released files share an ancestor in which the embedding table already held these values, that ancestor is not this file, and whatever was trained after it left the embedding table untouched, which these trainers as they stand do not.</>
+                        ? <> Two separate runs that each changed most of a table do not arrive at the same table. The simplest account is that the released files share an ancestor in which the embedding table already held these values, that the ancestor is not this file, and that whatever was trained after it left the table’s stored 16-bit values where they were, which this lesson’s runs of these trainers did not.</>
                         : null}
                       {' '}Outside the embedding table and the normalisation gains, the difference between
                       the released GRPO weights and the starting model has a cosine
@@ -1264,8 +1272,8 @@ export default function PolicyGradients() {
                         So the differences in the chart of the released weights
                         ({released && listed(d.models.filter(m => m.kind === 'released' && m.against_the_start).map(m => signed(m.against_the_start!.reward.difference, 2)))}) are
                         differences between two released models and this lesson’s starting model.
-                        They are not a measurement of what GRPO or PPO changed, because the model
-                        those runs changed is not among the released files. What it was, and
+                        They are not a measurement of what GRPO or PPO changed, because on this
+                        account the model those runs changed is not among the released files. What it was, and
                         whether the README’s command run from the released chat model would arrive
                         anywhere near these weights, the files cannot say. This lesson’s own
                         evidence on that is the runs above.
@@ -1307,8 +1315,9 @@ export default function PolicyGradients() {
       <Deeper title="What dividing by the group’s spread does">
         <p>
           The advantage in GRPO is divided by the standard deviation of its group. That makes the
-          update independent of the scale of the reward: multiply every reward by ten and nothing
-          changes. It also makes every group count the same. A group whose six completions scored
+          update independent of the scale of the reward: multiply every reward by ten and, in a
+          group whose spread is far above the 0.0001 added to it, nothing changes. It also makes
+          every such group count the same. A group whose six completions scored
           between −1.3 and −1.1 produces advantages of the same size as a group that ranged from −3
           to +3, although in the first group the differences may be nothing but the noise of the
           reward model. The README describes the problem of “Degenerate Groups” the other way
@@ -1341,10 +1350,11 @@ export default function PolicyGradients() {
       </Check>
       <Check question="The GRPO log shows nearly the same “Adv Std”, about 1.044, at every step of every run. Is the trainer stuck?">
         <p>
-          No. The advantages are built to have a standard deviation of 1 within each group, so the
-          logged value is fixed by the number of completions in a step and carries no information
-          about the model. The columns that move with training are the reward and the length of
-          the completions.
+          No. The advantages are scaled to a standard deviation of 1 within each group whose rewards
+          differ by much more than 0.0001, so the logged value is fixed by the number of
+          completions in a step. It would drop only at a step where the completions of a group all
+          scored nearly the same. The columns that move with training are the reward and the length
+          of the completions.
         </p>
       </Check>
       <Check question="With this rollout engine the ratio is 1 at every update of the GRPO trainer. When would the choice between the clipped loss and CISPO start to matter?">
@@ -1358,7 +1368,7 @@ export default function PolicyGradients() {
       </Check>
       <Check question="PPO’s early stop multiplies the loss by zero. Why do the weights still change on that pass?">
         <p>
-          A zero loss gives a zero gradient, and the code still calls the optimizer. AdamW’s step
+          Multiplying the loss by zero makes every gradient of that pass zero, and the code still calls the optimizer. AdamW’s step
           is its running average of past gradients divided by the square root of the running average
           of their squares. A zero gradient lowers the first average by a tenth and hardly touches
           the second, so most of the step remains. AdamW’s weight decay is applied as well. To skip

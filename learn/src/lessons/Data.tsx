@@ -114,8 +114,9 @@ export default function Data() {
           estimate of that floor.
         </p>
         <p>
-          The words “on new text” matter. On a finite training file there is no floor: a model that memorises
-          the file drives its loss there towards zero. Every loss this repository prints is measured on
+          The words “on new text” matter. On a finite training file the floor is a different one, and far lower: a
+          model that memorises the file is left uncertain only where two of its texts share a beginning and
+          then part ways, as every text does at its first token. Every loss this repository prints is measured on
           training data (the trainers have no held-out set), so the floor describes what those numbers would
           be on fresh text, not the numbers themselves.
         </p>
@@ -239,7 +240,7 @@ export default function Data() {
             choice among about {Math.round(Math.exp(data.shift.prediction_entropy))} tokens). Any token outside
             that handful gets far less than 1 in 6,400, and the token just read is usually outside it. A
             token picked at random does worse still, {data.shift.random_target_loss.toFixed(2)}. The model
-            cannot “copy” because nothing in training ever rewarded copying.
+            was never scored on reproducing the token it has just read, only on the one that follows.
           </p>
         </Predict>
       ) : <NeedsResult command={RUN} />}
@@ -483,12 +484,12 @@ export default function Data() {
           {data.shift.label_after_a_cut.lines} sampled lines, at the last place of the window.
           {local && (
             <>
-              {' '}The pretraining run of lesson 7 on this machine used this dataset code, and its weights have
+              {' '}The course’s pretraining run in lesson 7 used this dataset code, and its weights have
               learned the label completely: they give the end marker {local.end_marker_loss.toFixed(2)} nats
               there (it is their first choice in {local.rows_where_the_end_marker_is_the_top_prediction} of
               the {data.shift.label_after_a_cut.rows_cut} rows) and the token the text really continues
-              with {local.next_token_of_the_text_loss.toFixed(1)}. That model ends a long text at
-              its {data.pretraining.max_length}th token whatever the text says.
+              with {local.next_token_of_the_text_loss.toFixed(1)}. Wherever the end marker is its first choice, that model,
+              decoding greedily, ends the text at its {data.pretraining.max_length}th token.
             </>
           )}
           {released && (
@@ -513,7 +514,7 @@ export default function Data() {
           rowsCut={data.shift.label_after_a_cut.rows_cut}
           weights={[
             ...(released ? [atTheCut('the released weights', released)] : []),
-            ...(local ? [atTheCut('the weights pretrained on this machine', local)] : []),
+            ...(local ? [atTheCut('the weights the course pretrained in lesson 7', local)] : []),
           ]}
         />
       )}
@@ -529,7 +530,9 @@ export default function Data() {
 
       <h2 id="stages">One loss, four stages</h2>
       <p>
-        The two dataset classes differ only in which labels are −100. Everything downstream is shared: the
+        The two dataset classes build and cut their text in their own ways, as the sections above showed.
+        What they hand the loss differs in one thing only, which labels are −100. Everything downstream is
+        shared: the
         same <code>forward</code>, the same shift, the same cross-entropy. This two-stage recipe, a
         language-modelling objective on plain text followed by further training on the task, is the one
         set out in the first GPT paper<Cite id="radford2018" />, whose pretraining objective is the formula
@@ -542,7 +545,7 @@ export default function Data() {
         <table className="data data--text">
           <thead><tr><th>Stage</th><th>Text</th><th>Positions counted</th></tr></thead>
           <tbody>
-            <tr><td>Pretraining (lesson 7)</td><td>plain text</td><td>every real token</td></tr>
+            <tr><td>Pretraining (lesson 7)</td><td>plain text</td><td>every real token after the start marker</td></tr>
             <tr><td>Fine-tuning (lesson 8)</td><td>conversations through the chat template</td><td>assistant turns, with their end markers</td></tr>
             <tr><td>LoRA (lesson 9)</td><td>conversations, same class</td><td>assistant turns</td></tr>
             <tr><td>Distillation (lesson 10)</td><td>conversations, same class</td><td>assistant turns, plus a second loss against a teacher</td></tr>

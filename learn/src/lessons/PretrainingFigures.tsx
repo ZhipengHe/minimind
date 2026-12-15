@@ -364,19 +364,19 @@ export function OneTokenOfContext({ countTable, dropped, replaced }: { countTabl
 
 export interface AgedTexts {
   name: string;
-  /** The share of these texts' gradient that the optimizer has applied, or null when it has applied all of it. */
+  /** The share of these texts' weight in Adam's running average of gradients that has been used, or null when all of it has. */
   applied: number | null;
   /** One entry per snapshot: the loss against texts not yet used, and its standard error. */
   traces: { value: number; error: number }[];
 }
 
-/** For each group of texts by how long ago the run used them: the loss against unused texts at each snapshot, and how much of their gradient has been applied. */
+/** For each group of texts by how long ago the run used them: the loss against unused texts at each snapshot, and how much of their weight in Adam's running average has been used. */
 export function TraceByAge({ steps, groups }: { steps: number[]; groups: AgedTexts[] }) {
   const errors = new Map(groups.flatMap(g => g.traces.map(t => [t.value, t.error] as [number, number])));
   return (
     <Figure
       title="The trace, group by group"
-      label={`A grid of the loss on texts used a given number of steps before a snapshot, against texts not yet used, for the snapshots of steps ${steps.map(n).join(', ')}, and a bar chart of the share of each group's gradient that the optimizer has applied.`}
+      label={`A grid of the loss on texts used a given number of steps before a snapshot, against texts not yet used, for the snapshots of steps ${steps.map(n).join(', ')}, and a bar chart of the share of each group's weight in Adam's running average of gradients that has been used.`}
       note="In the grid, orange is a lower loss than on the texts not yet used, and a deeper orange a lower one."
     >
       <Panel title="Loss against texts not yet used, nats per token, mean ± standard error">
@@ -390,7 +390,7 @@ export function TraceByAge({ steps, groups }: { steps: number[]; groups: AgedTex
           format={v => `${signed(v)} ± ${f3(errors.get(v) ?? 0)}`}
         />
       </Panel>
-      <Panel title="Share of their gradient applied so far">
+      <Panel title="Share of their weight in Adam’s running average of gradients used so far">
         <Bars
           names="11rem"
           domain={[0, 1]}
@@ -444,7 +444,7 @@ export function GradientLengths({ saves, clip }: { saves: GradientsOfASave[]; cl
 
 // ---- What a save writes and a resume reads ----------------------------------------------
 
-/** The three files of a save, what each holds, and which of them a resumed run reads back. */
+/** The two files of a save, what each holds, and which of them a resumed run reads back. */
 export function SaveDrawing() {
   const [doing, setDoing] = useState<'saving' | 'resuming'>('saving');
   const saving = doing === 'saving';
@@ -452,7 +452,7 @@ export function SaveDrawing() {
   return (
     <Figure
       title="What a save writes, and what a resume reads back"
-      label="A diagram of the trainer's state and its three files. A save writes the weights rounded to 16 bits twice, to out and to checkpoints, and writes the weights in 32 bits, AdamW's two averages, the epoch and the step to the resume file. A resume reads the resume file back. The stored gradient is in no file. The direction can be changed."
+      label="A diagram of the trainer's state and its two files. A save writes the weights rounded to 16 bits to out, and writes the weights in 32 bits, AdamW's two averages, the epoch and the step to the resume file. A resume reads the resume file back. The stored gradient is in no file. The direction can be changed."
     >
       <Controls>
         <Choice legend="The trainer is" options={[{ value: 'saving', label: 'saving' }, { value: 'resuming', label: 'resuming' }]} value={doing} onChange={setDoing} />
@@ -460,43 +460,40 @@ export function SaveDrawing() {
       <Panel>
         <Diagram
           width={660}
-          height={408}
+          height={350}
           label={saving
-            ? 'The weights, kept in 32 bits, are rounded to 16 bits and written to a file in out and again to a file in checkpoints. The same weights in 32 bits, AdamW’s two averages, the epoch, the step and the scaler’s state are written to the resume file in checkpoints. The stored gradient goes into no file.'
-            : 'The resume file gives back the weights in 32 bits, AdamW’s two averages, the epoch, the step and the scaler’s state. The two files of 16-bit weights are not read. The stored gradient starts empty, the same shuffle is made again, the batches already used are skipped, and the learning rate is recomputed from the step.'}
+            ? 'The weights, kept in 32 bits, are rounded to 16 bits and written to a file in out. The same weights in 32 bits, AdamW’s two averages, the epoch, the step and the scaler’s state are written to the resume file in checkpoints. The stored gradient goes into no file.'
+            : 'The resume file gives back the weights in 32 bits, AdamW’s two averages, the epoch, the step and the scaler’s state. The file of 16-bit weights is not read. The stored gradient starts empty, the same shuffle is made again, the batches already used are skipped, and the learning rate is recomputed from the step.'}
         >
           <Words x={520} y={13} anchor="middle">what every later stage loads</Words>
           <Box x={400} y={20} w={240} h={44} tone="blue" name="weights in 16 bits" sub="in out/" dim={!saving} />
-          <Box x={400} y={78} w={240} h={44} tone="blue" name="the same again" sub="in checkpoints/" dim={!saving} />
           {saving && (
             <>
-              <Tap x={240} y={182} />
-              <Wire d="M240 182V42H396" />
-              <Tap x={240} y={100} />
-              <Wire d="M240 100H396" />
+              <Tap x={240} y={124} />
+              <Wire d="M240 124V42H396" />
               <Words x={250} y={75}>rounded to 16 bits</Words>
             </>
           )}
 
-          <Words x={10} y={150}>in the running trainer</Words>
-          <Box x={10} y={160} w={176} h={44} tone="blue" name="weights" sub="32-bit" />
-          <Box x={10} y={214} w={176} h={44} name="AdamW’s two averages" sub="for every weight" />
-          <Box x={10} y={268} w={176} h={44} name="epoch and step" sub="and the scaler’s state" />
-          <Box x={10} y={336} w={176} h={44} look="dashed" name="stored gradient" sub={saving ? 'not saved' : 'starts empty'} />
+          <Words x={10} y={92}>in the running trainer</Words>
+          <Box x={10} y={102} w={176} h={44} tone="blue" name="weights" sub="32-bit" />
+          <Box x={10} y={156} w={176} h={44} name="AdamW’s two averages" sub="for every weight" />
+          <Box x={10} y={210} w={176} h={44} name="epoch and step" sub="and the scaler’s state" />
+          <Box x={10} y={278} w={176} h={44} look="dashed" name="stored gradient" sub={saving ? 'not saved' : 'starts empty'} />
 
-          <Frame x={388} y={146} w={264} h={202} name="the resume file, in checkpoints/" />
-          <Box x={400} y={160} w={240} h={44} tone="blue" name="weights" sub="32-bit, as trained" />
-          <Box x={400} y={214} w={240} h={44} name="AdamW’s two averages" />
-          <Box x={400} y={268} w={240} h={44} name="epoch and step" sub="and the scaler’s state" />
-          <Wire d={across(182)} />
-          <Wire d={across(236)} />
-          <Wire d={across(290)} />
+          <Frame x={388} y={88} w={264} h={202} name="the resume file, in checkpoints/" />
+          <Box x={400} y={102} w={240} h={44} tone="blue" name="weights" sub="32-bit, as trained" />
+          <Box x={400} y={156} w={240} h={44} name="AdamW’s two averages" />
+          <Box x={400} y={210} w={240} h={44} name="epoch and step" sub="and the scaler’s state" />
+          <Wire d={across(124)} />
+          <Wire d={across(178)} />
+          <Wire d={across(232)} />
 
-          {saving ? <Words x={400} y={368}>the stored gradient goes into no file</Words> : (
+          {saving ? <Words x={400} y={310}>the stored gradient goes into no file</Words> : (
             <>
-              <Words x={400} y={368}>the same shuffle is made again,</Words>
-              <Words x={400} y={383}>the batches already used are skipped,</Words>
-              <Words x={400} y={398}>and the learning rate is recomputed</Words>
+              <Words x={400} y={310}>the same shuffle is made again,</Words>
+              <Words x={400} y={325}>the batches already used are skipped,</Words>
+              <Words x={400} y={340}>and the learning rate is recomputed</Words>
             </>
           )}
         </Diagram>

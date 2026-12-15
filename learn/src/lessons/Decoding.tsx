@@ -293,7 +293,7 @@ export default function Decoding() {
           { from: 'logits = outputs.logits[:, -1] / temperature if do_sample else outputs.logits[:, -1]', lines: 1 },
         ]}
         notes={[
-          { at: 'if do_sample and not 0 < temperature < math.inf', text: 'A temperature of zero would divide by zero, so it is refused. The API server (lesson 14) accepts zero from a client and turns it into do_sample=False.' },
+          { at: 'if do_sample and not 0 < temperature < math.inf', text: 'When sampling, a temperature of zero would divide by zero, so it is refused. The API server (lesson 14) accepts zero from a client and turns it into do_sample=False.' },
           { at: 'logits = outputs.logits[:, -1] / temperature', text: 'One division. In greedy mode the scores are left as they are, which changes nothing: dividing by a positive number does not change which score is largest.' },
         ]}
       />
@@ -305,9 +305,9 @@ export default function Decoding() {
         >
           <p>
             {f2(plain.loss)} nats per token, {gap(paired(plain.loss_by_prompt, data.reference.loss_by_prompt))} against
-            the reference over the same questions. The number has an exact meaning. A token drawn from a
+            the reference over the same questions. The number has a simple meaning. A token drawn from a
             distribution costs, on average, that distribution’s entropy, so the loss of these samples under
-            the model that drew them is how unsure the model is along its own text. Along the reference
+            the model that drew them estimates how unsure the model is along its own text. Along the reference
             replies its uncertainty averages {f2(data.distribution.reference_replies.entropy_bits * Math.LN2)} nats
             ({f2(data.distribution.reference_replies.entropy_bits)} bits), close to its loss
             of {f2(data.reference.loss)} there, and along its own samples the uncertainty differs from
@@ -354,7 +354,7 @@ export default function Decoding() {
 
       <h2 id="tail">Cutting the tail: top-k and top-p</h2>
       <p>
-        Temperature 1 is the honest setting, in the sense that it samples what the model learned. The
+        Temperature 1 with nothing cut is the honest setting, in the sense that it samples what the model learned. The
         prediction above compared the model’s loss on such samples with its loss on the reference replies,
         and read the first as the model’s uncertainty along its own text.
       </p>
@@ -523,8 +523,9 @@ export default function Decoding() {
               <p>
                 The paper’s claim is about consequences, so it can also be tested head-on. After the
                 first {d.forced_token.after_tokens} tokens of each reference reply the script forces one
-                token, drawn from a chosen part of the model’s distribution, and lets the model go on
-                for {d.forced_token.tokens_continued} tokens in the same way every time (top-k {d.forced_token.continued_with_top_k} at
+                token, drawn from a chosen part of the model’s distribution in proportion to its probability
+                there, with the end marker left out, and lets the model go on
+                for up to {d.forced_token.tokens_continued} tokens in the same way every time (top-k {d.forced_token.continued_with_top_k} at
                 temperature 1, {d.forced_token.draws_per_prompt} draws per question). The measure is the
                 model’s uncertainty over the tokens that follow, in nats per token.
               </p>
@@ -789,6 +790,9 @@ export default function Decoding() {
         temperature and top-p from the request and falls back to its own defaults. The fourth is the
         script that scores tool calls. The fifth is the function that writes replies for the
         reinforcement-learning trainers of lessons 12 and 13, which pass it their own temperature. The
+        sixth is the web chat page, whose temperature is a slider that opens at the value in the table.
+        It loads a converted model folder (lesson 14), so its call reaches this function only when that
+        folder keeps MiniMind’s own model class. The
         first chart of results in this lesson has a row for each of the first three. The practical point is for
         lesson 14 and for any comparison between models: a reply is a property of the weights and the
         decoding settings together, and a comparison that does not fix the settings compares both at

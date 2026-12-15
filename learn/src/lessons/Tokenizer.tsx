@@ -155,9 +155,10 @@ export default function Tokenizer() {
       <Tex block>{'(a^\\ast, b^\\ast) = \\arg\\max_{(a,b)} \\; \\mathrm{count}(a, b)'}</Tex>
       <p>
         Repeat until the vocabulary reaches the size you asked for. Each merge removes one token for every
-        non-overlapping occurrence of the pair (the run “aaa” holds the pair “aa” twice, but only one of the
-        two can be merged), so picking the most frequent pair is the greedy step towards the shortest
-        encoding of the training text. The output is an ordered list of
+        occurrence of the pair that does not overlap another (the run “aaa” holds the pair “aa” twice, but
+        only one of the two can be merged). Only a pair of a token with itself can overlap. For every other
+        pair the count is the number of tokens the merge saves, and picking the most frequent pair is then
+        the greedy step towards the shortest encoding of the training text. The output is an ordered list of
         merges, and the order is the whole tokenizer: encoding new text replays the merges from first to last.
       </p>
       <Predict
@@ -278,7 +279,8 @@ export default function Tokenizer() {
         more than one way: “é” is either one code point (U+00E9) or an “e” followed by a combining accent
         (U+0301). The two spellings are different bytes, so they become different id sequences
         {measured && <> (for “café”: {measured.normalisation.composed.join(', ')} against {measured.normalisation.decomposed.join(', ')})</>},
-        and to the model they are unrelated inputs unless the training data happens to contain both. Many
+        and nothing in the tokenizer says they are the same text. The model treats them alike only as far as
+        training on both spellings has taught it to. Many
         tokenizers normalise the text first; this one leaves that to whoever prepares the data.
       </p>
 
@@ -410,7 +412,7 @@ export default function Tokenizer() {
           { from: 'self.lm_head = nn.Linear', lines: 2 },
         ]}
         notes={[
-          { at: 'self.vocab_size = kwargs.get', text: 'The model reads the vocabulary size from here. It must equal the tokenizer\'s size, or ids fall outside the embedding table.' },
+          { at: 'self.vocab_size = kwargs.get', text: 'The model reads the vocabulary size from here. A table smaller than the tokenizer\'s vocabulary puts ids outside it. A larger one adds rows, and output scores, for tokens that do not exist.' },
           { at: 'self.tie_word_embeddings = kwargs.get', text: 'The switch for sharing the two matrices, on by default.' },
           { at: 'self.model.embed_tokens.weight = self.lm_head.weight', text: 'The tying itself: the embedding table becomes the same tensor as the output layer\'s weight, so the vocabulary is paid for once instead of twice.' },
         ]}
@@ -487,7 +489,7 @@ export default function Tokenizer() {
               <p>
                 How often each token occurs in {(data.corpus.tokens / 1e6).toFixed(1)} million tokens of pretraining
                 text, against its rank. On these log axes a power law is a straight line, and this curve is not
-                one. Up to rank 1,000 the fitted slope is {minus(data.corpus.slope_ranks_10_to_1000)}, flatter than
+                one. Between ranks 10 and 1,000 the fitted slope is {minus(data.corpus.slope_ranks_10_to_1000)}, flatter than
                 the −1 of Zipf's law, and from rank 1,000 to 3,000 it is {minus(data.corpus.slope_ranks_1000_to_3000)},
                 steeper. One line fitted over ranks 10 to 3,000 gives {minus(data.corpus.slope)}, which looks close
                 to Zipf's law only because it averages the two.
@@ -505,7 +507,7 @@ export default function Tokenizer() {
               <p>
                 The 10 most frequent tokens account for {(data.corpus.top_share['10'] * 100).toFixed(0)}% of the
                 text and the top 1,000 for {(data.corpus.top_share['1000'] * 100).toFixed(0)}%. At the other
-                end, {data.corpus.seen_under_100_times.toLocaleString('en')} tokens occur fewer than 100 times in
+                end, {data.corpus.seen_under_100_times.toLocaleString('en')} tokens occur between 1 and 99 times in
                 this sample, in which the most frequent one occurs {data.corpus.curve[0].count.toLocaleString('en')} times,
                 and {data.corpus.never_seen} of the {data.vocab_size.toLocaleString('en')} do not occur in it.
                 Together that is {rare(data.corpus, data.vocab_size)}% of the rows, but the figure measures the
@@ -516,7 +518,7 @@ export default function Tokenizer() {
                 same two counts are {data.corpus.larger_sample.seen_under_100_times.toLocaleString('en')} and{' '}
                 {data.corpus.larger_sample.never_seen}, or {rare(data.corpus.larger_sample, data.vocab_size)}% of the
                 rows. And {data.corpus.larger_sample.never_seen_control_tokens} of the absent tokens are control
-                tokens, which plain text cannot contain.
+                tokens, whose written form is in none of these records.
               </p>
             </>
           ) : <p className="empty">The pretraining file was not on disk when the script ran, so its tokens were not counted.</p>}

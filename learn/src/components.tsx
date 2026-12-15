@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import katex from 'katex';
 import hljs from 'highlight.js/lib/core';
 import python from 'highlight.js/lib/languages/python';
@@ -87,9 +87,14 @@ export function Code({ source, file, show, notes: noteInput = NO_NOTES }: CodePr
     <figure className="block code">
       <div className="block__head">
         <span className="block__kind">From the repository</span>
-        <a className="block__meta" href={minimindAt(file, ranges[0])} target="_blank" rel="noreferrer">
-          {file}:{ranges.map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`)).join(', ')}
-        </a>
+        <span className="block__meta">
+          {ranges.map(([a, b], i) => (
+            <Fragment key={a}>
+              {i > 0 && ', '}
+              <a href={minimindAt(file, [a, b])} target="_blank" rel="noreferrer">{i === 0 && `${file}:`}{a === b ? `${a}` : `${a}-${b}`}</a>
+            </Fragment>
+          ))}
+        </span>
       </div>
       {problems.length > 0 && (
         <div className="code__stale" role="status">

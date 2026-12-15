@@ -123,8 +123,8 @@ const RUN = 'uv run --python .venv python learn/lab/agentic_rl.py';
 const NAMES: Record<string, string> = {
   start: 'The starting model',
   released: 'The released agent weights',
-  local_agent_rate_x50: 'This machine’s run',
-  local_agent_rate_x50_again: 'This machine’s run, made a second time',
+  local_agent_rate_x50: 'The lesson’s run',
+  local_agent_rate_x50_again: 'The lesson’s run, made a second time',
 };
 const { Cite, Sources } = makeReferences(pickReferences(['schick2023', 'yao2023', 'williams1992', 'shao2024', 'minimax2025', 'ng1999', 'amodei2016']));
 
@@ -307,7 +307,7 @@ export default function AgenticRl() {
       <Experiment<AgenticResult>
         command={`${RUN} score`}
         result="agentic_rl.json"
-        what={<>The first rollout of the starting model and of the released agent weights on {data?.examples.length === 5 ? 'five' : 'a few'} prompts, picked by hand from the prompts kept out of this machine’s runs because each shows something the later sections count. The rollouts are made by the trainer’s own rollout function with its default options: up to {turns} turns of up to {data ? n(data.options.max_gen_len) : ''} tokens each. Run <code>{RUN} prepare</code> once before it, which writes the scoring prompts and this machine’s training file.</>}
+        what={<>The first rollout of the starting model and of the released agent weights on {data?.examples.length === 5 ? 'five' : 'a few'} prompts, picked by hand from the prompts kept out of the lesson’s runs because each shows something the later sections count. The rollouts are made by the trainer’s own rollout function with its default options: up to {turns} turns of up to {data ? n(data.options.max_gen_len) : ''} tokens each. Run <code>{RUN} prepare</code> once before it, which writes the scoring prompts and this machine’s training file.</>}
         hold
       >
         {d => d.examples.length === 0 ? <p className="empty">No rollouts have been chosen for printing yet.</p> : (
@@ -476,15 +476,15 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
           { from: 'final_text = "" if unfinished', lines: 6 },
         ]}
         notes={[
-          { at: 'for turn_answer in turn_answers: tool_calls.extend(parse_tool_calls(turn_answer))', text: 'Every call of every turn whose tags close and whose JSON parses, in one list. A call that is malformed in either way is not in it.' },
+          { at: 'for turn_answer in turn_answers: tool_calls.extend(parse_tool_calls(turn_answer))', text: 'Every call of every turn whose tags close and whose JSON parses to an object, in one list. A call that fails either test is not in it.' },
           { at: "reward -= 0.5 * sum(abs(turn.count('<tool_call>') - turn.count('</tool_call>')) for turn in turn_answers)", text: 'Half a point off for every unit of difference between the opening and the closing call tags of a turn. A stray opening tag and a stray closing tag in the same turn cancel. This is the format term, and it applies in both branches.' },
           { at: 'if not tool_calls:', text: 'No parsed call anywhere: the rollout is scored much like a reply of lesson 12, by its length, its thinking and the reward model. The length rule starts at 5 characters here, where lesson 12’s starts at 20. Whether the question came with tools, and with values to find, is not looked at in this branch.' },
           { at: 'score = reward_model.get_score(messages, answer)', text: 'The same InternLM2 reward model as in lesson 12, with a score between −3 and +3. It is used only when no call was parsed.' },
-          { at: 'valid_call_count += int(bool(name in valid_names and check and check(raw)))', text: 'A call is counted when its tool was offered for this question and its required arguments are present. What the arguments say is not checked.' },
+          { at: 'valid_call_count += int(bool(name in valid_names and check and check(raw)))', text: 'A call is counted when its tool was offered for this question and its required arguments are present and not empty. The clock needs none. What the arguments say is not checked.' },
           { at: 'tool_gap = abs(valid_call_count - len(gt)) + max(0, len(tool_calls) - valid_call_count)', text: 'The number of counted calls is compared with the number of values to find, and every call that was not counted is added to the difference.' },
           { at: 'reward += 0.5 if tool_gap == 0 else -0.5 * tool_gap', text: 'Half a point when the two numbers agree, and half a point off for every unit of difference.' },
           { at: 'final_text = "" if unfinished', text: 'Only the text after the last closing tag of the last turn is searched for the values.' },
-          { at: 'if gt: reward += 2.5 * len(verified) / len(gt)', text: 'The largest term: 2.5 times the share of the values that appear in the final text. A number matches an equal number in the text unless a Latin letter, a digit or an underscore touches it, and any other value matches as a substring.' },
+          { at: 'if gt: reward += 2.5 * len(verified) / len(gt)', text: 'The largest term: 2.5 times the share of the values that appear in the final text. A number matches a number in the text that differs from it by less than a millionth, commas taken out first, unless a Latin letter, a digit or an underscore touches it. Any other value matches as a substring, whatever the case of its letters.' },
           { at: 'rewards[idx] = max(min(reward, 3.0), -3.0)', text: 'The highest reward of this branch is 0.5 + 2.5, which is exactly the upper limit of the cut. Lesson 12’s reward functions have no such cut of the total.' },
         ]}
       />
@@ -643,7 +643,9 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         function <Tex>{String.raw`\Phi`}</Tex> of the state alone, with <Tex>{String.raw`\gamma`}</Tex> the
         discount. Added up along a path of <Tex>{String.raw`T`}</Tex> steps, with each step discounted, such a reward
         collapses to <Tex>{String.raw`\gamma^{T}\Phi(s_T) - \Phi(s_0)`}</Tex>: it depends on where the path starts and
-        where it ends, and on nothing done in between, so riding in circles earns nothing extra. A term
+        where it ends, and on nothing done in between, so riding in circles earns nothing extra. The
+        end term is the same for every policy in both of the paper’s settings: with a discount below 1
+        it fades as the path grows, and with none every path stops in one final state. A term
         that pays for an act in itself is not of that kind. The count of calls is such a term, and
         the weather question is where it shows: there the highest reward goes to a reply that no
         user would prefer.
@@ -701,14 +703,14 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         {data?.data?.scoring_prompts && (
           <> Nor is a row the same thing as a question. {data.data.scoring_prompts.with_tools_whose_question_is_in_another_row_of_the_file} of
             the {data.data.scoring_prompts.with_tools} scoring questions with tools stand, word for word, in another row of the file as
-            well, {data.data.scoring_prompts.of_those_with_the_same_values_there} of them with the same values. This machine’s training file
+            well, {data.data.scoring_prompts.of_those_with_the_same_values_there} of them with the same values. The lesson’s training file
             therefore leaves out every row that asks a scoring question{data.split?.other_rows_asking_a_scoring_question_left_out_of_training !== undefined ? <>, {n(data.split.other_rows_asking_a_scoring_question_left_out_of_training)} rows beyond the scoring rows themselves</> : null}.</>
         )}
       </p>
       <Experiment<AgenticResult>
         command={`${RUN} score`}
         result="agentic_rl.json"
-        what={<>{data?.split ? <>{data.split.kept_for_scoring_with_tools} prompts with tools and {data.split.kept_for_scoring_without} without, drawn at random from the training file and kept out of this machine’s runs</> : 'Prompts drawn at random from the training file and kept out of this machine’s runs'}, {group} rollouts per prompt. Rewards are averaged within a prompt first, and each ± is one standard error over prompts.</>}
+        what={<>{data?.split ? <>{data.split.kept_for_scoring_with_tools} prompts with tools and {data.split.kept_for_scoring_without} without, drawn at random from the training file and kept out of the lesson’s runs</> : 'Prompts drawn at random from the training file and kept out of the lesson’s runs'}, {group} rollouts per prompt. Rewards are averaged within a prompt first, and each ± is one standard error over prompts.</>}
         hold
       >
         {d => {
@@ -775,7 +777,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                 const a = s.values_no_tool_returns, b = q.values_no_tool_returns, w = b.with_a_clock_value!, wo = b.without_a_clock_value!;
                 return (
                   <p>
-                    These figures sit under a ceiling set by the data and not by the policy. {w.prompts} of the {s.prompts} prompts
+                    The data holds these figures down as well as the policy does: an answer that reports the clock’s result for the default zone, and nothing else, cannot hold the time of another zone. {w.prompts} of the {s.prompts} prompts
                     hold a clock time, and {b.prompts_expecting_another_zone_s_time} of them expect the time of another zone than the
                     tool’s default. On those {b.prompts_expecting_another_zone_s_time} prompts {a.of_those_with_the_expected_time_in_the_answer + b.of_those_with_the_expected_time_in_the_answer === 0
                       ? <>neither model has the expected time in any of its {b.rollouts_on_those} rollouts</>
@@ -995,8 +997,9 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         The second is the end token. The gradient of the first section sums over every token the
         model drew, and the token that ends a turn is drawn like any other: stopping here rather
         than going on is one of the model’s choices. Lesson 12’s trainers grade it. This one
-        gives it a zero in the rollout, so no update directly raises or lowers the probability of
-        ending a turn at a given place. With the lines inherited from lesson 12 the zero is hard
+        gives it a zero in the rollout, so an end that was drawn is never credited or blamed
+        itself. The probability of ending at a given place still moves: an update that raises a
+        graded token lowers every other token at its place, the end token among them. With the lines inherited from lesson 12 the zero is hard
         to avoid: they look for the first graded end token of a sequence and grade nothing after
         it, so a graded end token at the close of the first turn would switch off every later
         turn of the rollout. The length of a turn can still change through the tokens
@@ -1077,13 +1080,13 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         }}
       </Experiment>
 
-      <h2 id="runs">Training on this machine</h2>
+      <h2 id="runs">The lesson’s training run</h2>
       <p>
         A default run is {data?.split ? n(data.split.steps_of_a_default_run) : '19,994'} steps
         of {o?.batch_size ?? 2} prompts, each with {group} rollouts of up to {turns} turns. The
         lesson’s run is shorter and keeps one thing equal. It takes {data?.split ? n(data.split.steps) : 400} steps
         of one prompt at {data?.split ? data.split.rate_factor : 50} times the default learning
-        rate, so that the learning rates of all its steps add up to the same total as a default
+        rate, so that the learning rates of all its steps add up to nearly the same total as a default
         run’s. It is made once. The trainer fixes its seed, so a second run of the same command
         could differ from the first only by what the card does differently from one run to the
         next. That was nothing in lesson 12, where each second run was the first over again,
@@ -1100,7 +1103,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
             return (
               <>
                 <p className="empty">
-                  The run has not been made on this machine yet. It needs the graphics card
+                  The run has not been made yet. It needs the graphics card
                   to itself. Its command, from the repository root:
                 </p>
                 {d.run_commands.map(c => <p key={c} className="empty"><code>{c}</code></p>)}
@@ -1201,7 +1204,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                       characters, {before.median} at the median, and then write the one
                       character <span lang="zh">{character}</span>{GLOSS[character] ? ` (“${GLOSS[character]}”)` : ''} until
                       the turn’s limit of {n(cap)} tokens.
-                      {one.whose_last_turn_ends === 0 && <> None of them ends, and the section on the tokens of an update showed that this trainer never grades the end token, so no update directly raises the probability of ending a turn.</>}
+                      {one.whose_last_turn_ends === 0 && <> None of them ends, and the section on the tokens of an update showed that this trainer never grades the end token, so no update credits a turn for ending.</>}
                       {all.other === 0 && empty.rollouts > 0 && (
                         <>
                           {' '}The other {n(empty.rollouts)} are an end token and nothing else
@@ -1227,9 +1230,10 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                           average {signed(plain.start.reward, 2)} and this model’s {signed(plain.trained.reward, 2)},
                           closer than the standard error of their difference over
                           these {first.without_tools.reward.prompts} prompts, {f2(first.without_tools.reward.standard_error)}. Prompt by prompt the two are not alike:
-                          the differences have a standard deviation of {f2(first.without_tools.reward.standard_error * Math.sqrt(first.without_tools.reward.prompts))}. It is the mean that this
-                          reward leaves level, so a page of one character is not put below the answers the
-                          starting model writes.
+                          the differences have a standard deviation of {f2(first.without_tools.reward.standard_error * Math.sqrt(first.without_tools.reward.prompts))}. So this sample
+                          does not tell the two means apart. The reward is not shown to put a page of one
+                          character below the answers the starting model writes, and with an error of this
+                          size a real difference either way is not ruled out.
                         </>
                       )}
                       {withTools && withTools.reward_with_a_call !== null && withTools.reward_without_a_call !== null && (
@@ -1249,15 +1253,17 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                       values {list(levels.map(n))}. These are the means of a group
                       of {group} in which {list(levels.map(v => v * group / cap)).replace(' and ', ' or ')} rollouts
                       were graded on {n(cap)} tokens, the most one turn may hold, and the others
-                      on none. A rollout that wrote a call the trainer could read would have
-                      gone on to a second turn, and a turn that ended early would give some
-                      other count. So from step {n(from + 1)} on the rollouts of training look like the
+                      on none. The log keeps one mean for a step and not its rollouts, and other
+                      mixtures of lengths can give the same mean. What speaks for this reading
+                      is that all {n(steps.length)} steps land on these values and no other, where a turn
+                      that ended early would almost always give some other count. So from
+                      step {n(from + 1)} on the log fits rollouts of the
                       two kinds the last weights write: a turn that never reaches an end token,
                       or an end token and nothing else, which leaves nothing to grade.
                     </p>
                     <p>
-                      In {n(full.length)} of these steps all {group} rollouts ran to the limit, and
-                      in {n(oneReward.length)} of those the spread of the reward within the group is
+                      In {n(full.length)} of these steps the mean is the limit itself, as when all {group} rollouts
+                      ran to it, and in {n(oneReward.length)} of those the spread of the reward within the group is
                       zero: {group} rollouts, one reward. Their advantages are then zero and the
                       policy term of the loss with them, so such a step learns nothing from its
                       reward. The last of them is step {n(Math.max(...oneReward) + 1)}.
@@ -1281,13 +1287,13 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                       centred and divided by their standard deviation, so the log’s advantage
                       spread is between {f2(Math.min(...scaled))} and {f2(Math.max(...scaled))} in every step
                       whose rewards differ at all, whether they differ by a whole point or
-                      by {smallest.toFixed(4)}, the smallest spread in the log. In the {n(differing.length)} steps where
-                      all {group} rollouts ran to the limit and still differed, the median spread
+                      by {smallest.toFixed(4)}, the smallest spread in the log. In the {n(differing.length)} steps whose
+                      mean is the limit and whose rewards still differed, the median spread
                       is {f2(median(differing.map(i => spread[i])))}. If those rollouts were like the ones the
                       last weights write, their length and repetition terms were equal, what
                       differed was the reward model’s score of a page of one character, and
                       the update followed that score at full size.
-                      {mixed.length > 0 && <> In the {n(mixed.length)} steps whose mean is below the limit, a group held one or two rollouts with no graded token beside its pages, and the median spread is {f2(median(mixed.map(i => spread[i])))}. Such a rollout has no token for the update to grade, but its reward is in the group’s mean and standard deviation. So what these steps taught was how a page scores beside an empty reply, and they could teach it only to the tokens of the page.</>}
+                      {mixed.length > 0 && <> In the {n(mixed.length)} steps whose mean is below the limit, a group on this reading held one or two rollouts with no graded token beside its pages, and the median spread is {f2(median(mixed.map(i => spread[i])))}. Such a rollout has no token for the update to grade, but its reward is in the group’s mean and standard deviation. So what these steps taught was how a page scores beside an empty reply, and they could teach it only to the tokens of the page.</>}
                     </p>
                     <p>
                       In a step with one reward, what is left of the loss is the penalty. It
@@ -1315,7 +1321,7 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
                       {first && known(first.with_tools.reward) && <> This one lost {f2(Math.abs(first.with_tools.reward.difference))} on the prompts with tools, where a call was worth more, and on the others its mean reward did not move by more than its standard error.</>}
                       {' '}Like that run, this one takes steps {d.split ? d.split.rate_factor : 50} times as
                       large as a default run’s. It shows that this state exists, that on
-                      average this reward does not rank it below the starting model’s replies where no tool
+                      these prompts this reward is not seen to rank it below the starting model’s replies where no tool
                       is offered, and that the run did not find its way back to a call. None of
                       this shows that a default run arrives there.
                     </p>

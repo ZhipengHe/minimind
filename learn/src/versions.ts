@@ -22,8 +22,8 @@ export const licences = {
 export const minimind = {
   name: 'jingyaogong/minimind',
   repository: 'https://github.com/jingyaogong/minimind',
-  commit: '96de8920ad12d888fb5c1c8ab4a42065f4c2ed98',
-  date: '26 November 2026',
+  commit: '5a183a6b30fe963f71696cc2b8a2365b5c7cfa22',
+  date: '13 December 2026',
 };
 
 export interface Download {

@@ -73,7 +73,7 @@ export function SamplerBench({ bench, sets }: { bench: Bench; sets: DefaultSet[]
   const seen = useMemo(() => new Set(position.seen), [position]);
 
   const others = { model: 1 - shown.reduce((a, i) => a + model.p[i], 0), now: 1 - shown.reduce((a, i) => a + now.p[i], 0), candidates: now.candidates - shown.filter(i => now.fate[i] === KEPT).length };
-  const largest = Math.max(model.p[shown[0]], now.p[now.top]);
+  const largest = Math.max(model.p[shown[0]], now.p[now.top], others.model, others.now);
   const full = largest > 0.5 ? 1 : largest > 0.25 ? 0.5 : 0.25;
   const width = (v: number) => `${Math.min(100, (v / full) * 100).toFixed(2)}%`;
   const counts = drawn?.key === key ? drawn.counts : null;

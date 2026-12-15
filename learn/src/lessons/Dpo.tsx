@@ -127,7 +127,7 @@ export default function Dpo() {
         <div className="head__meta">
           <span>Lesson <b>11 of 14</b></span>
           <span>Reads <b>trainer/train_dpo.py</b></span>
-          <span>Needs <b>the released chat model and five training runs on this machine, one GPU</b></span>
+          <span>Needs <b>the released chat model and five training runs, one GPU</b></span>
         </div>
       </header>
       <p className="lede">
@@ -160,8 +160,8 @@ export default function Dpo() {
         <p>
           The repository’s file <code>dataset/dpo.jsonl</code> holds {n(data.data.pairs_in_the_file)} pairs.
           Each is one question with two replies, one marked chosen and one marked rejected.
-          {' '}{n(data.data.pairs_with_a_chinese_question)} of the questions are in Chinese and the
-          rest in English. For this lesson {n(data.data.held_out)} pairs were held back from every
+          {' '}{n(data.data.pairs_with_a_chinese_question)} of the questions contain Chinese characters and the
+          rest contain none. For this lesson {n(data.data.held_out)} pairs were held back from every
           run, and the other {n(data.data.training)} are the training file.
           {data.data.held_out_left_out_for_a_question_the_training_file_asks ? <> The file repeats questions: {n(data.data.held_out_left_out_for_a_question_the_training_file_asks)} of
             the held-back pairs ask, word for word, what a training pair asks, and are left out of the scoring.</> : null}
@@ -240,7 +240,8 @@ export default function Dpo() {
       {data && <PairThroughTwoModels beta={data.defaults.beta} pairsInABatch={data.defaults.batch_size} />}
       <p>
         The gradient shows what the loss asks for. Writing <Tex>{String.raw`\Delta_\theta`}</Tex> for
-        the policy’s gap, the only part of <Tex>{String.raw`u`}</Tex> that depends on the weights:
+        the policy’s gap, the only part of <Tex>{String.raw`u`}</Tex> that depends on the weights, the gradient
+        for one pair is
       </p>
       <Tex block>{String.raw`\nabla_\theta \mathcal{L} \;=\; -\,\beta\, \sigma(-\beta u)\, \nabla_\theta \Delta_\theta, \qquad \Delta_\theta = \log \pi_\theta(y_w \mid x) - \log \pi_\theta(y_l \mid x)`}</Tex>
       <p>
@@ -308,8 +309,10 @@ export default function Dpo() {
                   ? <> Give each pair the weight of the gradient above, with the raw gap in place of <Tex>{String.raw`u`}</Tex>: a pair whose chosen reply is the shorter one would get {f3(w.mean_where_it_is_shorter)} on average and a pair whose chosen reply is the longer one {f3(w.mean_where_the_chosen_reply_is_longer)}, so {pct(w.share_of_all_weight_on_pairs_with_the_longer_chosen_reply)} of all the weight would sit on pairs whose chosen reply is longer. Such a loss would spend nearly all its gradient on pushing long replies above short ones.</>
                   : null))(b.weight_a_loss_on_the_raw_gap_would_give)}
                 {' '}The loss here asks
-                for something else: that the gap move from wherever the reference had it. Length is
-                the same for the policy and the reference, and drops out.
+                for something else: that the gap move from wherever the reference had it. What the starting
+                model makes of the two lengths is in both gaps and cancels. Length still acts on the moves
+                themselves: a change that makes every token a little more probable moves a longer reply’s
+                sum by more.
                 {' '}{pct(b.share_with_a_reply_cut_by_the_window, 1)} of these pairs have a reply cut
                 by the window.
               </p>
@@ -590,7 +593,7 @@ export default function Dpo() {
                   to {f3(d.rerun.largest_difference_in_a_logged_loss)}, {pct(d.rerun.share_of_weights_that_differ, 1)} of
                   their final 32-bit weights differ, and the move of the gap on held-back pairs differs
                   by {signed(d.rerun.held_out_logit_difference, 4)} ± {f4(d.rerun.held_out_logit_difference_standard_error)}.
-                  That is what two runs of the same command on this machine do not repeat.
+                  That is what two runs of the same command on the course’s GPU do not repeat.
                   {d.rerun.mean_difference_of_a_weight !== undefined && d.rerun.mean_move_of_a_weight_in_the_first_run
                     ? <> The scale matters. The two runs’ weights differ by {sci(d.rerun.mean_difference_of_a_weight)} on average, {pct(d.rerun.mean_difference_of_a_weight / d.rerun.mean_move_of_a_weight_in_the_first_run)} of the mean move of a weight in either run{d.rerun.share_of_saved_values_that_differ !== undefined ? <>, and {pct(d.rerun.share_of_saved_values_that_differ, 1)} of the values in their saved files differ</> : null}.{d.rerun.share_that_look_different_to_the_16_bit_forward_pass !== undefined ? <> {pct(d.rerun.share_that_look_different_to_the_16_bit_forward_pass, 2)} of the weights look different to the 16-bit forward pass, which is how weights this close can log losses {f3(d.rerun.mean_difference_in_a_logged_loss)} apart.</> : null}{(h => (h && apart(d.rerun.held_out_logit_difference, d.rerun.held_out_logit_difference_standard_error) ? <> The difference in the move of the gap is more than its standard error allows for zero, and it is {pct(Math.abs(d.rerun.held_out_logit_difference) / Math.abs(h.logit), 1)} of the move.</> : null))(exact.held_out_pairs)}</>
                     : null}
@@ -608,7 +611,7 @@ export default function Dpo() {
                         weights and the first batch it computes the gradient through the
                         trainer’s 16-bit pass twice in one process.
                         {within
-                          ? <> The two differ in {pct(g.share_of_entries_that_differ, 1)} of their entries, and the difference is {pct(g.length_of_the_difference_over_the_length_of_the_gradient, 1)} of the gradient’s length. Nothing in that computation is drawn at random, so the first gradient of a run is already not repeatable on this card.{g.the_loss_is_the_same_both_times !== undefined ? (g.the_loss_is_the_same_both_times ? <> The loss comes out the same both times, so the forward pass repeats and the backward pass does not.</> : <> The loss differs as well, so the forward pass does not repeat either.</>) : null}{g.in_32_bit ? (g.in_32_bit.share_of_entries_that_differ === 0 ? <> With every number in 32 bits the two gradients are equal, entry for entry: only the 16-bit pass fails to repeat.</> : <> With every number in 32 bits the two gradients differ too, in {pct(g.in_32_bit.share_of_entries_that_differ, 1)} of their entries, by {sci(g.in_32_bit.length_of_the_difference_over_the_length_of_the_gradient)} of the gradient’s length. So the order of some sum is open in either precision, and 16-bit numbers make the difference {Math.round(g.length_of_the_difference_over_the_length_of_the_gradient / g.in_32_bit.length_of_the_difference_over_the_length_of_the_gradient).toLocaleString('en')} times larger.</>) : null}</>
+                          ? <> The two differ in {pct(g.share_of_entries_that_differ, 1)} of their entries, and the difference is {pct(g.length_of_the_difference_over_the_length_of_the_gradient, 1)} of the gradient’s length. Nothing in that computation is drawn at random, so the first gradient of a run is already not repeatable on this card.{g.the_loss_is_the_same_both_times !== undefined ? (g.the_loss_is_the_same_both_times ? <> The loss comes out the same both times. That settles little at the start, where the policy is the reference and a pair’s loss is ln 2 or next to it whatever the two scores are.</> : <> The loss differs as well, so the forward pass does not repeat either.</>) : null}{g.in_32_bit ? (g.in_32_bit.share_of_entries_that_differ === 0 ? <> With every number in 32 bits the two gradients are equal, entry for entry: only the 16-bit pass fails to repeat.</> : <> With every number in 32 bits the two gradients differ too, in {pct(g.in_32_bit.share_of_entries_that_differ, 1)} of their entries, by {sci(g.in_32_bit.length_of_the_difference_over_the_length_of_the_gradient)} of the gradient’s length. So the order of some sum is open in either precision, and 16-bit numbers make the difference {Math.round(g.length_of_the_difference_over_the_length_of_the_gradient / g.in_32_bit.length_of_the_difference_over_the_length_of_the_gradient).toLocaleString('en')} times larger.</>) : null}</>
                           : <> The two are equal, entry for entry.</>}
                         {between
                           ? <> {within ? 'Between two runs of the script the same gradient differs as well' : 'Between two runs of the script they are not'}: its size was {before!.toFixed(3)} the last time the script ran and is {now.toFixed(3)} this time, from the same weights and the same batch. {within ? 'So' : 'So a process repeats itself, two processes do not, and'} two runs of the trainer can part at their first update.</>
@@ -626,7 +629,7 @@ export default function Dpo() {
                         function. When a mask holds padding, it writes the matrix products out
                         itself. The same test with the written-out path
                         {w.share_of_entries_that_differ === 0
-                          ? <> gives two 16-bit gradients that are equal, entry for entry. So on this card it is the backward pass of the fused function, in 16 bits, that does not repeat. That fits the other lessons. Lesson 12’s trainers set the same seed and also compute in 16 bits, but they pad the prompts and the rollouts of a batch to one length and pass the mask, which sends them down the written-out path whenever anything in the batch is padded, and their runs repeat to the last bit. Lesson 9’s trainer passes no mask, and its second run was not its first. Why the fused function repeats in 32 bits and not in 16 was not traced.</>
+                          ? <> gives two 16-bit gradients that are equal, entry for entry. So on this card it is the fused function, in 16 bits, that does not repeat. Which of its two passes differs was not tested. That fits the other lessons. Lesson 12’s trainers set the same seed and also compute in 16 bits, but they pad the prompts and the rollouts of a batch to one length and pass the mask, which sends them down the written-out path whenever anything in the batch is padded, and their runs repeat to the last bit. Lesson 9’s trainer passes no mask, and its second run was not its first. Why the fused function repeats in 32 bits and not in 16 was not traced.</>
                           : <> still gives two gradients that differ, in {pct(w.share_of_entries_that_differ, 1)} of their entries and by {pct(w.length_of_the_difference_over_the_length_of_the_gradient, 1)} of the gradient’s length. So the fused function is not the place, or not the only one. Lesson 12’s trainers set the same seed, also compute in 16 bits, and do repeat to the last bit. Which step of this trainer’s backward pass leaves its order open, and why theirs does not, was not traced.</>}
                       </>
                     );
@@ -867,7 +870,8 @@ export default function Dpo() {
           enters: the score of a reply is the change of its log-probability, not the log-probability
           itself. And a raw comparison of two summed log-probabilities is mostly a comparison of
           lengths, as the chart of held-back pairs shows. Subtracting the reference’s gap removes
-          everything the starting model already thought about the pair, length included.
+          everything the starting model already thought about the pair, its preference for the shorter
+          reply included.
         </p>
       </Check>
       <Check question="The loss starts at the logarithm of 2, and the lines of the training log, the first of which is step 100, scatter widely around it. Does the scatter mean the run is unstable?">
@@ -876,8 +880,10 @@ export default function Dpo() {
           forward pass, in which the halfway weights have jumped. Four pairs differ from the next
           four whatever the precision, and that forward pass shows the moves of their gaps larger
           than they are in the 32-bit weights, as the section on the default run measures. The
-          reading that tells is the same weights scored in 32 bits on many held-back pairs. A loss near 0.693 there says the policy is still close to the
-          reference on pairs it was not trained on, which is partly the point of the method.
+          reading that tells is the same weights scored in 32 bits on many held-back pairs. A loss near 0.693 there says that on pairs the run did not train on, the gap between the two
+          replies stands about where the reference had it. It does not say the policy has stayed close
+          to the reference: both replies of a pair can lose probability together and leave the loss
+          where it was.
         </p>
       </Check>
       <Check question="An update of 4e-8 is far below the half percent to which bfloat16 rounds a weight. Why does the forward pass notice it anyway?">

@@ -268,7 +268,7 @@ export default function FeedForward() {
               same thing, a unit would compute roughly a square of one reading. They have not: across units,
               the correlation between the two readings has an average size
               of {range(d.dense.gate.map(g => g.gate_up_correlation), v => v.toFixed(2))}. The two readings of a
-              unit are nearly uncorrelated, so the product combines two different features.
+              unit are nearly uncorrelated on average, so the product is not the square of one reading.
             </p>
           </>
         )}
@@ -324,11 +324,9 @@ export default function FeedForward() {
         {d => {
           const rows = d.dense.memory.layers;
           const last = rows[rows.length - 1];
-          // The either-sign test divided by sign: the gap between the two rates and its standard error.
+          // The either-sign test divided by sign, and the gap between the two rates.
           const sign = last.either_sign_by_sign;
           const signGap = sign.negative.next_is_top_promoted - sign.positive.next_is_top_promoted;
-          const signError = Math.sqrt((['positive', 'negative'] as const).reduce(
-            (s, k) => s + (sign[k].next_is_top_promoted * (1 - sign[k].next_is_top_promoted)) / sign[k].kept_activations, 0));
           const early = rows.slice(0, Math.floor(rows.length / 2));
           return (
             <>
@@ -362,10 +360,9 @@ export default function FeedForward() {
                 keeps in block {last.layer}, {n(sign.positive.kept_activations)} are positive
                 and {n(sign.negative.kept_activations)} negative, and the next token is the most raised one
                 at {pct(sign.positive.next_is_top_promoted, 2)} of the first and {pct(sign.negative.next_is_top_promoted, 2)} of
-                the second. The two signs differ by {(Math.abs(signGap) * 100).toFixed(1)} points with a standard
-                error of {(signError * 100).toFixed(1)}, so {Math.abs(signGap) < 2 * signError
-                  ? 'neither can be said to agree more often than the other'
-                  : `the ${signGap > 0 ? 'negative' : 'positive'} side agrees somewhat more often`}. The rate is
+                the second, {(Math.abs(signGap) * 100).toFixed(1)} points apart. No error is put on that gap: every
+                unit contributes its few strongest activations and units share positions, so these are not
+                independent draws. The rate is
                 higher than in the positive-only test ({pct(last.next_is_top_promoted, 2)}) because the two tests
                 keep different positions: here a unit’s weaker positive activations give way to stronger
                 negative ones. The agreement sits in a unit’s largest activations of whichever sign.
@@ -659,7 +656,8 @@ export default function FeedForward() {
       </p>
       <Tex block>{'\\frac{\\partial \\mathcal{L}}{\\partial \\theta_{\\text{router}}} \\;=\\; \\Big\\langle \\frac{\\partial \\mathcal{L}}{\\partial y},\\; \\mathrm{expert}(x) \\Big\\rangle \\; \\frac{\\partial p}{\\partial \\theta_{\\text{router}}}'}</Tex>
       <p>
-        for one token, summed over the batch. The first factor asks one question of each token: would the loss fall if this expert’s output were a
+        for one token, summed over the batch, where <Tex>{'y'}</Tex> is what the layer writes for that
+        token. The first factor asks one question of each token: would the loss fall if this expert’s output were a
         little larger? If so, the router is moved to make the chosen expert more probable for inputs like this
         one, and otherwise less. Evaluating a hard choice in the forward pass while differentiating a smooth
         stand-in in the backward pass is known as a straight-through estimator, a name from work on training
@@ -706,9 +704,9 @@ export default function FeedForward() {
               from {signed(b.cosine_between_batches_balance.lowest)} to {signed(b.cosine_between_batches_balance.highest)}.
               So in this finished model the balance loss is not a steady pull that adds up while the task
               gradient cancels: averaging over batches shrinks both. What the ratio would be over many steps
-              was not measured. The optimizer does not change it, because the trainer adds the two losses
-              before the backward pass, so the optimizer sees one gradient and rescales both parts of it by
-              the same numbers. The ratio is also a
+              was not measured. It is also a ratio of raw gradients. The trainer adds the two losses before
+              the backward pass, and AdamW then rescales the step of every weight by a number of its own,
+              so the two parts’ shares of an update need not stand in this ratio. And the ratio is a
               statement about the end of training. It does not say what the balance loss did early on, when an uneven
               start is most dangerous and the measurement cannot be repeated on released weights.
             </p>
@@ -850,8 +848,8 @@ export default function FeedForward() {
           of the chosen expert averages {data ? range(data.moe.routing.map(r => r.top_probability_mean), v => pct(v)) : 'well below 100%'} depending
           on the block, so an unsure router would shrink its expert’s output, and the experts would have to
           learn to compensate. With
-          the weight fixed at 1 the router decides only who writes, never how much, while still receiving the
-          gradient it would have had. This holds for the default setting. With <code>norm_topk_prob</code> off,
+          the weight fixed at 1 the router decides only who writes, never how much, and its weights still
+          receive a gradient through the probability. This holds for the default setting. With <code>norm_topk_prob</code> off,
           the code multiplies by the raw probability.
         </p>
       </Check>

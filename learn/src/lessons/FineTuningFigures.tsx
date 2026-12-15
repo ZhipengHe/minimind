@@ -109,7 +109,7 @@ export function RatesAddedUp({ pretraining, fineTuning }: { pretraining: { rate:
   ];
   return (
     <Figure
-      title="One epoch of each stage on this machine"
+      title="One epoch of each stage, as the course ran them"
       label="Three bar charts that compare pretraining with fine-tuning: the starting learning rate, the number of updates in one epoch, and the learning rates added up over those updates."
     >
       <Panel title="Starting learning rate">

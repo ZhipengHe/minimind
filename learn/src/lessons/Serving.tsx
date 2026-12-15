@@ -168,7 +168,7 @@ export default function Serving() {
         <div className="head__meta">
           <span>Lesson <b>14 of 14</b></span>
           <span>Reads <b>eval_llm.py, scripts/serve_openai_api.py, scripts/convert_model.py</b></span>
-          <span>Needs <b>the released chat model; everything here runs on the CPU</b></span>
+          <span>Needs <b>the released chat and pretrained models, the released exam adapter and two benchmark downloads; everything here runs on the CPU</b></span>
         </div>
       </header>
       <p className="lede">
@@ -177,7 +177,9 @@ export default function Serving() {
         talk to it. The repository answers the first with a script that prints eight replies and
         with a table of benchmark scores in its README, and the second with a converter and a
         small web server. The lesson reads all of them, runs one row of the table again, and
-        measures how far a benchmark score moves when nothing about the model changes.
+        measures how far a benchmark score moves when nothing about the model changes. Two files
+        of <code>scripts/</code> are opened nowhere in the course: <code>web_demo.py</code>, a chat
+        page in the browser, and <code>chat_api.py</code>, a short client for a server of this kind.
       </p>
       <RequestPath />
 
@@ -270,7 +272,9 @@ export default function Serving() {
         each candidate. A score is a sum of negative numbers, one for each token, so it is always
         below zero and a candidate with more tokens starts at a disadvantage. The switch under the
         figure divides each sum by the candidate’s length in characters, the second rule the
-        harness reports. A later section measures what each rule does over the whole test.
+        harness reports. Both scores are in nats. The bar beside a score runs from the lowest candidate of the question
+        to the highest, so it shows their order and not the size of a gap. A later section measures
+        what each rule does over the whole test.
       </p>
       <p>
         The share of questions answered right is the accuracy. Two numbers are needed to read it.
@@ -298,7 +302,7 @@ export default function Serving() {
       </p>
       {data?.harness_arc_easy && <pre className="wire" tabIndex={0}>{data.harness_arc_easy.command.replace(/ --/g, ' \\\n  --')}</pre>}
       <p>
-        Two of its options decide what the model reads. <code>--apply_chat_template</code> wraps
+        Two of its options decide what is measured. <code>--apply_chat_template</code> wraps
         each question as a user turn and opens the assistant’s turn, so the candidate is scored as
         the start of a reply. And <code>dtype=auto</code> takes the number type from the model’s
         configuration file, which says 16-bit, so on a processor every score is computed in 16-bit
@@ -307,7 +311,7 @@ export default function Serving() {
       <Experiment<ServingResult>
         command={`${RUN} score`}
         result="serving.json"
-        what={<>ARC-Easy for the released chat model: the README’s figure, the harness run on this machine with the README’s command, and this lesson’s own scorer, which builds the same strings and computes in 32 bits. Run <code>{RUN} harness</code> to print the harness commands, and <code>{RUN}</code> at the end to write the result file.</>}
+        what={<>ARC-Easy for the released chat model: the README’s figure, the harness run for this lesson with the README’s command, and this lesson’s own scorer, which builds the same strings and computes in 32 bits. Run <code>{RUN} harness</code> to print the harness commands, and <code>{RUN}</code> at the end to write the result file.</>}
       >
         {d => {
           const h = d.harness_arc_easy, a = d.arc_easy, mine = a?.variants.chat_template, readme = d.readme.rows['minimind-3'].arc / 100;
@@ -330,9 +334,9 @@ export default function Serving() {
               <p>
                 The scorer and the harness agree. They built the same two strings
                 for {h.questions_with_the_same_strings_as_this_scorer === h.questions ? <>every one of the {n(h.questions)} questions</> : <>{n(h.questions_with_the_same_strings_as_this_scorer)} of the {n(h.questions)} questions</>},
-                their scores differ by {h.mean_difference_in_a_score.toFixed(3)} on average and by {f2(h.largest_difference_in_a_score)} at
+                the two scores of a candidate are {h.mean_difference_in_a_score.toFixed(3)} nats apart on average and {f2(h.largest_difference_in_a_score)} nats at
                 most, and they pick a different candidate in {h.questions_where_the_pick_differs} questions.
-                In those, the two best candidates are no more than {f2(h.largest_gap_between_the_top_two_where_the_pick_differs)} apart
+                In those, the two best candidates are no more than {f2(h.largest_gap_between_the_top_two_where_the_pick_differs)} nats apart
                 in 32 bits{h.largest_gap_between_the_top_two_where_the_pick_differs <= h.largest_difference_in_a_score && <>, less than the largest difference between the two sets of scores</>}.
                 In {h.questions_where_the_top_two_scores_are_equal} questions the harness’s two best scores are exactly equal in 16 bits, and the first one listed wins.
               </p>
@@ -425,14 +429,14 @@ export default function Serving() {
                   template’s row, ± {points(left.standard_error_as_a_pair)}.
                   {apart(whole.difference, whole.standard_error_as_a_pair) && apart(token.difference, token.standard_error_as_a_pair) && (
                     !apart(left.difference, left.standard_error_as_a_pair)
-                      ? <> What separates the template from the plain wrapper on this test is that token. The rest of the template, with its turn markers and its empty thinking block, cannot be told from no effect.</>
+                      ? <> Most of what separates the template from the plain wrapper on this test comes with that token. What the rest of the template adds, with its turn markers and its empty thinking block, cannot be told from zero in the accuracy. That is a statement about the total: the rest of the template can still change which questions are answered right.</>
                       : <> The token accounts for {points(Math.abs(token.difference))} of the {points(Math.abs(whole.difference))} points between the plain wrapper and the template, and the rest of the template for the remainder.</>
                   )}
                 </p>
               )}
               {tuned && tokenBefore && before && beforeWithToken && (
                 <p>
-                  The second chart is the released pretrained model, the author’s <code>pretrain_768.pth</code> and not this machine’s run of lesson 7. It never saw a chat template, so it is read without one.
+                  The second chart is the released pretrained model, the author’s <code>pretrain_768.pth</code> and not the course’s run of lesson 7. It never saw a chat template, so it is read without one.
                   Without the start token it scores {pct(before.accuracy.share)}, {nearGuessing(before) ? 'within' : 'more than'} twice its standard error {nearGuessing(before) ? 'of' : 'from'} guessing.
                   With the token it scores {pct(beforeWithToken.accuracy.share)}, a change of {signedPoints(tokenBefore.difference)} points ± {points(tokenBefore.standard_error_as_a_pair)} as a pair{nearGuessing(before) && !nearGuessing(beforeWithToken) ? ': a reader who left the token out would have concluded that pretraining taught nothing this test can see' : ''}.
                   With the token in both, the fine-tuned model scores {points(Math.abs(tuned.difference))} points {tuned.difference > 0 ? 'above' : 'below'} the pretrained one, ± {points(tuned.standard_error_as_a_pair)} as a pair{tunedWithout ? <> ({signedPoints(tunedWithout.difference)} ± {points(tunedWithout.standard_error_as_a_pair)} without it)</> : null}.
@@ -502,7 +506,7 @@ export default function Serving() {
               />
               <p>
                 {flipped
-                  ? <>Dividing by the length does not remove the preference. It reverses it: the per-character rule picks a shortest candidate less often than the key does and a longest one more often.{shortGroup && longGroup && shortGroup.mean_per_token < longGroup.mean_per_token && <> The stored scores show where that comes from. The {n(shortGroup.candidates)} candidates of one token have a log-probability of {minus(shortGroup.mean_per_token)} on average, and the {n(longGroup.candidates)} candidates of {longGroup.from} tokens or more have {minus(longGroup.mean_sum)}, which is {minus(longGroup.mean_per_token)} per token. A longer candidate costs more in total and less per token, so the sum favours the short candidates and the sum divided by the length favours the long ones.</>}</>
+                  ? <>Dividing by the length does not remove the preference. It reverses it: the per-character rule picks a shortest candidate less often than the key does and a longest one more often.{shortGroup && longGroup && shortGroup.mean_per_token < longGroup.mean_per_token && <> The stored scores show where that comes from. The {n(shortGroup.candidates)} candidates of one token have a log-probability of {minus(shortGroup.mean_per_token)} on average, and the {n(longGroup.candidates)} candidates of {longGroup.from} tokens or more have {minus(longGroup.mean_sum)}, which is {minus(longGroup.mean_per_token)} per token. A longer candidate costs more in total and less per token. The rule divides by characters and these averages by tokens, so they point to the likely source of the reversal and do not compute it: the sum favours the short candidates, and a sum divided by the length favours the long ones.</>}</>
                   : <>Dividing by the length brings the picks closer to the key’s.</>} The
                 accuracy changes by {signedPoints(change)} points between the two rules
                 on the same scores. Neither rule is the right one. They are two different tests made from one set of forward passes, and a table has to say which it reports.
@@ -515,6 +519,9 @@ export default function Serving() {
                 between positions has to be in the candidates themselves, and the second chart shows the largest part of it. The writers of
                 these exam questions tended to list the options from short to long, so the first position holds a shortest
                 candidate in {pct(first[0], 0)} of the questions. A preference for short answers shows up as a preference for the first option.
+                {' '}The charts stop at the fourth position. {a.questions_by_number_of_choices['5'] ?? 0} of the {n(a.questions)} questions list
+                a fifth option, and the key’s answer is there
+                in {Math.round((1 - a.share_of_answers_by_position.reduce((s, x) => s + x, 0)) * a.questions)} of them.
               </p>
             </>
           );
@@ -610,10 +617,10 @@ export default function Serving() {
               <p>
                 Guessing among four letters scores 25%. The released model’s {pct(a.accuracy.share)} is {f1(Math.abs(a.accuracy.share - 0.25) / a.accuracy.standard_error)} of its standard errors from that,
                 {Math.abs(a.accuracy.share - 0.25) <= 2 * a.accuracy.standard_error
-                  ? <> so on this test it cannot be told from a model that ignores the question.</>
-                  : <> so it does better than a model that ignores the question.</>}
+                  ? <> so on this test its accuracy cannot be told from guessing.</>
+                  : <> so it does better than guessing.</>}
                 {b && <> With the adapter the accuracy is {f1((b.accuracy.share - 0.25) / b.accuracy.standard_error)} standard errors {b.accuracy.share > 0.25 ? 'above' : 'below'} 25%.</>}
-                {b && Math.abs(a.accuracy.share - 0.25) <= 2 * a.accuracy.standard_error && b.accuracy.share - 0.25 > 2 * b.accuracy.standard_error && <> What the adapter does here is move the model from guessing to something better than guessing.</>}
+                {b && Math.abs(a.accuracy.share - 0.25) <= 2 * a.accuracy.standard_error && b.accuracy.share - 0.25 > 2 * b.accuracy.standard_error && <> What the adapter does here is lift the accuracy from the level of guessing to above it. An accuracy at that level does not show how the model chooses: one that always took the same letter would score between {pct(Math.min(...a.share_of_answers_by_letter))} and {pct(Math.max(...a.share_of_answers_by_letter))}, depending on the letter.</>}
               </p>
               {c.pair && <Paired pair={c.pair} test="C-Eval" />}
               {c.pair && (
@@ -694,10 +701,10 @@ export default function Serving() {
         exactly, and the order of the candidates then decides. The README’s two rows hold seven
         figures each, and this lesson ran two of the seven tests. Each chart below turns one of
         those four figures back into the number of right answers it implies, next to what the
-        harness counted on this machine, with the README’s command as printed and with its
+        harness counted in this lesson’s runs, with the README’s command as printed and with its
         template option left off. For the released model’s row the weights are the published
         ones. For the adapter’s row they are the released adapter merged into those weights by
-        the repository’s converter on this machine{data?.history?.a_folder_is_published_under_the_adapter_row_s_name === false ? ', because the author publishes no folder under that row’s name' : ''}.
+        the repository’s converter for this lesson{data?.history?.a_folder_is_published_under_the_adapter_row_s_name === false ? ', because the author publishes no folder under that row’s name' : ''}.
       </p>
       <Experiment<ServingResult>
         command={`${RUN} harness`}
@@ -736,8 +743,8 @@ export default function Serving() {
           return (
             <>
               <CountsAgainstTheReadme
-                title="Right answers: the README’s figures and the harness on this machine"
-                label="Dot charts, one for each README figure tested, of the number of right answers the harness counts on this machine with the template option and without it, each beside the number of right answers that the README's figure implies."
+                title="Right answers: the README’s figures and the harness run for this lesson"
+                label="Dot charts, one for each README figure tested, of the number of right answers the harness counts in this lesson’s runs with the template option and without it, each beside the number of right answers that the README's figure implies."
                 names="12rem"
                 cells={cells.map(c => ({
                   name: name(c),
@@ -799,7 +806,7 @@ export default function Serving() {
                         {firstHits.length === firstNotes.length
                           ? <>The released model’s row was measured on a weight file that is no longer the published one.</>
                           : firstHits.length > 0
-                            ? <>An exact match on {firstHits.length === 1 ? 'one test' : `${firstHits.length} tests`} of {firstNotes.length === 2 ? 'two' : firstNotes.length} is a hint and not an explanation. It fits a row measured on the first weight file{new Set(firstHits.map(x => x.hit!.words)).size === 1 ? `, ${firstHits[0].hit!.words}` : ''}, but the other figure does not follow from that setup on this machine, and the counts in this figure lie close enough together for one of them to land on a README figure by chance.</>
+                            ? <>An exact match on {firstHits.length === 1 ? 'one test' : `${firstHits.length} tests`} of {firstNotes.length === 2 ? 'two' : firstNotes.length} is a hint and not an explanation. It fits a row measured on the first weight file{new Set(firstHits.map(x => x.hit!.words)).size === 1 ? `, ${firstHits[0].hit!.words}` : ''}, but the other figure does not follow from that setup in this lesson’s runs, and the counts in this figure lie close enough together for one of them to land on a README figure by chance.</>
                             : <>The first weight file does not give the README’s counts either. The released model’s row stays unexplained.</>}
                       </p>
                     </>
@@ -829,7 +836,7 @@ export default function Serving() {
                 The figure of the questions the adapter gains is the comparison the README’s third row exists to make, and it is where the setup matters most.
                 A gain is only the adapter’s when both of its rows were made the same way: if one row of a pair had the option
                 and the other did not, their difference measures the option as well as the adapter. The lesson can say what each
-                command gives on this machine and which of the README’s figures that comes nearest to. It cannot say how the
+                command gives in this lesson’s runs and which of the README’s figures that comes nearest to. It cannot say how the
                 README’s rows were made.
               </p>
             </>
@@ -855,8 +862,8 @@ export default function Serving() {
           { from: 'def convert_merge_base_lora(base_torch_path, lora_path, merged_torch_path, lora_rank=16):', lines: 7 },
         ]}
         notes={[
-          { at: 'common_config = {', text: 'Eleven numbers describe the architecture: sizes, counts of layers and heads, the constant of the normalisation and the base of the rotary position code. They are copied from MiniMind’s configuration into Qwen3’s.' },
-          { at: 'qwen_model.load_state_dict(state_dict, strict=True)', text: 'The whole conversion. Strict loading fails if any tensor is missing, extra or of the wrong shape, so its success means that MiniMind names and shapes every parameter exactly as the library’s Qwen3 class does. The model built in lessons 3 to 5 is that architecture.' },
+          { at: 'common_config = {', text: 'Eleven settings describe the architecture: sizes, counts of layers and heads, the constant of the normalisation and the base of the rotary position code. They are copied from MiniMind’s configuration into Qwen3’s.' },
+          { at: 'qwen_model.load_state_dict(state_dict, strict=True)', text: 'The whole conversion for the dense model. Strict loading fails if any tensor is missing, extra or of the wrong shape, so its success means that MiniMind names and shapes every parameter exactly as the library’s Qwen3 class does. For the MoE model the lines before this one first repack the experts’ tensors.' },
           { at: 'qwen_model = qwen_model.to(dtype)  # 转换模型权重精度', text: 'The comment reads “convert the precision of the model’s weights”. The folder is written with 16-bit values, which is where the harness’s 16-bit arithmetic came from.' },
           { at: 'merge_lora(lm_model, lora_path, merged_torch_path)', text: 'An adapter from lesson 9 is two small matrices beside a large one. Merging multiplies them, adds the product to the large matrix and saves a weight file with no adapter in it, which the function above can then convert.' },
         ]}
@@ -885,7 +892,8 @@ export default function Serving() {
                 </table>
               </div>
               <p>
-                The two classes compute the same function: with the same weights, their outputs agree to the last digits of
+                On the {r.texts} texts tested, {r.positions} positions in all, the two classes give the same outputs from the same weights: no score
+                differs by more than {r.largest_logit_difference.toFixed(5)}, beside scores as large as {f1(r.largest_logit)}, which is the last digits of
                 32-bit arithmetic. The folder’s weights are {f1(saved)} MB smaller than the weight file. Lesson 3 found that the
                 output layer and the embedding table are one matrix; the weight file stores it under both names, and the folder
                 stores it once. At 6,400 rows of 768 values of two bytes, that matrix is {(6400 * 768 * 2 / 1e6).toFixed(1)} MB.
@@ -951,7 +959,7 @@ export default function Serving() {
       <Experiment<ServingResult>
         command={`${RUN} serve`}
         result="serving.json"
-        what={<>The server started inside the lab script, bound to {data?.serve ? data.serve.address_used_here : '127.0.0.1'} so that only this machine can reach it, on the processor, with the script’s own loading code. One question is asked without sampling, first in one piece and then as a stream, with a cap of {data?.serve ? data.serve.in_one_piece.token_cap : ''} new tokens.</>}
+        what={<>The server started inside the lab script, bound to {data?.serve ? data.serve.address_used_here : '127.0.0.1'} so that only the computer it runs on can reach it, on the processor, with the script’s own loading code. One question is asked without sampling, first in one piece and then as a stream, with a cap of {data?.serve ? data.serve.in_one_piece.token_cap : ''} new tokens.</>}
       >
         {d => {
           const s = d.serve;
@@ -1145,7 +1153,7 @@ export default function Serving() {
                 Both scripts cast the weights to 16 bits only on a graphics card, so on a processor they compute in 32 bits. The harness computes in 16 bits there when its command says <code>dtype=auto</code>.
                 {forward && (forward['16_bit'] > 1.5 * forward['32_bit']
                   ? <> Scoring whole sequences is {f1(forward['16_bit'] / forward['32_bit'])} times slower in 16 bits here, which is most of the time the harness takes on a processor.</>
-                  : <> Scoring a question takes {(forward['16_bit'] * 1000).toFixed(0)} ms in 16 bits and {(forward['32_bit'] * 1000).toFixed(0)} ms in 32 bits on this machine.</>)}
+                  : <> Scoring a question takes {(forward['16_bit'] * 1000).toFixed(0)} ms in 16 bits and {(forward['32_bit'] * 1000).toFixed(0)} ms in 32 bits on the lesson’s processor.</>)}
                 {' '}Generation runs at {f1(speed['16_bit'])} tokens a second in 16 bits and {f1(speed['32_bit'])} in 32.
                 {' '}On a graphics card the cast halves the memory the weights take. What 16 bits do to the time on a processor is in the chart.
               </p>
@@ -1168,8 +1176,8 @@ export default function Serving() {
         The first lesson took one sentence through a tokenizer by hand. This one sent a question
         over HTTP to a model whose every stage has been read, run and measured in between: the
         data, the architecture, four ways of training it and three ways of steering it afterwards.
-        The model is small enough that each of those stages fits in a single file and a single
-        afternoon of computing. The habits the lessons practised do not depend on that size. Read
+        The model is small enough that each of those stages fits in a single file, and that one
+        graphics card ran every experiment of the course, some of them cut short to fit. The habits the lessons practised do not depend on that size. Read
         the code before trusting its description. Predict before measuring. Compare against the
         thing that does nothing. Put a standard error next to every difference. And when a number
         in a table cannot be reproduced, say so, and measure what can be measured.
@@ -1199,15 +1207,17 @@ export default function Serving() {
         <p>
           Every token contributes a negative term, so a longer candidate needs a higher
           probability per token to reach the same sum. Dividing by the length removes that
-          advantage and gives one to long candidates in its place, because a long candidate
-          averages its improbable tokens together with many easy ones. The two rules are
+          advantage, and on ARC-Easy it gave one to long candidates in its place: a long candidate
+          there averages its improbable tokens together with many easy ones. The two rules are
           different tests on the same forward passes.
         </p>
       </Check>
       <Check question="The converter loads MiniMind’s weights into the library’s Qwen3 class with strict loading. What does it mean that this succeeds?">
         <p>
           That every parameter of MiniMind has the name and shape the Qwen3 class expects, with
-          none missing and none left over. The architecture this course built layer by layer is
+          none missing and none left over. Names and shapes do not show that the two classes compute
+          the same thing with them; the lesson’s comparison of their outputs on a few texts does that
+          for the dense model. The architecture this course built layer by layer is
           the architecture of a published model family at a smaller size, which is why the
           transformers library, and the benchmark harness built on it, can run this model
           with no code from this repository.

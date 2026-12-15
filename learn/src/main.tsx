@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import 'katex/dist/katex.min.css';
 import './styles.css';
@@ -8,6 +8,8 @@ import { readDone } from './lessons/list';
 import { author, courseAt, licences, minimind, minimindAt } from './versions';
 
 const slugFromHash = () => window.location.hash.replace(/^#\/?/, '').split('#')[0] || lessons[0].slug;
+/** The heading a link names after its page, as in #/attention#cache. */
+const sectionFromHash = () => document.getElementById(window.location.hash.replace(/^#\/?/, '').split('#')[1] ?? '');
 
 function App() {
   const [slug, setSlug] = useState(slugFromHash);
@@ -15,9 +17,18 @@ function App() {
   const [menu, setMenu] = useState(false);
   const [headings, setHeadings] = useState<{ id: string; text: string }[]>([]);
   const [active, setActive] = useState('');
+  const shown = useRef(slug);
 
   useEffect(() => {
-    const onHash = () => { setSlug(slugFromHash()); setMenu(false); window.scrollTo(0, 0); };
+    // A link to a section of the page being read moves to that section. Any other link opens its
+    // page at the top, and the page finds its own section once it is drawn.
+    const onHash = () => {
+      const next = slugFromHash(), section = next === shown.current ? sectionFromHash() : null;
+      setSlug(next);
+      setMenu(false);
+      if (section) section.scrollIntoView();
+      else window.scrollTo(0, 0);
+    };
     const onProgress = () => setDone(readDone());
     window.addEventListener('hashchange', onHash);
     window.addEventListener('workbook-progress', onProgress);
@@ -39,6 +50,20 @@ function App() {
     document.title = `${onChanges ? 'Changes' : `${index === 0 ? '' : `${index}. `}${lesson.title}`}: MiniMind Workbook`;
     const found = [...document.querySelectorAll<HTMLElement>('.article h2[id]')];
     setHeadings(found.map(h => ({ id: h.id, text: h.textContent ?? '' })));
+    // A link that names a section opens there. Results arrive after the first drawing and lengthen
+    // the page above the section, so it is found again until the reader moves or a few seconds pass.
+    shown.current = slug;
+    const section = sectionFromHash(), article = document.querySelector('.article');
+    const settle = new ResizeObserver(() => section?.scrollIntoView());
+    const release = () => settle.disconnect();
+    const moves = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+    let settled = 0;
+    if (section && article) {
+      section.scrollIntoView();
+      settle.observe(article);
+      for (const move of moves) window.addEventListener(move, release, { once: true, passive: true });
+      settled = window.setTimeout(release, 4000);
+    }
     const line = (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 88) + 8;
     let frame = 0;
     const mark = () => {
@@ -53,7 +78,11 @@ function App() {
     mark();
     window.addEventListener('scroll', onMove, { passive: true });
     window.addEventListener('resize', onMove);
-    return () => { cancelAnimationFrame(frame); window.removeEventListener('scroll', onMove); window.removeEventListener('resize', onMove); };
+    return () => {
+      cancelAnimationFrame(frame); window.removeEventListener('scroll', onMove); window.removeEventListener('resize', onMove);
+      release(); window.clearTimeout(settled);
+      for (const move of moves) window.removeEventListener(move, release);
+    };
   }, [slug]);
 
   const previous = index > 0 ? lessons[index - 1] : null;

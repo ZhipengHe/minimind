@@ -158,7 +158,7 @@ export function LengthExplorer({ pretraining, fineTuning, defaults }: { pretrain
           ))}
           <span className="hist__mark" style={{ insetInlineStart: `${(standard / (hist.width * hist.counts.length)) * 100}%` }}>trainer default {standard}</span>
         </div>
-        <div className="hist__axis"><span>0 tokens</span><span>{hist.top}+</span></div>
+        <div className="hist__axis"><span>0 tokens</span><span>bar height: examples, {peak.toLocaleString('en')} in the tallest</span><span>{hist.top}+</span></div>
       </div>
       <div className="lab__player lab__player--single">
         <Timeline
