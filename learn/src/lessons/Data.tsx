@@ -106,7 +106,9 @@ export default function Data() {
         </p>
         <Tex block>{'\\mathbb{E}_{x \\sim p^\\ast}\\big[-\\log p_\\theta(x)\\big] \\;=\\; \\underbrace{H(p^\\ast)}_{\\text{entropy of the language}} \\;+\\; \\underbrace{\\mathrm{KL}(p^\\ast \\,\\|\\, p_\\theta)}_{\\ge\\, 0}'}</Tex>
         <p>
-          The first term does not depend on the model, so minimising cross-entropy is exactly minimising the
+          Here <Tex>{'x'}</Tex> is a whole text, so both terms are in nats per text. Divided by the average
+          number of counted tokens in a text, they are in the units of the loss above. The first term does
+          not depend on the model, so minimising cross-entropy is exactly minimising the
           KL divergence from the truth to the model<Cite id="cover2006" />. The same split says the loss has
           a floor: no model's expected loss on new text can go below the entropy of the language itself, a
           limit that goes back to Shannon's source-coding theorem<Cite id="shannon1948" />. His estimate for
@@ -116,9 +118,10 @@ export default function Data() {
         <p>
           The words “on new text” matter. On a finite training file the floor is a different one, and far lower: a
           model that memorises the file is left uncertain only where two of its texts share a beginning and
-          then part ways, as every text does at its first token. Every loss this repository prints is measured on
-          training data (the trainers have no held-out set), so the floor describes what those numbers would
-          be on fresh text, not the numbers themselves.
+          then part ways, as every text does at its first token. The trainers have no held-out set, but they log
+          each batch’s loss before they learn from it. In the first epoch that is a loss on new text, as far
+          as the file does not repeat itself, and the floor of the language applies to its average. From the
+          second epoch on, the texts have been seen and the loss can go below it.
         </p>
         <p>
           The direction of the KL matters whenever the model cannot match the truth exactly, which in
@@ -272,11 +275,12 @@ export default function Data() {
               model never saw them).
             </p>
             <p>
-              Counting padding changes the number a great deal. Padding is never a target in training, so the
-              model gives it roughly chance probability: {d.shift.padding_only_loss.toFixed(2)} nats on the padding
-              targets alone. A run that trained with padding counted would drift the other way, because
-              padding after padding is trivially easy to learn and would pull the average down. Either way,
-              a loss curve from a run that counted padding is not comparable with one that did not.
+              Counting padding changes the number a great deal. The model was never graded at these positions,
+              so nothing taught it what to predict there: the padding targets alone
+              cost {d.shift.padding_only_loss.toFixed(2)} nats each on average, not far from
+              the {d.shift.uniform_loss.toFixed(2)} of a blind guess. A run that
+              trained with padding counted would drift the other way, because padding after padding is
+              trivially easy to learn and would pull the average down. Either way, a loss curve from a run that counted padding is not comparable with one that did not.
             </p>
             <p>
               Three things about this number are easy to miss. The average is over tokens, not over examples:

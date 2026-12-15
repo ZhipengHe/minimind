@@ -217,12 +217,14 @@ export default function Pretraining() {
       </p>
       <Tex block>{'m_t = \\beta_1 m_{t-1} + (1-\\beta_1)\\,g_t, \\qquad v_t = \\beta_2 v_{t-1} + (1-\\beta_2)\\,g_t^2, \\qquad \\theta_t = \\theta_{t-1} - \\eta_t\\,\\frac{\\hat m_t}{\\sqrt{\\hat v_t} + \\epsilon}'}</Tex>
       <p>
-        The hats are corrections for the averages starting at zero. The installed library’s defaults
+        Here <Tex>{'t'}</Tex> counts updates, not steps, and <Tex>{'\\eta_t'}</Tex> is the rate at the step
+        that makes the update. The hats are corrections for the averages starting at zero. The installed library’s defaults
         are <Tex>{'\\beta_1 = 0.9'}</Tex>, <Tex>{'\\beta_2 = 0.999'}</Tex> and <Tex>{'\\epsilon = 10^{-8}'}</Tex>.
         The consequence to hold on to is in the paper’s abstract: the method “is invariant to diagonal rescaling of the gradients”. Multiply a
         weight’s gradient by ten at every step and both averages grow so that the ratio is unchanged. A
-        weight moves by about the learning rate per update when its gradients keep agreeing in sign, and by
-        less when they do not. The size of the gradient drops out. One case can be worked out by hand: at the
+        weight moves by about the learning rate per update when its gradients keep agreeing in sign and
+        are of similar size, and usually by less when they are not. What drops out is a scale common to
+        all of a weight’s gradients, not a change in size from one update to the next. One case can be worked out by hand: at the
         very first update both averages are built from a single gradient, the ratio is that gradient divided
         by its own absolute value, and every weight should move by the learning rate, up or down, however
         small its gradient, as long as the gradient is large beside <Tex>{'\\epsilon'}</Tex>. With no
