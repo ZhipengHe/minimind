@@ -415,8 +415,8 @@ export default function PolicyGradients() {
                 of the policy that never writes its less likely tokens. This is a common practical
                 choice and the update still raises what scored well. But two properties this
                 lesson leans on, that the gradient estimate is unbiased and that the penalty term
-                of the next section estimates a KL divergence without bias, hold exactly only for a
-                temperature of 1 and no filters.
+                of the next section estimates a KL divergence without bias, cannot hold exactly
+                unless the temperature is 1 and nothing is filtered.
               </p>
             </>
           );
@@ -450,7 +450,7 @@ export default function PolicyGradients() {
           { from: 'kl_div = ref_per_token_logps - per_token_logps', lines: 12 },
         ]}
         notes={[
-          { at: 'advantages = (rewards - mean_r) / (std_r + 1e-4)  # [B*num_gen]', text: 'One number per completion. Within a group the advantages have mean 0 and, unless all rewards are nearly equal, standard deviation 1, whatever the scale of the reward.' },
+          { at: 'advantages = (rewards - mean_r) / (std_r + 1e-4)  # [B*num_gen]', text: 'One number per completion. Within a group the advantages have mean 0 and, unless all rewards are nearly equal, standard deviation 1 (dividing by the size of the group, as unbiased=False asks), whatever the scale of the reward.' },
           { at: 'per_token_kl = torch.exp(kl_div) - kl_div - 1  # [B*num_gen, R]', text: 'The penalty for leaving the reference model, per token, in the form the paper gives. It is zero where the two models agree and positive everywhere else.' },
           { at: 'ratio = torch.exp(per_token_logps - old_per_token_logps)  # [B*num_gen, R]', text: 'How much more probable the current weights find each sampled token than the weights that sampled it.' },
           { at: 'if args.loss_type == "cispo":', text: 'The default. The file is named after GRPO, and the loss it uses unless told otherwise is the variant discussed below.' },
@@ -483,10 +483,10 @@ export default function PolicyGradients() {
         stage”<Cite id="shao2024" />. At that one update the old log-probabilities and the new ones
         come from the same weights, so the ratio is 1 at every token. Since the gradient
         of <Tex>{String.raw`r_t`}</Tex> is <Tex>{String.raw`r_t \nabla \log \pi_\theta`}</Tex>, both
-        branches of the code then give the same gradient, the plain estimator of the first section
-        with the group baseline:
+        branches of the code then give the same gradient at a token. It is the gradient of the token’s
+        log-probability, weighted by the advantage less the pull of the penalty:
       </p>
-      <Tex block>{String.raw`r_t = 1 \quad\Longrightarrow\quad \nabla_\theta \mathcal{L} \;=\; -\,\hat{A}\; \nabla_\theta \log \pi_\theta(y_t \mid \cdot) \;+\; \beta\, \nabla_\theta \mathrm{KL}_t \qquad \text{for either loss}`}</Tex>
+      <Tex block>{String.raw`\nabla_\theta \mathcal{L} \;=\; -\left(\hat{A} \;-\; \beta \left(1 - \frac{\pi_{\text{ref}}}{\pi_\theta}\right)\right) \nabla_\theta \log \pi_\theta(y_t \mid \cdot)`}</Tex>
       {updates ? (
         <Experiment<PolicyResult>
           command={`${RUN} steps`}
@@ -557,8 +557,9 @@ export default function PolicyGradients() {
         weight. Every token keeps a gradient, and the clip only limits how much one token can
         count. The paper notes that “without weight clipping, J_CISPO reduces to the standard
         policy gradient objective”<Cite id="minimax2025" />, which is also what it reduces to when
-        the ratio is 1. The code differs from the paper’s formula in three places. The first has
-        no effect at a ratio of 1, and the other two act at any ratio.
+        the ratio is 1. The code differs from the paper’s formula in four places. The first two have
+        no effect at a ratio of 1, and the other two act at any ratio. It has no lower limit on the
+        weight, and the paper’s own experiments imposed none either.
         {data ? <> It caps the ratio itself at {data.defaults.epsilon_high}, where the paper writes the cap as 1 plus a setting that it tuned and gives no value for.</> : <> It caps the ratio itself at a fixed value, where the paper writes the cap as 1 plus a setting that it tuned and gives no value for.</>}
         {' '}It averages over the tokens of each completion first, where the paper divides once by
         the number of tokens in the group’s completions, so a token of a short completion counts
@@ -573,8 +574,8 @@ export default function PolicyGradients() {
           return (
             <>
               {' '}“Adv Std” is {logged.length ? <>between {f4(Math.min(...logged))} and {f4(Math.max(...logged))} at every step of every run below</> : <>close to {f4(data.advantage_standard_deviation_by_construction)} at every step</>}:
-              the advantages of each group are scaled to a standard deviation of 1,
-              and the logged number is the standard deviation of
+              the advantages of each group are scaled to a standard deviation of 1 when the squares
+              are divided by the group’s size, and the logged number is the standard deviation of
               the {data.defaults.group * data.defaults.batch_size} of them with the usual division by
               one less than their count, which
               gives {f4(data.advantage_standard_deviation_by_construction)}. The small constant
@@ -586,7 +587,7 @@ export default function PolicyGradients() {
         })() : null}
         {' '}“Actor Loss” with the default loss is minus the average over completions of the
         advantage times the completion’s mean log-probability per token, plus the penalty. The
-        advantages of a group sum to zero, so the first part is a covariance: it is negative when
+        advantages of a group sum to zero, so the first part is a covariance with its sign reversed: it is negative when
         the completions that scored above their group’s mean were also the ones the model found
         more probable per token, and positive in the opposite case. It is not a quantity that
         training drives down. With the clipped loss and a ratio of 1 the first part is the mean
@@ -608,7 +609,7 @@ export default function PolicyGradients() {
         Proximal Policy Optimization<Cite id="schulman2017" /> is the older method and the one the
         first RLHF systems used<Cite id="ouyang2022" />. Its baseline is learned. A second network,
         the critic, reads the text so far and predicts the reward the finished completion will
-        get, and a token’s advantage measures how much the prediction changed across that token.
+        get, and a token’s advantage is built from how that prediction changes at the token and after it.
         One sample per prompt is then enough, since the critic stands in for the rest of the
         group.
       </p>
@@ -632,9 +633,13 @@ export default function PolicyGradients() {
       {data && <PpoModels gamma={data.defaults.ppo.gamma} lam={data.defaults.ppo.lam} klCoef={data.defaults.ppo.kl_coef} />}
       <p>
         The backward loop is generalized advantage estimation<Cite id="schulman2016" />.
-        With <Tex>{String.raw`\delta_t = r_t + \gamma V_{t+1} - V_t`}</Tex> the advantage of
-        token <Tex>{String.raw`t`}</Tex> is <Tex>{String.raw`\sum_{l \ge 0} (\gamma\lambda)^l\, \delta_{t+l}`}</Tex>.
-        The parameter <Tex>{String.raw`\lambda`}</Tex> trades two sources of error: at 1 the
+        Write <Tex>{String.raw`\rho_t`}</Tex> for the reward placed on token <Tex>{String.raw`t`}</Tex>,
+        and count the critic’s prediction after the last token as 0.
+        With <Tex>{String.raw`\delta_t = \rho_t + \gamma V_{t+1} - V_t`}</Tex> the advantage of
+        token <Tex>{String.raw`t`}</Tex> is <Tex>{String.raw`\sum_{l \ge 0} (\gamma\lambda)^l\, \delta_{t+l}`}</Tex>,
+        summed up to the last token.
+        The parameter <Tex>{String.raw`\lambda`}</Tex> trades two sources of error: at 1, with
+        a <Tex>{String.raw`\gamma`}</Tex> of 1 as here, the
         advantage is the final reward minus the critic’s prediction, which is noisy, and at 0 it is
         a single step’s surprise, which is only as good as the critic. In this trainer the reward
         arrives at the last token <Tex>{String.raw`T`}</Tex> and nowhere else, so the sum splits
@@ -650,7 +655,7 @@ export default function PolicyGradients() {
           going back from the end, and {Math.round(Math.log(0.01) / Math.log(data.defaults.ppo.gamma * data.defaults.ppo.lam))} tokens
           before the end it is down to 1% of the reward. A completion of the starting model
           is {n(Math.round(data.start.tokens_mean))} tokens long on average. For most of its tokens
-          the advantage is what the critic says it is. The DeepSeekMath paper names the difficulty:
+          the advantage, before it is normalised, is what the critic says it is. The DeepSeekMath paper names the difficulty:
           “usually only the last token is assigned a reward score by the reward model, which may
           complicate the training of a value function that is accurate at each
           token”<Cite id="shao2024" />.
@@ -1164,7 +1169,7 @@ export default function PolicyGradients() {
                       return (
                         <span key={m.name}> For {named(m)} the critic’s mean value is {signed(Math.min(...gaps), 2)} to {signed(Math.max(...gaps), 2)} away from the test’s mean reward of {signed(t.mean_reward, 2)}{m.logged_reward ? <>, where the run’s log averaged {signed(m.logged_reward.last_quarter, 2)} over its last {m.logged_reward.steps_in_a_quarter} steps</> : null}. With that level taken out the score is {pct(Math.min(...shifted))} to {pct(Math.max(...shifted))}.
                           {m.never_ends && m.scored && m.scored.variance_within_a_group === 0 && Math.max(...shifted) < 0.1
-                            ? <> Here the level is the whole of the negative first row, and nothing is left when it is taken out: how the reward model’s score of the line breaks changes with the prompt is all this critic had to learn, and its values explain none of it.{m.logged_reward && Math.max(...t.at.map(a => a.mean_value)) < m.logged_reward.last_quarter ? <> Its level is below the rewards of its own training as well, so the longer completions of the test are not the whole of the gap.</> : null}</>
+                            ? <> Here the level is the whole of the negative first row, and nothing is left when it is taken out: how the reward model’s score of the line breaks changes with the prompt is all this critic had to learn, and its values, taken as predictions, explain almost none of it.{m.logged_reward && Math.max(...t.at.map(a => a.mean_value)) < m.logged_reward.last_quarter ? <> Its level is below the rewards of its own training as well, so the longer completions of the test are not the whole of the gap.</> : null}</>
                             : m.never_ends && m.scored && m.scored.parts.length <= -0.499 ? <> Here the level is the whole story of the negative first row. The collapsed actor writes its one token to the cap, and every completion of the test is then longer than the length rule allows, which at the training cap it was not.</> : null}</span>
                       );
                     })}
@@ -1330,11 +1335,17 @@ export default function PolicyGradients() {
           The paper that introduced the method samples 64 completions per question and updates on
           1,024 at a time<Cite id="shao2024" />. With a group of
           {data ? <> {data.defaults.group}</> : ' 6'} the mean and the spread are themselves rough
-          estimates. The completion being judged is part of its own baseline, which shrinks the
+          estimates. The completion being judged is part of its own baseline. With the log-probability
+          summed over a completion, as in the first section, that shrinks the
           expected gradient by one part in the group’s size and does not turn it. The division by a
           spread estimated from so few numbers is a different matter: it weights each prompt by a
           noisy quantity, and the direction of the average update is no longer exactly that of the
           gradient.
+        </p>
+        <p>
+          The mean over the tokens of a completion turns it as well. It divides each completion’s
+          gradient by its own length, so unless all completions are equally long the average is not
+          the gradient of the expected reward, and a baseline no longer drops out of it exactly.
         </p>
       </Deeper>
 
@@ -1362,8 +1373,9 @@ export default function PolicyGradients() {
           As soon as a sample is used after the weights that drew it have changed: with several
           updates per rollout, as in PPO’s two passes or the sixteen rounds of the MiniMax setup, or
           with an inference server whose weights are refreshed only every few steps, as the other
-          engine in the file does. Then some ratios leave the clip range, the clipped loss gives
-          those tokens no gradient, and CISPO keeps them with a capped weight.
+          engine in the file does. Then some ratios leave the clip range. The clipped loss gives
+          no gradient to the tokens whose ratio left in the direction their advantage points, and
+          CISPO keeps every token, with a weight that is capped from above.
         </p>
       </Check>
       <Check question="PPO’s early stop multiplies the loss by zero. Why do the weights still change on that pass?">
@@ -1379,9 +1391,10 @@ export default function PolicyGradients() {
         <p>
           The critic. The reward reaches that token multiplied by 0.95 to the power of 200, which is
           about 0.00004. Everything else in its advantage is a discounted sum of differences between
-          the critic’s consecutive predictions. If the critic is uninformative, so is the advantage,
-          and the token is pushed in a direction that has nothing to do with how the completion
-          scored.
+          the critic’s consecutive predictions. Normalising then subtracts the mean advantage of the
+          batch. The rewards are in that mean, but it shifts every token alike and does not tell one
+          completion from another. If the critic is uninformative, so is the advantage, and the
+          direction the token is pushed in says nothing about how its own completion scored.
         </p>
       </Check>
 

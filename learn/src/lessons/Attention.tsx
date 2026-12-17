@@ -297,9 +297,9 @@ export default function Attention() {
               by <Tex>{'\\sqrt{d}'}</Tex> gives 1. Without them, the scale is whatever the initial weights
               happen to produce: each entry of a query is a sum of {d.shapes.hidden_size} inputs of RMS 1 times
               weights of standard deviation {d.qk_norm.untrained.weight_std.toFixed(2)}, which has standard
-              deviation <Tex>{`${d.qk_norm.untrained.weight_std.toFixed(2)}\\sqrt{${d.shapes.hidden_size}} = ${(d.qk_norm.untrained.weight_std * Math.sqrt(d.shapes.hidden_size)).toFixed(2)}`}</Tex>.
+              deviation <Tex>{`${d.qk_norm.untrained.weight_std.toFixed(2)}\\sqrt{${d.shapes.hidden_size}} = ${(d.qk_norm.untrained.weight_std * Math.sqrt(d.shapes.hidden_size)).toFixed(3)}`}</Tex>.
               A key entry has the same, and the score’s spread is the product of the two
-              scales, <Tex>{`${(d.qk_norm.untrained.weight_std * Math.sqrt(d.shapes.hidden_size)).toFixed(2)}^2 = ${(d.qk_norm.untrained.weight_std ** 2 * d.shapes.hidden_size).toFixed(2)}`}</Tex>.
+              scales, <Tex>{`${(d.qk_norm.untrained.weight_std * Math.sqrt(d.shapes.hidden_size)).toFixed(3)}^2 = ${(d.qk_norm.untrained.weight_std ** 2 * d.shapes.hidden_size).toFixed(2)}`}</Tex>.
               So the norms make the starting sharpness of attention independent of how the weights were
               initialised.
             </p>
@@ -341,7 +341,8 @@ export default function Attention() {
         to their position<Cite id="su2021" />.
       </p>
       <p>
-        Group the 96 numbers of a head into 48 pairs and read each pair as a point in the plane. A token at
+        Group the 96 numbers of a head into 48 pairs and read each pair as a point in the plane. In
+        this section <Tex>{'i'}</Tex> numbers the pairs, no longer the positions. A token at
         position <Tex>{'m'}</Tex> has pair <Tex>{'i'}</Tex> of its query turned by the
         angle <Tex>{'m\\theta_i'}</Tex>, and a key at position <Tex>{'n'}</Tex> has its pair turned
         by <Tex>{'n\\theta_i'}</Tex>. A dot product of two turned vectors depends only on the difference of
@@ -381,8 +382,8 @@ export default function Attention() {
         >
           <p>
             The same in block 1 and, in general, different in block 5. At the later place every pair of both
-            vectors has turned by a large and different amount, but the query and the key have turned
-            together, and the score only sees the angle between them. The figure that has opened below shows
+            vectors has turned further, the fastest many times round and the slowest hardly at all. But in
+            each pair the query and the key have turned on by the same angle, and the score only sees the angle between them. The figure that has opened below shows
             it with four of the 48 pairs. That settles block 1, where a query and a key are computed from
             the token’s own embedding and nothing else. From block 2 on they are computed from the stream,
             which by then holds what earlier attention layers have read, and that differs between the two
@@ -455,7 +456,8 @@ export default function Attention() {
         <p>
           Write pair <Tex>{'i'}</Tex> of the query as a complex number <Tex>{'q_i'}</Tex> and of the key
           as <Tex>{'k_i'}</Tex>. Turning by an angle is multiplying by a unit complex number, and the dot
-          product of two points in the plane is the real part of one times the conjugate of the other:
+          product of two points in the plane is the real part of one times the conjugate of the other. The
+          upright <Tex>{'\\mathrm{i}'}</Tex> is the imaginary unit:
         </p>
         <Tex block>{'\\langle R_m q, R_n k \\rangle \\;=\\; \\operatorname{Re} \\sum_i \\big(q_i e^{\\mathrm{i} m \\theta_i}\\big)\\, \\overline{\\big(k_i e^{\\mathrm{i} n \\theta_i}\\big)} \\;=\\; \\operatorname{Re} \\sum_i q_i \\overline{k_i}\\; e^{\\mathrm{i}(m-n)\\theta_i}'}</Tex>
         <p>
@@ -543,9 +545,9 @@ export default function Attention() {
             After the output projection the start marker’s value has
             length {sinks.map(h => h.start_value_length.toFixed(2)).join(' and ')}, against an average
             of {sinks.map(h => h.other_value_length.toFixed(2)).join(' and ')} for the other positions. Split what
-            each head writes into the part read from the start marker and the part read from the text, and
-            the start marker’s part is {sinks.map(h => pct(h.start_part_share_of_output)).join(' and ')} of the
-            squared length.
+            each head writes into the part read from the start marker and the part read from the text. The
+            squared length of the start marker’s part
+            is {sinks.map(h => pct(h.start_part_share_of_output)).join(' and ')} of that of the whole output.
           </p>
           <StartMarkerParts
             heads={sinks.map(h => ({
@@ -792,7 +794,7 @@ export default function Attention() {
           { at: '"factor": 16', text: 'How much the slowest pairs are slowed.' },
           { at: '"original_max_position_embeddings": 2048', text: 'The length the thresholds below are worked out for. It is a fixed setting, not the length this model was trained at.' },
           { at: 'if end / orig_max > 1.0:', text: 'end is the size of the position table, 32,768, so this holds whenever the flag is on. The stretch applies to short inputs too.' },
-          { at: 'inv_dim = lambda b:', text: 'The index of the pair that completes exactly b turns in 2,048 tokens.' },
+          { at: 'inv_dim = lambda b:', text: 'The place in the list of pairs, counted from 0, where a pair would complete exactly b turns in 2,048 tokens. It usually falls between two pairs.' },
           { at: 'ramp = torch.clamp(', text: '0 for pairs that turn more than 32 times in 2,048 tokens, 1 for pairs that turn less than once, a straight line in between.' },
           { at: 'freqs = freqs * (1 - ramp + ramp / factor)', text: 'Ramp 0 keeps a pair’s speed. Ramp 1 divides it by 16.' },
         ]}
@@ -974,7 +976,8 @@ export default function Attention() {
                 fine-tune at the longer length and without any, and for use without fine-tuning it proposes
                 a stretch that is recomputed as the input grows. This repository applies one fixed stretch to
                 every input, the option of which the paper warns that “the model may experience a performance
-                discount at a length less than <Tex>{'L'}</Tex>”<Cite id="peng2024" />, which is the cost on
+                discount at a length less than <Tex>{'L'}</Tex>”<Cite id="peng2024" />, <Tex>{'L'}</Tex> being the
+                length the model was first trained for, which is the cost on
                 ordinary text measured above. Last, the flag’s help text in <code>eval_llm.py</code> and the API
                 server describes a stretch of 4 times, and the configured factor
                 is {d.yarn.settings.factor}. The measurements above are tests on one model and one kind of

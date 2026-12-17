@@ -240,7 +240,7 @@ export default function AgenticRl() {
         probability of a trajectory has two kinds of factor, the model’s choices and the
         environment’s answers:
       </p>
-      <Tex block>{String.raw`p_\theta(\tau) \;=\; \prod_{t} \pi_\theta(a_t \mid s_t) \;\prod_{t} P(o_t \mid s_t, a_t)`}</Tex>
+      <Tex block>{String.raw`p_\theta(\tau) \;=\; \prod_{t=1}^{T} \pi_\theta(a_t \mid s_t) \;\prod_{t=1}^{T-1} P(o_t \mid s_t, a_t)`}</Tex>
       <p>
         Only the first kind depends on the weights. Taking the gradient of the logarithm, as
         lesson 12 did for a single reply, removes the environment altogether:
@@ -641,8 +641,9 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         unchanged, whatever the task, only when it has the
         form <Tex>{String.raw`F(s, a, s') = \gamma\,\Phi(s') - \Phi(s)`}</Tex> for some
         function <Tex>{String.raw`\Phi`}</Tex> of the state alone, with <Tex>{String.raw`\gamma`}</Tex> the
-        discount. Added up along a path of <Tex>{String.raw`T`}</Tex> steps, with each step discounted, such a reward
-        collapses to <Tex>{String.raw`\gamma^{T}\Phi(s_T) - \Phi(s_0)`}</Tex>: it depends on where the path starts and
+        discount. Added up along a path of <Tex>{String.raw`n`}</Tex> steps
+        from <Tex>{String.raw`s_0`}</Tex> to <Tex>{String.raw`s_n`}</Tex>, with each step discounted, such a reward
+        collapses to <Tex>{String.raw`\gamma^{n}\Phi(s_n) - \Phi(s_0)`}</Tex>: it depends on where the path starts and
         where it ends, and on nothing done in between, so riding in circles earns nothing extra. The
         end term is the same for every policy in both of the paper’s settings: with a discount below 1
         it fades as the path grows, and with none every path stops in one final state. A term
@@ -999,7 +1000,8 @@ the {n(k.rows)} rows, {pct(k.rows_expecting_that_zone_s_time / k.rows, 0)}. For 
         than going on is one of the model’s choices. Lesson 12’s trainers grade it. This one
         gives it a zero in the rollout, so an end that was drawn is never credited or blamed
         itself. The probability of ending at a given place still moves: an update that raises a
-        graded token lowers every other token at its place, the end token among them. With the lines inherited from lesson 12 the zero is hard
+        graded token takes its gain from the other tokens at that place taken together, so the end
+        token’s probability usually falls there, though it can also rise. With the lines inherited from lesson 12 the zero is hard
         to avoid: they look for the first graded end token of a sequence and grade nothing after
         it, so a graded end token at the close of the first turn would switch off every later
         turn of the rollout. The length of a turn can still change through the tokens

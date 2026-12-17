@@ -30,7 +30,18 @@ export interface ChangeDate {
 
 export const changeDates: ChangeDate[] = [
   {
-    date: '2026-12-13',
+    date: '2026-12-17',
+    minimind: { commit: '5a183a6b30fe963f71696cc2b8a2365b5c7cfa22', date: '13 December 2026' },
+    changes: [
+      { kind: 'corrected', page: 'data', text: 'The high loss on padding is explained by its positions never being graded, not by padding never being a target. The floor of the language is said to hold for the loss logged in a first epoch, and the entropy formula says that it is per text.' },
+      { kind: 'corrected', page: 'attention', text: 'Over 1,000 positions the fast rotation pairs turn many times and the slowest hardly at all, where the page said that every pair turns by a large amount. The share of the start marker is named as a ratio of squared lengths.' },
+      { kind: 'corrected', page: 'pretraining', text: 'A weight moves by about the learning rate when its gradients agree in sign and are also of similar size.' },
+      { kind: 'corrected', page: 'policy-gradients', text: 'The mean over a completion’s tokens is named as a second reason why the average update is not exactly the gradient of the expected reward, and the missing lower limit of the weight as a fourth difference from the CISPO paper’s formula.' },
+      { kind: 'corrected', page: 'agentic-rl', text: 'Raising the probability of one token lowers the others at its place taken together, not each of them.' },
+    ],
+  },
+  {
+    date: '2026-12-15',
     minimind: { commit: '5a183a6b30fe963f71696cc2b8a2365b5c7cfa22', date: '13 December 2026' },
     changes: [
       { kind: 'minimind', text: 'The trainers now write one 16-bit weight file at a save, and no second copy in checkpoints/. Lessons 7 and 9 describe a save as it now is. No measurement changed.' },
